@@ -2,7 +2,7 @@ package domain
 
 import "time"
 
-// RuntimeQueuePriority biểu thị mức ưu tiên hàng đợi thời gian chạy.
+// RuntimeQueuePriority 表示运行时hàng đợiưu tiên.
 type RuntimeQueuePriority string
 
 const (
@@ -10,7 +10,7 @@ const (
 	RuntimePriorityBackground RuntimeQueuePriority = "background"
 )
 
-// RuntimeQueueKind biểu thị loại mục hàng đợi thời gian chạy.
+// RuntimeQueueKind 表示运行时hàng đợi项kiểu.
 type RuntimeQueueKind string
 
 const (
@@ -20,7 +20,7 @@ const (
 	RuntimeQueueControl     RuntimeQueueKind = "control"
 )
 
-// RuntimeQueueItem là bản ghi bền vững của hàng đợi thời gian chạy thống nhất.
+// RuntimeQueueItem 是统一运行时hàng đợi持久化ghi chép.
 type RuntimeQueueItem struct {
 	Seq      int64                `json:"seq"`
 	Time     time.Time            `json:"time"`
@@ -33,7 +33,7 @@ type RuntimeQueueItem struct {
 	Payload  any                  `json:"payload,omitempty"`
 }
 
-// RuntimeTaskLogEntry là bản ghi bền vững của nhật ký chạy tác vụ đơn.
+// RuntimeTaskLogEntry 是单任务运行nhật ký持久化ghi chép.
 type RuntimeTaskLogEntry struct {
 	Time    time.Time `json:"time"`
 	TaskID  string    `json:"task_id,omitempty"`

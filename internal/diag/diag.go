@@ -4,26 +4,26 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// ── Ngưỡng chẩn đoán ─────────────────────────────────────
+// ── 诊断阈值 ─────────────────────────────────────────────
 
 const (
-	ThresholdDimScoreLow      = 70   // ChronicLowDimension: điểm trung bình chiều thấp hơn giá trị này thì cảnh báo
-	ThresholdContractMissRate = 0.3  // ContractMissPattern: tỷ lệ hợp đồng không đạt giới hạn trên
-	ThresholdRewriteRate      = 0.5  // ExcessiveRewrites: giới hạn tỷ lệ viết lại
-	ThresholdWordShortRatio   = 0.4  // WordCountAnomaly: số từ thấp hơn tỷ lệ này so với trung bình được xem là bất thường
-	ThresholdWordLongRatio    = 2.5  // WordCountAnomaly: số từ cao hơn tỷ lệ này so với trung bình được xem là bất thường
-	ThresholdHookWeakScore    = 75   // HookWeakChain: hook thấp hơn điểm này được xem là yếu
-	ThresholdHookWeakChain    = 3    // HookWeakChain: ngưỡng số chương liên tiếp yếu
-	ThresholdPayoffMissRate   = 0.4  // PayoffMissPattern: tỷ lệ payoff không hoàn hiện giới hạn trên
-	ThresholdCompassDrift     = 15   // CompassDrift: giới hạn số chương la bàn không cập nhật
-	ThresholdTimelineGapRate  = 0.3  // TimelineGaps: giới hạn dung sai tỷ lệ thiếu sót
-	ThresholdForeshadowMin   = 8    // StaleForeshadow: số chương tối thiểu để foreshadow bị coi là đình trệ
+	ThresholdDimScoreLow      = 70  // ChronicLowDimension: 维度均分低于此值告警
+	ThresholdContractMissRate = 0.3 // ContractMissPattern: 合同chưa达成率上限
+	ThresholdRewriteRate      = 0.5 // ExcessiveRewrites: 改写率上限
+	ThresholdWordShortRatio   = 0.4 // WordCountAnomaly: 字数低于均值此比例视为异常
+	ThresholdWordLongRatio    = 2.5 // WordCountAnomaly: 字数高于均值此比例视为异常
+	ThresholdHookWeakScore    = 75  // HookWeakChain: hook 低于此分视为偏弱
+	ThresholdHookWeakChain    = 3   // HookWeakChain: 连续偏弱章数阈值
+	ThresholdPayoffMissRate   = 0.4 // PayoffMissPattern: payoff chưa兑现率上限
+	ThresholdCompassDrift     = 15  // CompassDrift: 指南针chưacập nhật章数上限
+	ThresholdTimelineGapRate  = 0.3 // TimelineGaps: 缺失率容忍上限
+	ThresholdForeshadowMin    = 8   // StaleForeshadow: tiềm ẩn停滞最小章数
 )
 
-// allRules sắp xếp theo flow → quality → planning → context.
+// allRules 按 flow → quality → planning → context 排列.
 var allRules = []RuleFunc{
 	// Flow
 	InvalidPendingRewrites,
@@ -49,7 +49,7 @@ var allRules = []RuleFunc{
 	RelationshipStagnation,
 }
 
-// Analyze là đầu vào duy nhất của hệ thống chẩn đoán.
+// Analyze 是诊断系统唯一入口.
 func Analyze(s *store.Store) Report {
 	snap := Load(s)
 
@@ -62,8 +62,8 @@ func Analyze(s *store.Store) Report {
 			Confidence: ConfHigh,
 			AutoLevel:  AutoNone,
 			Target:     "runtime.flow",
-			Title:      fmt.Sprintf("tảiArtifact thất bại: %s", e),
-			Suggestion: "tệp có thể bị hỏng hoặc thiếu quyền, kết quả quy tắc chẩn đoán liên quan có thể không đầy đủ.",
+			Title:      fmt.Sprintf("工件tải失败: %s", e),
+			Suggestion: "tệp可能损坏或quyềnkhông足，相关诊断规则kết quả可能không完整.",
 		})
 	}
 	for _, rule := range allRules {
@@ -98,7 +98,7 @@ func buildStats(snap *Snapshot) Stats {
 		st.PlanningTier = string(snap.RunMeta.PlanningTier)
 	}
 
-	// thống kê đánh giá
+	// 评审统计
 	st.ReviewCount = len(snap.Reviews)
 	var totalScore float64
 	var dimCount int
@@ -115,7 +115,7 @@ func buildStats(snap *Snapshot) Stats {
 		st.AvgReviewScore = totalScore / float64(dimCount)
 	}
 
-	// thống kê foreshadow
+	// tiềm ẩn统计
 	latest := snap.LatestCompleted()
 	for _, f := range snap.Foreshadow {
 		if f.Status == "planted" || f.Status == "advanced" {
@@ -128,7 +128,7 @@ func buildStats(snap *Snapshot) Stats {
 	return st
 }
 
-// sortFindings sắp xếp theo mức độ nghiêm trọng: critical > warning > info.
+// sortFindings 按严重程度sắp xếp:critical > warning > info.
 func sortFindings(findings []Finding) {
 	order := map[Severity]int{SevCritical: 0, SevWarning: 1, SevInfo: 2}
 	sort.SliceStable(findings, func(i, j int) bool {
@@ -136,7 +136,7 @@ func sortFindings(findings []Finding) {
 	})
 }
 
-// staleForeshadowThreshold tính ngưỡng đình trệ foreshadow dựa trên tổng số chương.
+// staleForeshadowThreshold 根据总chương数计算tiềm ẩn停滞阈值.
 func staleForeshadowThreshold(completedChapters int) int {
 	t := completedChapters / 3
 	if t < ThresholdForeshadowMin {

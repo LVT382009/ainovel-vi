@@ -10,31 +10,31 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore/schema"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
-	"github.com/ainovel-vi/ainovel-cli/internal/rules"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/rules"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// CommitChapterTool Trinh chương: tải nội dung → lưu bản cuối → tạo tóm tắt → cập nhật trạng thái → cập nhật tiến độ.
+// CommitChapterTool nộpchương:tải正文 → lưu终稿 → 生成tóm tắt → cập nhậttrạng thái → cập nhật进度.
 type CommitChapterTool struct {
 	store     *store.Store
-	rulesOpts rules.LoadOptions // Tùy chọn; LoadOptions rỗng thì không tạo rule_violations
+	rulesOpts rules.LoadOptions // 可选;空 LoadOptions 时không产生 rule_violations
 }
 
 func NewCommitChapterTool(store *store.Store) *CommitChapterTool {
 	return &CommitChapterTool{store: store}
 }
 
-// WithRules Tiêm tùy chọn tải quy tắc người dùng, khiến rule_violations kèm kết quả kiểm tra quy tắc người dùng.
-// Không gọi phương thức này thì chỉ thực thi Lint nội bộ (kiểm tra tàn dư cơ chế, luôn bật).
+// WithRules 注入用户规则tải选项，使 rule_violations trong附带用户规则kiểm trakết quả.
+// không调用此phương thức时仅thực thi内置底线 Lint（机制残留kiểm tra，始终开启）.
 func (t *CommitChapterTool) WithRules(opts rules.LoadOptions) *CommitChapterTool {
 	t.rulesOpts = opts
 	return t
 }
 
-// commitOutput nhúng trường mở rộng lên domain.CommitResult, giữ gói domain không phụ thuộc rules.
-// Do trường nhúng được JSON marshaler nâng lên (promoted), kết quả serialize tương đương cấu trúc phẳng.
+// commitOutput 在 domain.CommitResult 之上嵌入扩展字段，保持 domain 包không依赖 rules.
+// 由于嵌入字段会được JSON marshaler 提升（promoted），序列化kết quả等同于扁平cấu trúc.
 type commitOutput struct {
 	domain.CommitResult
 	RuleViolations []rules.Violation `json:"rule_violations,omitempty"`
@@ -42,57 +42,57 @@ type commitOutput struct {
 
 func (t *CommitChapterTool) Name() string { return "commit_chapter" }
 func (t *CommitChapterTool) Description() string {
-	return "Trình bản cuối chương. Tải nội dung bản nháp lưu thành bản cuối, cập nhật dòng thời gian, tiềm ẩn, quan hệ, trạng thái nhân vật và tiến độ." +
-		"Trả về sự thật có cấu trúc: next_chapter / review_required / arc_end / volume_end / needs_expansion / book_complete / flow v.v."
+	return "nộpchương终稿.tải草稿正文lưu为终稿，cập nhật时间线,tiềm ẩn,quan hệ,nhân vậttrạng thái和进度." +
+		"trả vềcấu trúc化事实:next_chapter / review_required / arc_end / volume_end / needs_expansion / book_complete / flow 等"
 }
-func (t *CommitChapterTool) Label() string { return "Trình chương" }
+func (t *CommitChapterTool) Label() string { return "nộpchương" }
 
-// Công cụ ghi (thao tác nguyên tử liên miền: bản nháp→bản cuối→tóm tắt→tiến độ→checkpoint), cấm đồng thời.
+// 写công cụ（liên miềnnguyên tử操作:草稿→终稿→tóm tắt→进度→checkpoint），禁止đồng thời.
 func (t *CommitChapterTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *CommitChapterTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *CommitChapterTool) Schema() map[string]any {
 	timelineSchema := schema.Object(
-		schema.Property("time", schema.String("Thời gian trong truyện")).Required(),
-		schema.Property("event", schema.String("Mô tả sự kiện")).Required(),
-		schema.Property("characters", schema.Array("Nhân vật liên quan", schema.String(""))),
+		schema.Property("time", schema.String("nên事内时间")).Required(),
+		schema.Property("event", schema.String("sự kiệnmô tả")).Required(),
+		schema.Property("characters", schema.Array("涉及nhân vật", schema.String(""))),
 	)
 	foreshadowSchema := schema.Object(
-		schema.Property("id", schema.String("Tiềm ẩn ID")).Required(),
-		schema.Property("action", schema.Enum("Thao tác", "plant", "advance", "resolve")).Required(),
-		schema.Property("description", schema.String("Mô tả tiềm ẩn (chỉ yêu cầu khi plant)")),
+		schema.Property("id", schema.String("tiềm ẩn ID")).Required(),
+		schema.Property("action", schema.Enum("操作", "plant", "advance", "resolve")).Required(),
+		schema.Property("description", schema.String("tiềm ẩnmô tả（仅 plant 时cần thiết）")),
 	)
 	relationshipSchema := schema.Object(
-		schema.Property("character_a", schema.String("Nhân vật A")).Required(),
-		schema.Property("character_b", schema.String("Nhân vật B")).Required(),
-		schema.Property("relation", schema.String("Mô tả quan hệ hiện tại")).Required(),
+		schema.Property("character_a", schema.String("nhân vật A")).Required(),
+		schema.Property("character_b", schema.String("nhân vật B")).Required(),
+		schema.Property("relation", schema.String("hiện tạiquan hệmô tả")).Required(),
 	)
 	stateChangeSchema := schema.Object(
-		schema.Property("entity", schema.String("Tên nhân vật hoặc thực thể")).Required(),
-		schema.Property("field", schema.String("Thuộc tính thay đổi")).Required(),
-		schema.Property("old_value", schema.String("Giá trị trước thay đổi")),
-		schema.Property("new_value", schema.String("Giá trị sau thay đổi")).Required(),
-		schema.Property("reason", schema.String("Lý do thay đổi")),
+		schema.Property("entity", schema.String("nhân vật名或实体名")).Required(),
+		schema.Property("field", schema.String("变化属性")).Required(),
+		schema.Property("old_value", schema.String("变化trước值")),
+		schema.Property("new_value", schema.String("变化sau值")).Required(),
+		schema.Property("reason", schema.String("变化原因")),
 	)
 	feedbackSchema := schema.Object(
-		schema.Property("deviation", schema.String("Mô tả sai lệch đại cương")).Required(),
-		schema.Property("suggestion", schema.String("Đề xuất điều chỉnh đại cương tiếp theo")).Required(),
+		schema.Property("deviation", schema.String("偏离đại cươngmô tả")).Required(),
+		schema.Property("suggestion", schema.String("对tiếp theođại cương调整建议")).Required(),
 	)
 	return schema.Object(
-		schema.Property("chapter", schema.Int("Số chương")).Required(),
-		schema.Property("summary", schema.String("Tóm tắt nội dung chương (trong 200 chữ)")).Required(),
-		schema.Property("characters", schema.Array("Tên nhân vật xuất hiện trong chương", schema.String(""))).Required(),
-		schema.Property("key_events", schema.Array("Sự kiện chính trong chương", schema.String(""))).Required(),
-		schema.Property("timeline_events", schema.Array("Sự kiện dòng thời gian trong chương", timelineSchema)),
-		schema.Property("foreshadow_updates", schema.Array("Thao tác tiềm ẩn", foreshadowSchema)),
-		schema.Property("relationship_changes", schema.Array("Thay đổi quan hệ", relationshipSchema)),
-		schema.Property("state_changes", schema.Array("Thay đổi trạng thái nhân vật/thực thể", stateChangeSchema)),
-		schema.Property("cast_intros", schema.Array("Giới thiệu nhân vật phụ xuất hiện lần đầu trong chương và có thể tái xuất (không gồm nhân vật chính và nhân vật đã có trong characters.json)", schema.Object(
-			schema.Property("name", schema.String("Tên nhân vật")).Required(),
-			schema.Property("brief_role", schema.String("Định vị một câu (ví dụ: chủ quán trọ/đánh thủ sòng bạc)")).Required(),
+		schema.Property("chapter", schema.Int("chương号")).Required(),
+		schema.Property("summary", schema.String("本章内容tóm tắt（200字以内）")).Required(),
+		schema.Property("characters", schema.Array("本章xuất hiệnnhân vật名", schema.String(""))).Required(),
+		schema.Property("key_events", schema.Array("本章关键sự kiện", schema.String(""))).Required(),
+		schema.Property("timeline_events", schema.Array("本章时间线sự kiện", timelineSchema)),
+		schema.Property("foreshadow_updates", schema.Array("tiềm ẩn操作", foreshadowSchema)),
+		schema.Property("relationship_changes", schema.Array("quan hệ变化", relationshipSchema)),
+		schema.Property("state_changes", schema.Array("nhân vật/实体trạng thái变化", stateChangeSchema)),
+		schema.Property("cast_intros", schema.Array("本章首次引入且tiếp theo可能再出现次要nhân vật简介（không含主角及 characters.json đã有nhân vật）", schema.Object(
+			schema.Property("name", schema.String("nhân vật名")).Required(),
+			schema.Property("brief_role", schema.String("一句话定位（如:客栈老板/赌坊打手）")).Required(),
 		))),
-		schema.Property("hook_type", schema.Enum("Loại móc cuối chương", "crisis", "mystery", "desire", "emotion", "choice")),
-		schema.Property("dominant_strand", schema.Enum("Luồng kể chuyện chính trong chương", "quest", "fire", "constellation")),
+		schema.Property("hook_type", schema.Enum("章末钩子kiểu", "crisis", "mystery", "desire", "emotion", "choice")),
+		schema.Property("dominant_strand", schema.Enum("本章主导叙事线", "quest", "fire", "constellation")),
 		schema.Property("feedback", feedbackSchema),
 	)
 }
@@ -119,11 +119,11 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("chapter must be > 0: %w", errs.ErrToolArgs)
 	}
 	if t.store.Progress.IsChapterCompleted(a.Chapter) {
-		// Dọn PendingCommit có thể còn sót (sập xảy ra sau ProgressMarked, trước ClearPendingCommit)
+		// 清理可能残留 PendingCommit（崩溃发生在 ProgressMarked 之sau,ClearPendingCommit 之trước）
 		if pending, _ := t.store.Signals.LoadPendingCommit(); pending != nil && pending.Chapter == a.Chapter {
 			_ = t.store.Signals.ClearPendingCommit()
 		}
-		// Đường dẫn đánh bóng/viết lại: chương dù đã hoàn thành nhưng vẫn trong pending_rewrites, cho phép ghi đè và drain hàng đợi
+		// 打磨/重写đường dẫn:chương虽đãhoàn thành，但仍在 pending_rewrites trong，允许覆盖并 drain hàng đợi
 		progress, _ := t.store.Progress.Load()
 		if progress != nil && slices.Contains(progress.PendingRewrites, a.Chapter) {
 			return t.executeRewriteCommit(a.Chapter, a.Summary, a.Characters, a.KeyEvents,
@@ -136,33 +136,33 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("load pending commit: %w: %w", errs.ErrStoreRead, err)
 	}
 	if existingPending != nil && existingPending.Chapter != a.Chapter {
-		return nil, fmt.Errorf("Tồn tại trình chương chưa khôi phục: chương %d (giai đoạn %s), hãy khôi phục hoặc trình lại chương đó trước: %w", existingPending.Chapter, existingPending.Stage, errs.ErrToolConflict)
+		return nil, fmt.Errorf("存在chưakhôi phụcchươngnộp:第 %d 章（阶段 %s），请先khôi phục或重新nộp该章: %w", existingPending.Chapter, existingPending.Stage, errs.ErrToolConflict)
 	}
 	if err := t.store.Progress.ValidateChapterWork(a.Chapter); err != nil {
-		// Xung đột hàng đợi giữ nguyên (đã mang phân loại ErrToolConflict); lỗi IO khác thuộc Precondition.
+		// hàng đợi冲突保持原样（đã带 ErrToolConflict 分类）;其他 IO lỗi归 Precondition.
 		if errors.Is(err, errs.ErrToolConflict) {
 			return nil, err
 		}
-		return nil, fmt.Errorf("Chương hiện không cho phép trình: %w: %w", errs.ErrToolPrecondition, err)
+		return nil, fmt.Errorf("chươnghiện tạikhông允许nộp: %w: %w", errs.ErrToolPrecondition, err)
 	}
 
-	// Chặn vượt biên chế độ phân tầng: phải trước mọi thao tác ghi, nếu không commit vượt biên sẽ hỏng tệp chương, tóm tắt,
-	// Progress. boundary tái sử dụng cho bước 6b bên dưới tính tín hiệu chuỗi/tập.
+	// 分层模式越界chặn:phải先于任何写操作，否则越界 commit 会把chươngtệp,tóm tắt,
+	// Progress 都改坏.boundary 复用给下方第 6b 步算弧/卷tín hiệu.
 	var boundary *store.ArcBoundary
 	if progress, perr := t.store.Progress.Load(); perr == nil && progress != nil && progress.Layered {
 		b, bErr := t.store.Outline.CheckArcBoundary(a.Chapter)
 		if bErr != nil {
-			return nil, fmt.Errorf("Phát hiện biên chuỗi thất bại chapter=%d: %w: %w", a.Chapter, errs.ErrStoreRead, bErr)
+			return nil, fmt.Errorf("弧边界检测失败 chapter=%d: %w: %w", a.Chapter, errs.ErrStoreRead, bErr)
 		}
 		if b == nil {
 			return nil, fmt.Errorf(
-				"Chương %d không thuộc phạm vi đại cương phân tầng: viết phải expand_arc mở rộng chuỗi hoặc append_volume thêm tập trước; nếu toàn sách đã hoàn kết hãy gọi save_foundation type=complete_book: %w",
+				"第 %d 章không在分层đại cương范围内:写作phải先 expand_arc 扩展弧或 append_volume 追加卷;若全书đã完结请调 save_foundation type=complete_book: %w",
 				a.Chapter, errs.ErrToolPrecondition)
 		}
 		boundary = b
 	}
 
-	// 1. Tải nội dung chương
+	// 1. tảichương正文
 	content, wordCount, err := t.store.Drafts.LoadChapterContent(a.Chapter)
 	if err != nil {
 		return nil, fmt.Errorf("load chapter content: %w: %w", errs.ErrStoreRead, err)
@@ -185,12 +185,12 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("save pending commit: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 2. Lưu bản cuối
+	// 2. lưu终稿
 	if err := t.store.Drafts.SaveFinalChapter(a.Chapter, content); err != nil {
 		return nil, fmt.Errorf("save final chapter: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 3. Lưu tóm tắt
+	// 3. lưutóm tắt
 	summary := domain.ChapterSummary{
 		Chapter:    a.Chapter,
 		Summary:    a.Summary,
@@ -201,7 +201,7 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("save summary: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 4. Cập nhật tăng lượng trạng thái
+	// 4. cập nhậttrạng thái增量
 	if len(a.TimelineEvents) > 0 {
 		for i := range a.TimelineEvents {
 			a.TimelineEvents[i].Chapter = a.Chapter
@@ -232,12 +232,12 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		}
 	}
 
-	// 4b. Cộng dồn danh sách nhân vật phụ: nhân vật phi lõi xuất hiện trong chương vào cast_ledger, cho novel_context gọi lại.
-	// Thất bại chỉ warn không chặn commit — danh sách là dữ liệu phụ, có thể tự phục hồi qua commit chương tiếp theo.
+	// 4b. 累加配角名册:本章xuất hiện非核心nhân vật进 cast_ledger，供 novel_context 召回.
+	// 失败时只 warn không阻断 commit——名册是次要dữ liệu，可通过下一章 commit 自愈.
 	if len(a.Characters) > 0 {
 		coreNames := loadCoreCharacterNameSet(t.store)
 		if err := t.store.Cast.MergeAppearances(a.Chapter, a.Characters, a.CastIntros, coreNames); err != nil {
-			slog.Warn("Cộng dồn danh sách nhân vật phụ thất bại, bỏ qua", "module", "commit", "chapter", a.Chapter, "err", err)
+			slog.Warn("配角名册累加失败，跳过", "module", "commit", "chapter", a.Chapter, "err", err)
 		}
 	}
 
@@ -247,12 +247,12 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("update pending commit stage: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 5. Cập nhật tiến độ
+	// 5. cập nhật进度
 	if err := t.store.Progress.MarkChapterComplete(a.Chapter, wordCount, a.HookType, a.DominantStrand); err != nil {
 		return nil, fmt.Errorf("mark chapter complete: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 6. Xác định có cần xem xét hay không
+	// 6. 判断是否cầnxem xét
 	progress, err := t.store.Progress.Load()
 	if err != nil {
 		return nil, fmt.Errorf("load progress: %w: %w", errs.ErrStoreRead, err)
@@ -262,7 +262,7 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		completedCount = len(progress.CompletedChapters)
 	}
 
-	// 6b. Tín hiệu chuỗi/tập chế độ truyện dài: boundary đã xác thực trước đầu vào, Layered đảm bảo không nil
+	// 6b. 长篇模式弧/卷tín hiệu:boundary đã在入口tiên quyết校验，Layered 时保证非 nil
 	var arcEnd, volumeEnd, needsExpansion, needsNewVolume bool
 	var vol, arc, nextVol, nextArc int
 	if progress != nil && progress.Layered && boundary != nil {
@@ -285,7 +285,7 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		reviewRequired, reviewReason = domain.ShouldReview(completedCount)
 	}
 
-	// 7. Xây dựng tín hiệu có cấu trúc
+	// 7. 构造cấu trúc化tín hiệu
 	result := domain.CommitResult{
 		Chapter:        a.Chapter,
 		Committed:      true,
@@ -306,7 +306,7 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		NextArc:        nextArc,
 	}
 
-	// 8. Xác định trạng thái hoàn thành: phi phân tầng viết xong chương cuối / phân tầng chương cuối tập cuối cùng → MarkComplete
+	// 8. hoàn thành态判定:非分层写完最sau一章 / 分层最终卷最sau一章 → MarkComplete
 	if t.applyCompletion(&result, progress) {
 		result.BookComplete = true
 	}
@@ -321,7 +321,7 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("update pending commit result: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 9. Xóa trạng thái trung gian tiến độ
+	// 9. 清除进度trong间trạng thái
 	if err := t.store.Progress.ClearInProgress(); err != nil {
 		return nil, fmt.Errorf("clear in-progress: %w: %w", errs.ErrStoreWrite, err)
 	}
@@ -329,7 +329,7 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("clear pending commit: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 10. Thêm checkpoint
+	// 10. 追加 checkpoint
 	if _, err := t.store.Checkpoints.AppendArtifact(
 		domain.ChapterScope(a.Chapter), "commit",
 		fmt.Sprintf("chapters/%02d.md", a.Chapter),
@@ -337,22 +337,22 @@ func (t *CommitChapterTool) Execute(_ context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("checkpoint commit: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 11. Kiểm tra quy tắc cơ học (chỉ trả sự thật, không chặn)
+	// 11. 机械规则kiểm tra（仅返事实，không阻断）
 	violations := t.checkRules(content, wordCount)
 	return json.Marshal(commitOutput{CommitResult: result, RuleViolations: violations})
 }
 
-// checkRules Kiểm tra cơ học nội dung chương: Lint ngưỡng sản phẩm nội bộ (tàn dư cơ chế, luôn thực thi)
-// + Kiểm tra quy tắc người dùng (khi rulesOpts rỗng loader trả về layers rỗng, checker trả nil).
+// checkRules 对chương正文做机械kiểm tra:内置产品底线 Lint（机制残留，始终thực thi）
+// + 用户规则 Check（rulesOpts 全空时 loader trả về空 layers，checker 返 nil）.
 func (t *CommitChapterTool) checkRules(text string, wordCount int) []rules.Violation {
 	violations := rules.Lint(text)
 	bundle := rules.Merge(rules.Load(t.rulesOpts))
 	return append(violations, rules.Check(text, wordCount, bundle.Structured)...)
 }
 
-// executeRewriteCommit Xử lý trình chương đánh bóng/viết lại: ghi đè bản cuối và tóm tắt, cập nhật số chữ, drain hàng đợi.
-// Bỏ qua mọi bổ sung trạng thái thế giới (timeline / foreshadow / relationship / state_changes) và phát hiện biên chuỗi,
-// những thứ đã áp dụng khi trình chương ban đầu.
+// executeRewriteCommit xử lý打磨/重写chươngnộp:覆盖终稿vớitóm tắt,cập nhật字数,drain hàng đợi.
+// 跳过所有世界trạng thái追加（timeline / foreshadow / relationship / state_changes）với弧边界检测，
+// 这些đã在chương原始nộp时应用.
 func (t *CommitChapterTool) executeRewriteCommit(
 	chapter int,
 	summary string,
@@ -360,7 +360,7 @@ func (t *CommitChapterTool) executeRewriteCommit(
 	hookType, dominantStrand string,
 	progress *domain.Progress,
 ) (json.RawMessage, error) {
-	// 1. Tải nội dung sau đánh bóng
+	// 1. tải打磨sau正文
 	content, wordCount, err := t.store.Drafts.LoadChapterContent(chapter)
 	if err != nil {
 		return nil, fmt.Errorf("rewrite: load chapter content: %w: %w", errs.ErrStoreRead, err)
@@ -369,24 +369,24 @@ func (t *CommitChapterTool) executeRewriteCommit(
 		return nil, fmt.Errorf("no content found for chapter %d: %w", chapter, errs.ErrToolPrecondition)
 	}
 
-	// 2. Xác thực cứng: drafts và bản cuối hiện tại hoàn toàn giống nhau → xác định là chưa thực sự đánh bóng/viết lại (writer đã bỏ qua draft_chapter)
-	// Từ chối commit, ép writer gọi draft_chapter(mode=write) ghi phiên bản mới trước.
+	// 2. 硬校验:drafts với现终稿完全相同 → 判定为chưa真正打磨/重写（writer 跳过了 draft_chapter）
+	// 拒绝 commit，强制 writer 先调 draft_chapter(mode=write) ghi新版本.
 	existingFinal, _ := t.store.Drafts.LoadChapterText(chapter)
 	if existingFinal != "" && existingFinal == content {
-		mode := "viết lại"
+		mode := "重写"
 		if progress != nil && progress.Flow == domain.FlowPolishing {
-			mode = "đánh bóng"
+			mode = "打磨"
 		}
-		return nil, fmt.Errorf("Chương %d drafts và chapters nội dung hoàn toàn giống nhau, không phát hiện thay đổi %s. Hãy gọi draft_chapter(mode=write, chapter=%d) ghi nội dung mới sau %s trước, rồi commit_chapter: %w",
+		return nil, fmt.Errorf("第 %d 章 drafts với chapters 内容完全相同，chưa检测到%s改动.请先调 draft_chapter(mode=write, chapter=%d) ghi%ssau新正文，再 commit_chapter: %w",
 			chapter, mode, chapter, mode, errs.ErrToolPrecondition)
 	}
 
-	// 3. Ghi đè bản cuối
+	// 3. 覆盖终稿
 	if err := t.store.Drafts.SaveFinalChapter(chapter, content); err != nil {
 		return nil, fmt.Errorf("rewrite: save final chapter: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 3. Ghi đè tóm tắt
+	// 3. 覆盖tóm tắt
 	if err := t.store.Summaries.SaveSummary(domain.ChapterSummary{
 		Chapter:    chapter,
 		Summary:    summary,
@@ -396,12 +396,12 @@ func (t *CommitChapterTool) executeRewriteCommit(
 		return nil, fmt.Errorf("rewrite: save summary: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 4. Cập nhật số chữ (MarkChapterComplete lũy đẳng với chương đã hoàn thành: thay thế word count, slice.Contains ngăn nhập hàng đợi trùng)
+	// 4. cập nhật字数（MarkChapterComplete 对đãhoàn thànhchương是幂等:replaces word count, slice.Contains 防止lặp lại入队）
 	if err := t.store.Progress.MarkChapterComplete(chapter, wordCount, hookType, dominantStrand); err != nil {
 		return nil, fmt.Errorf("rewrite: update word count: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 5. Drain hàng đợi chờ xử lý; khi hàng đợi rỗng CompleteRewrite tự động chuyển flow về writing
+	// 5. Drain 待xử lýhàng đợi;hàng đợi空时 CompleteRewrite 会自动把 flow 切回 writing
 	if err := t.store.Progress.CompleteRewrite(chapter); err != nil {
 		return nil, fmt.Errorf("rewrite: complete rewrite: %w: %w", errs.ErrStoreWrite, err)
 	}
@@ -414,7 +414,7 @@ func (t *CommitChapterTool) executeRewriteCommit(
 		return nil, fmt.Errorf("rewrite: checkpoint commit: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// 7. Đọc ảnh chụp Progress sau drain, trả về dưới dạng sự thật
+	// 7. đọc drain sau Progress 快照，作为事实trả về
 	mode := "rewrite"
 	if progress.Flow == domain.FlowPolishing {
 		mode = "polish"
@@ -430,11 +430,11 @@ func (t *CommitChapterTool) executeRewriteCommit(
 	}
 	drained := len(remaining) == 0
 
-	// Hàng đợi rỗng rồi mới xét hoàn kết: trình trả công không qua đường chính applyCompletion, hoàn kết chỉ kích hoạt được ở đây.
-	//   - Phân tầng + viết thuận: dùng layeredBookComplete cấp chất lượng (yêu cầu thu dọn mạch truyện), chưa thỏa mãn nhường chỗ kiến trúc sư.
-	//   - Phân tầng + trả công reopen (ReopenedFromComplete): trả công chỉ sửa chương có sẵn, không tăng giảm cấu trúc, theo cấu trúc đầy đủ
-	//     tức hoàn kết lại — nếu trả công gây nhiễu mạch truyện thì kẹt writing, cuối tập cuối sẽ rơi vào vòng lặp chết viết tiếp vượt biên.
-	//   - Phi phân tầng: viết đủ TotalChapters tức hoàn kết (trả công không thay đổi số chương, vốn đã đủ).
+	// hàng đợi清空sau再判完结:返工nộpkhông经过主đường dẫn applyCompletion，完结只能在此kích hoạt.
+	//   - 分层 + 正向写作:用质量级 layeredBookComplete（要求线索收束），chưa满足让位架构师.
+	//   - 分层 + reopen 返工（ReopenedFromComplete）:返工只改đã有章,không增减cấu trúc，按cấu trúc完整
+	//     即重新完结——若因返工扰动了某条线索就卡在 writing，终卷末会落到越界续写死vòng lặp.
+	//   - 非分层:写满 TotalChapters 即完结（返工không增减章数，原本就满）.
 	bookComplete := false
 	if drained && latest != nil {
 		reComplete := false
@@ -456,7 +456,7 @@ func (t *CommitChapterTool) executeRewriteCommit(
 		}
 	}
 
-	// Giống đường chính: rewrite/polish cũng kiểm tra cơ học và kèm rule_violations
+	// 同主đường dẫn:rewrite/polish 也做机械kiểm tra并附 rule_violations
 	violations := t.checkRules(content, wordCount)
 	return json.Marshal(map[string]any{
 		"chapter":         chapter,
@@ -472,8 +472,8 @@ func (t *CommitChapterTool) executeRewriteCommit(
 	})
 }
 
-// buildSkipResult Xây dựng kết quả sự thật căn chỉnh với commit bình thường cho "trình lặp chương đã hoàn thành".
-// Điều phối viên dựa vào đây ra quyết định tiếp (phái writer/editor/architect), không bị ảo giác do nhận gợi ý prose.
+// buildSkipResult 为"chươngđãhoàn thànhlặp lạinộp"构造với正常 commit 对齐事实trả về.
+// điều phối者据此做tiếp theo决策（writer/editor/architect 派发），而không会因为拿到 prose gợi ý而幻觉.
 func (t *CommitChapterTool) buildSkipResult(chapter int, progress *domain.Progress) (json.RawMessage, error) {
 	_, wordCount, _ := t.store.Drafts.LoadChapterContent(chapter)
 
@@ -510,9 +510,9 @@ func (t *CommitChapterTool) buildSkipResult(chapter int, progress *domain.Progre
 	return json.Marshal(result)
 }
 
-// loadCoreCharacterNameSet Tải tập hợp tên nhân vật đã có trong characters.json (gồm biệt danh).
-// Dùng làm tập lọc "lõi đã biết" cho cast_ledger — nhân vật lõi không vào danh sách phụ.
-// Tải thất bại trả nil (merge thì tất cả characters đều vào ledger, chấp nhận được).
+// loadCoreCharacterNameSet tải characters.json trongđã有nhân vật名集合（含别名）.
+// 用作 cast_ledger "đã知核心"lọc集——核心nhân vậtkhông进次要名册.
+// tải失败时trả về nil（merge 时所有 characters 都进 ledger，可接受）.
 func loadCoreCharacterNameSet(s *store.Store) map[string]bool {
 	chars, err := s.Characters.Load()
 	if err != nil || len(chars) == 0 {
@@ -532,12 +532,12 @@ func loadCoreCharacterNameSet(s *store.Store) map[string]bool {
 	return set
 }
 
-// applyCompletion Xác định commit lần này có khiến toàn sách hoàn kết không, nếu có thì MarkComplete và trả true.
-//   - Phi phân tầng: viết xong tổng số chương đã định tức hoàn kết.
-//   - Phân tầng: kiến trúc sư rõ ràng save_foundation type=complete_book là đường chính; ở đây thêm một lớp
-//     dự phòng xác định — khi toàn sách đã khách quan thỏa mãn điều kiện hoàn kết (xem layeredBookComplete) thì tự động kết thúc.
-//     Ngăn mô hình ở điểm kết không append_volume cũng không complete_book, dẫn đến "người viết chạy trần vượt biên chương →
-//     phòng vệ vượt biên chặn → thử lại lặp lại" livelock (nguyên nhân gốc vụ Phàm Cốt ch204..347).
+// applyCompletion 判断本次 commit 是否使全书完结，若是则 MarkComplete 并trả về true.
+//   - 非分层:写完约定总章数即完结.
+//   - 分层:架构师显式 save_foundation type=complete_book 是主đường dẫn;这里再加一道
+//     确定性phòng hờ——当全书đã客观满足完结điều kiện（见 layeredBookComplete）时自动收尾.
+//     防止model在终点既không append_volume 也không complete_book，导致"写手裸跑越界chương →
+//     越界守卫chặn → 反复thử lại" livelock（凡骨ch204..347 案例根因）.
 func (t *CommitChapterTool) applyCompletion(result *domain.CommitResult, progress *domain.Progress) bool {
 	if progress == nil {
 		return false
@@ -556,11 +556,11 @@ func (t *CommitChapterTool) applyCompletion(result *domain.CommitResult, progres
 	return false
 }
 
-// layeredStructurallyComplete Xác định truyện dài phân tầng đã "viết xong về mặt cấu trúc" chưa: hàng đợi trả công rỗng + không có chuỗi khung chờ mở rộng
-// + tất cả chương đã mở rộng đã viết. Đây là sự thật trạng thái cuối xác định, không chứa phán đoán ngữ nghĩa tiềm ẩn/mạch dài — dùng làm mạng an toàn "chống vòng lặp chết
-// trạng thái cuối" (sau khi trả công rỗng dựa vào đây hoàn kết lại).
+// layeredStructurallyComplete 判定分层长篇是否"cấu trúc上写完":返工hàng đợi空 + không có骨架弧待展开
+// + 所有đã展开chương都đã写.这是确定性终态事实，không含tiềm ẩn/长线等语义判断——用作"防终态
+// 死vòng lặp"an toàn网（返工排空sau据此重新完结）.
 func (t *CommitChapterTool) layeredStructurallyComplete(progress *domain.Progress) bool {
-	// 1. Hàng đợi trả công phải rỗng
+	// 1. 返工hàng đợiphải清空
 	if len(progress.PendingRewrites) > 0 {
 		return false
 	}
@@ -568,7 +568,7 @@ func (t *CommitChapterTool) layeredStructurallyComplete(progress *domain.Progres
 	if err != nil || len(volumes) == 0 {
 		return false
 	}
-	// 2. Không được còn chuỗi khung chờ mở rộng (trong kế hoạch vẫn còn nội dung cần viết)
+	// 2. không能还有骨架弧待展开（计划内仍有内容要写）
 	for i := range volumes {
 		for j := range volumes[i].Arcs {
 			if !volumes[i].Arcs[j].IsExpanded() {
@@ -576,24 +576,24 @@ func (t *CommitChapterTool) layeredStructurallyComplete(progress *domain.Progres
 			}
 		}
 	}
-	// 3. Chương đã mở rộng phải viết xong tất cả
+	// 3. đã展开chươngphải全部写完
 	expanded := len(domain.FlattenOutline(volumes))
 	return expanded > 0 && len(progress.CompletedChapters) >= expanded
 }
 
-// layeredBookComplete Dùng sự thật khách quan xác định truyện dài phân tầng có thực sự viết xong, đối chiếu architect-long.md bảng xác định hoàn kết
-// các hạng mục lượng hóa được + sự thật cấu trúc. Trên cấu trúc đầy đủ yêu cầu thêm tiềm ẩn về 0, mạch dài thu dọn — bất kỳ không thỏa mãn đều
-// nhường chỗ kiến trúc sư tiếp tục expand_arc / append_volume, tuyệt đối không thu dọn khi truyện chưa viết xong. Không có compass thì bảo thủ
-// xác định là chưa hoàn kết. Đây là xác định hoàn kết "cấp chất lượng" viết thuận, khắt khe hơn layeredStructurallyComplete.
+// layeredBookComplete 用客观事实判断分层长篇是否真正写完，对照 architect-long.md 完结判定
+// 清单里可量化几项 + cấu trúc性事实.cấu trúc完整之上再要求tiềm ẩn归零,长线收束——任一không满足都
+// 让位给架构师继续 expand_arc / append_volume，绝không抢在nên事没写完时收尾.không có compass 时保守
+// 判为chưa完结.这是正向写作"质量级"完结判定，比 layeredStructurallyComplete 更严.
 func (t *CommitChapterTool) layeredBookComplete(progress *domain.Progress) bool {
 	if !t.layeredStructurallyComplete(progress) {
 		return false
 	}
-	// 4. Tiềm ẩn hoạt động phải về 0 (lời hứa đã thực hiện)
+	// 4. hoạt độngtiềm ẩnphải归零（承诺đã兑现）
 	if active, aerr := t.store.World.LoadActiveForeshadow(); aerr != nil || len(active) > 0 {
 		return false
 	}
-	// 5. Mạch dài hoạt động của la bàn phải thu dọn (không compass / mạch dài chưa dọn đều trả kiến trúc sư quyết định)
+	// 5. 指南针hoạt động长线phải收束（không có compass / 长线chưa清都交回架构师裁定）
 	compass, cerr := t.store.Outline.LoadCompass()
 	if cerr != nil || compass == nil || len(compass.OpenThreads) > 0 {
 		return false

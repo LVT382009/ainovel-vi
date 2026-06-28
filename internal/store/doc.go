@@ -1,22 +1,22 @@
-// Package store cung cấp lưu trữ bền vững dựa trên hệ thống tệp.
+// Package store 提供基于tệp系统持久化lưu trữ.
 //
-// Kiến trúc: 1 nền tảng IO + nhiều sub-store + 1 gốc tổ hợp.
-// Mỗi sub-store giữ một instance IO độc lập và một sync.RWMutex độc lập.
-// Các lĩnh vực chính (Progress, Outline, Drafts, Summaries, v.v.) đọc ghi không chặn nhau;
-// WorldStore gộp nhiều lĩnh vực nhỏ tần suất thấp chia sẻ một khóa.
+// 架构:1 个 IO 基座 + 多个子lưu trữ + 1 个组合根.
+// 每个子lưu trữ持有独立 IO 实例和独立 sync.RWMutex.
+// 主要领域（Progress,Outline,Drafts,Summaries 等）读写互khôngchặn;
+// WorldStore sẽ多个低频小领域合并共享一把锁.
 //
-// Gốc tổ hợp Store giữ tham chiếu đến tất cả sub-store, chịu trách nhiệm thao tác nguyên tử liên lĩnh vực
-// (ExpandArc, AppendVolume, ClearHandledSteer).
+// 组合根 Store 持有所有子lưu trữ引用，并负责liên miềnnguyên tử操作
+// （ExpandArc,AppendVolume,ClearHandledSteer）.
 //
-// Phân chia sub-store:
-//   - ProgressStore: trạng thái chính tiến độ (meta/progress.json)
-//   - OutlineStore: tiền đề, đại cương (phẳng/phân tầng), la bàn
-//   - DraftStore: ý tưởng chuong, bản nháp, bản cuối
-//   - SummaryStore: tóm tắt chuong/chuoi/tap
-//   - RunMetaStore: siêu dữ liệu chạy (mô hình, lịch sử can thiệp)
-//   - SignalStore: tệp tín hiệu dùng một lần (khôi phục PendingCommit)
-//   - CheckpointStore: checkpoint cấp step (meta/checkpoints.jsonl)
-//   - RuntimeStore: hàng đợi sự kiện runtime (meta/runtime/*.jsonl)
-//   - CharacterStore: hồ sơ nhan vat, ảnh chụp trạng thái
-//   - WorldStore: dòng thời gian, tiềm ẩn, quan hệ, thay đổi trạng thái, quy tắc thế giới, quy tắc phong cách, xem xet
+// 子lưu trữ划分:
+//   - ProgressStore: 进度主trạng thái（meta/progress.json）
+//   - OutlineStore: trước提,đại cương（扁平/分层）,指南针
+//   - DraftStore: chương构思,草稿,终稿
+//   - SummaryStore: 章/弧/卷tóm tắt
+//   - RunMetaStore: 运行元dữ liệu（model,干预历史）
+//   - SignalStore: 一次性tín hiệutệp（PendingCommit khôi phục）
+//   - CheckpointStore: step 级 checkpoint（meta/checkpoints.jsonl）
+//   - RuntimeStore: 运行时sự kiệnhàng đợi（meta/runtime/*.jsonl）
+//   - CharacterStore: nhân vật档案,trạng thái快照
+//   - WorldStore: 时间线,tiềm ẩn,quan hệ,trạng thái变化,世界规则,风格规则,xem xét
 package store

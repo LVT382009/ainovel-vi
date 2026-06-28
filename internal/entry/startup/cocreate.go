@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/host"
 )
 
-// CoCreateSession mang trạng thái chế độ cộng sáng không phải UI.
+// CoCreateSession 承载共创模式非 UI trạng thái.
 type CoCreateSession struct {
 	history        []host.CoCreateMessage
 	draftPrompt    string
@@ -38,9 +38,10 @@ func (s *CoCreateSession) ApplyReply(reply host.CoCreateReply) {
 	}
 	s.streamReply = ""
 	s.streamThinking = ""
-	// Trong history của assistant lưu cả ba đoạn Raw (gồm [DRAFT]), vòng tiếp mô hình mới thấy
-	// bản nháp vòng trước, trên đó tích lũy cập nhật; chỉ lưu Message sẽ khiến [DRAFT] hoàn toàn
-	// không vào ngữ cảnh, mô hình mỗi vòng chỉ có thể dựa vào hội thoại suy lại, chi tiết giai đoạn đầu dễ mất. Đường thoái dưới Raw == Message, tương đương.
+	// history 里 assistant 存完整三段 Raw（含 [DRAFT]），下一轮model才能看到
+	// 自己上一轮写草稿,在它cơ bản上累积cập nhật;只存 Message 会让 [DRAFT] 完全
+	// không进上下文，model每轮只能凭hội thoại重新归纳，早期细节容易丢.降级đường dẫn下
+	// Raw == Message，等价.
 	text := strings.TrimSpace(reply.Raw)
 	if text == "" {
 		text = strings.TrimSpace(reply.Message)
@@ -48,13 +49,13 @@ func (s *CoCreateSession) ApplyReply(reply host.CoCreateReply) {
 	if text != "" {
 		s.history = append(s.history, host.CoCreateMessage{Role: "assistant", Content: text})
 	}
-	// Chỉ khi Prompt không rỗng mới ghi đè draft: đường thoái phân tích trả về Prompt="", lúc đó
-	// phải giữ draft của vòng trước, nếu không "chỉ thị sáng tác hiện tại" người dùng đã tích lũy sẽ bị xoá bởi reply bị cắt cụt.
+	// 仅当 Prompt 非空才覆盖 draft:parse 降级đường dẫn会trả về Prompt=""，此时
+	// phải保留上一轮 draft，否则用户đã积累"hiện tại创作指令"会được截断回复清空.
 	if prompt := strings.TrimSpace(reply.Prompt); prompt != "" {
 		s.draftPrompt = prompt
 	}
 	s.ready = reply.Ready
-	// suggestions ghi đè trực tiếp (kể cả ghi rỗng): hướng dẫn của mỗi vòng chỉ có ý nghĩa tại thời điểm đó.
+	// suggestions 直接覆盖（包括覆盖为空）:每轮引导只对当下有意义.
 	s.suggestions = append(s.suggestions[:0], reply.Suggestions...)
 }
 
@@ -66,14 +67,14 @@ func (s *CoCreateSession) AppendUser(text string) {
 	if text == "" {
 		return
 	}
-	// Người dùng đã quyết định câu tiếp theo muốn nói gì, suggestions lập tức vô hiệu, tránh AI chưa phản hồi
-	// mà gợi ý cũ treo trên hộp nhập gây hiểu nhầm.
+	// 用户đã经决定下一句要说什么，suggestions 立即作废，避免 AI 还没回复时
+	// 旧建议挂在nhập框上误导.
 	s.suggestions = nil
 	s.history = append(s.history, host.CoCreateMessage{Role: "user", Content: text})
 }
 
-// ApplyDelta tiếp nhận tích lũy luồng; kind="thinking" ghi vào luồng suy luận, "reply" ghi vào xem trước phản hồi.
-// Hai luồng tích lũy riêng, UI có thể phân khối hiển thị màu sắc, để người dùng trong giai đoạn thinking cũng thấy LLM đang làm việc.
+// ApplyDelta nhận流式累积;kind="thinking" ghi推理流，"reply" ghi回复预览.
+// 两路分别累积，UI 可分块染色显示，让用户在 thinking 阶段也看到 LLM 在工作.
 func (s *CoCreateSession) ApplyDelta(kind, text string) {
 	if s == nil {
 		return
@@ -139,7 +140,7 @@ func (s *CoCreateSession) BuildPlan() (Plan, error) {
 	}
 	return Plan{
 		Mode:        ModeCoCreate,
-		DisplayName: "Quy hoạch cộng sáng",
+		DisplayName: "共创规划",
 		StartPrompt: host.BuildStartPrompt(s.DraftPrompt()),
 	}, nil
 }

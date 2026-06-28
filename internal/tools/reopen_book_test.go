@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// completedBook xay dung mot tieu thuyet da hoan thanh n chuong (phase=complete, CompletedChapters=1..n).
+// completedBook 构造一本đã完结 N 章小说（phase=complete，CompletedChapters=1..n）.
 func completedBook(t *testing.T, n int) *store.Store {
 	t.Helper()
 	s := store.NewStore(t.TempDir())
@@ -34,7 +34,7 @@ func TestReopenBookReopensCompletedBook(t *testing.T) {
 	s := completedBook(t, 3)
 	tool := NewReopenBookTool(s)
 
-	args, _ := json.Marshal(map[string]any{"chapters": []int{3, 1}, "reason": "don ky tu dac biet"})
+	args, _ := json.Marshal(map[string]any{"chapters": []int{3, 1}, "reason": "清理特殊字符"})
 	raw, err := tool.Execute(context.Background(), args)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -55,7 +55,7 @@ func TestReopenBookReopensCompletedBook(t *testing.T) {
 		t.Errorf("flow = %s, want rewriting", p.Flow)
 	}
 	if len(p.PendingRewrites) != 2 || p.PendingRewrites[0] != 3 || p.PendingRewrites[1] != 1 {
-		t.Errorf("PendingRewrites = %v, want [3 1] (dua vao hang doi nguyen trang)", p.PendingRewrites)
+		t.Errorf("PendingRewrites = %v, want [3 1] (原样入队)", p.PendingRewrites)
 	}
 
 	if cp := s.Checkpoints.LatestByStep(domain.GlobalScope(), "reopen"); cp == nil {
@@ -64,7 +64,7 @@ func TestReopenBookReopensCompletedBook(t *testing.T) {
 }
 
 func TestReopenBookRejectsNonCompleteBook(t *testing.T) {
-	// Sach dang viet (chua hoan thanh) khong the reopen
+	// 写作trong（chưa完结）书không能 reopen
 	s := store.NewStore(t.TempDir())
 	if err := s.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
@@ -86,12 +86,12 @@ func TestReopenBookRejectsUnwrittenChapters(t *testing.T) {
 	s := completedBook(t, 3)
 	tool := NewReopenBookTool(s)
 
-	// Chuong 5 khong ton tai → tu choi (thuoc tiep viet/vuot pham vi, nen dung dieu chinh so luong chuong)
+	// 第 5 章không存在 → 拒绝（属续写/越界，应走篇幅调整）
 	args, _ := json.Marshal(map[string]any{"chapters": []int{2, 5}})
 	if _, err := tool.Execute(context.Background(), args); err == nil {
 		t.Fatal("expected reopen to be rejected for unwritten chapter")
 	}
-	// chapters rong → tu choi
+	// 空 chapters → 拒绝
 	args, _ = json.Marshal(map[string]any{"chapters": []int{}})
 	if _, err := tool.Execute(context.Background(), args); err == nil {
 		t.Fatal("expected reopen to be rejected for empty chapters")

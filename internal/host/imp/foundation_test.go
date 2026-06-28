@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 type mockLLM struct {
@@ -32,84 +32,86 @@ func (m *mockLLM) Generate(_ context.Context, msgs []agentcore.Message, _ []agen
 }
 
 const validEnvelope = `=== PREMISE ===
-	# Sach Thu Cong Do
+# 测试书名
 
-	## The loai va sac thai
-	Hien dai do thi suy an
+## 题材和基调
+现代都市悬疑
 
-	## Xung dot cot loi
-	Nha bao truy vet vu mat tich lien hoan
+## 核心冲突
+新闻记者追查连环失踪案
 
-	## Muc tieu nhan vat chinh
-	Tim ra thu pham va tu chung minh su trong sach
+## 主角目标
+找出真凶并自证清白
 
-	## Huong ket
-	Su ton phan tich, nhan vat quyet doan
+## 结局方向
+真相大白，主角抉择
 
-	## Khu vuc cam viet
-	Hiem huyet tim kiem, vuot thuc te
+## 写作禁区
+血腥猎奇，跳脱现实
 
-	## Diem ban khac biet
-	- Ke tu lay chung truyen thuy
-	- Goc nhin phu nu
+## 差异化卖点
+- 双线叙事
+- 女性视角
 
-	## Loi thoai khac biet
-	Tat ca nguoi mat tich deu ho "Tran"
+## 差异化钩子
+失踪者全部姓"陈"
 
-	## Loi hua cot loi thanh toan
-	Theo doi den cuoi co the trai nghim toan bo giai doan suy an giai ma
+## 核心兑现承诺
+追完能体验完整悬疑解谜
 
-	=== CHARACTERS ===
-	[
-	  {"name":"Lam Van","role":"nhan vat chinh","description":"nha bao doc lap","arc":"giai doan dau bi dong truy an, giai doan sau chu dong xuat kich","traits":["nhay ben","kien tri"]},
-	  {"name":"Tran Cam","role":"phan dien","description":"thu pham tham hau","arc":"giai doan dau an giau, giai doan sau lo len","traits":["lanh lung","tan bao"]}
-	]
+=== CHARACTERS ===
+[
+  {"name":"林晚","role":"主角","description":"独立记者","arc":"trước期được动追案，sau期主动出击","traits":["敏锐","固执"]},
+  {"name":"陈沉","role":"反派","description":"幕sau凶手","arc":"trước期隐蔽，sau期暴露","traits":["冷静","残忍"]}
+]
 
-	=== WORLD_RULES ===
-	[
-	  {"category":"society","rule":"boi canh do thi hien dai, he thong canh sat day du","boundary":"khong sieu nhien"}
-	]
+=== WORLD_RULES ===
+[
+  {"category":"society","rule":"现代都市背景，警力体系đầy đủ","boundary":"không超自然"}
+]
 
-	=== LAYERED_OUTLINE ===
-	[
-	  {
-	    "index":1,
-	    "title":"Nghi Van Mat Tich",
-	    "theme":"nha bao truy vet vu mat tich lien hoan",
-	    "arcs":[
-	      {
-	        "index":1,
-	        "title":"Khoi Dieu Tra",
-	        "goal":"Lam Van nhan an va khoa dinh dau vet Tran",
-	        "chapters":[
-	          {"title":"Xuat An","core_event":"Lam Van nhan duoc cuoc tiep an danh","hook":"dau vet chi ve gia toc Tran","scenes":["toa soan","quan ca phe"]},
-	          {"title":"Theo Dau Vet","core_event":"Lam Van tham gia dinh nguoi mat tich","hook":"phat hien ky hieu te chung giong nhau","scenes":["nha cu","luu tru tu lieu"]}
-	        ]
-	      }
-	    ]
-	  }
-	]
+=== LAYERED_OUTLINE ===
+[
+  {
+    "index":1,
+    "title":"失踪疑云",
+    "theme":"记者追查连环失踪案",
+    "arcs":[
+      {
+        "index":1,
+        "title":"初查",
+        "goal":"林晚接案并锁定陈姓线索",
+        "chapters":[
+          {"title":"初遇","core_event":"林晚收到匿名爆料","hook":"线索指向陈姓家族","scenes":["编辑部","咖啡馆"]},
+          {"title":"循迹","core_event":"林晚走访失踪者家属","hook":"发现共同祭品符号","scenes":["旧宅","档案馆"]}
+        ]
+      }
+    ]
+  }
+]
 
-	=== COMPASS ===
-	open_threads:
-	  - Lam Van nhan duoc thu an danh tu ai?
-	  - Tai sao tat ca nguoi mat tich deu ho Tran?
-	`
+=== COMPASS ===
+{
+  "ending_direction":"真相大白，主角在揭露với自保间抉择",
+  "open_threads":["陈姓家族祭品仪式真相","林晚清白指控"],
+  "estimated_scale":"预计 20-40 章"
+}
+`
 
 func TestReverseFoundation_ParsesValid(t *testing.T) {
 	llm := &mockLLM{out: validEnvelope}
 	chapters := []Chapter{
-		{Title: "Xuat An", Content: "Lam Van mo thu an danh..."},
-		{Title: "Theo Dau Vet", Content: "Coc a thi va canh cua ngoi nha cu..."},
+		{Title: "初遇", Content: "林晚翻开匿名信..."},
+		{Title: "循迹", Content: "她敲响那栋旧宅门..."},
 	}
 	got, err := ReverseFoundation(context.Background(), llm, "system prompt with ${chapter_count}", chapters)
 	if err != nil {
 		t.Fatalf("ReverseFoundation: %v", err)
 	}
-	if !strings.HasPrefix(got.Premise, "# Sach Thu Cong Do") {
+	if !strings.HasPrefix(got.Premise, "# 测试书名") {
 		t.Errorf("premise head: %q", got.Premise[:20])
 	}
-	if len(got.Characters) != 2 || got.Characters[0].Name != "Lam Van" {
+	if len(got.Characters) != 2 || got.Characters[0].Name != "林晚" {
 		t.Errorf("characters wrong: %+v", got.Characters)
 	}
 	if len(got.Volumes) != 1 || len(domain.FlattenOutline(got.Volumes)) != 2 {
@@ -122,7 +124,7 @@ func TestReverseFoundation_ParsesValid(t *testing.T) {
 		t.Errorf("system prompt expected ${chapter_count}=2 substituted, got: %q",
 			llm.got[0].TextContent())
 	}
-	if !strings.Contains(llm.got[1].TextContent(), "Lam Van mo thu an danh") {
+	if !strings.Contains(llm.got[1].TextContent(), "林晚翻开匿名信") {
 		t.Errorf("user prompt should contain chapter 1 content")
 	}
 }
@@ -152,12 +154,12 @@ func TestReverseFoundation_MissingTagFails(t *testing.T) {
 func TestParseFoundation_FencedJSONStripped(t *testing.T) {
 	src := strings.ReplaceAll(validEnvelope,
 		`=== CHARACTERS ===
-	[`,
+[`,
 		"=== CHARACTERS ===\n```json\n[",
 	)
 	src = strings.ReplaceAll(src, `]
 
-	=== WORLD_RULES ===`, "]\n```\n\n=== WORLD_RULES ===")
+=== WORLD_RULES ===`, "]\n```\n\n=== WORLD_RULES ===")
 	got, err := parseFoundationOutput(src, 2)
 	if err != nil {
 		t.Fatalf("fenced parse: %v", err)
@@ -195,7 +197,7 @@ func TestPersistFoundation_PromotesPhaseToWriting(t *testing.T) {
 	if c, _ := st.Outline.LoadCompass(); c == nil {
 		t.Errorf("compass must be saved for continuation")
 	}
-	if prog.NovelName != "Sach Thu Cong Do" {
+	if prog.NovelName != "测试书名" {
 		t.Errorf("novel name: %q", prog.NovelName)
 	}
 	if got := st.FoundationMissing(); len(got) != 0 {

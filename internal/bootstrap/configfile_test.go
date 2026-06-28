@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/errs"
 )
 
 const validGlobal = `{
@@ -16,7 +16,7 @@ const validGlobal = `{
   "providers": { "openrouter": { "api_key": "sk-test-123456" } }
 }`
 
-// writeGlobal ghi cấu hình toàn cục dưới HOME cách ly, và trả về HOME đó.
+// writeGlobal 在隔离 HOME 下ghi全局cấu hình，并trả về该 HOME.
 func writeGlobal(t *testing.T, content string) string {
 	t.Helper()
 	home := t.TempDir()
@@ -27,84 +27,100 @@ func writeGlobal(t *testing.T, content string) string {
 	}
 	if content != "" {
 		if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(content), 0o644); err != nil {
-			t.Fatalf("ghi toàn cục: %v", err)
+			t.Fatalf("write global: %v", err)
 		}
 	}
 	return home
 }
 
-// writeProjectConfig ghi cấu hình cấp dự án dưới ./.ainovel/ của thư mục làm việc hiện tại.
-// Cần t.Chdir đến thư mục mục tiêu trước khi gọi.
+// writeProjectConfig 在hiện tại工作thư mục ./.ainovel/ 下ghi项目级cấu hình.
+// 调用trước需先 t.Chdir 到目标thư mục.
 func writeProjectConfig(t *testing.T, content string) {
 	t.Helper()
 	if err := os.MkdirAll(".ainovel", 0o755); err != nil {
 		t.Fatalf("mkdir .ainovel: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(".ainovel", "config.json"), []byte(content), 0o644); err != nil {
-		t.Fatalf("ghi dự án: %v", err)
+		t.Fatalf("write project: %v", err)
 	}
 }
 
-// Nguyên nhân gốc 3: ./.ainovel/config.json cấp dự án tồn tại nhưng JSON hỏng, phải báo lỗi, không được nuốt im lặng rồi trở về toàn cục.
+// 根因 3:项目级 ./.ainovel/config.json 存在但是坏 JSON，phải报错，không能静默吞掉退回全局.
 func TestLoadConfig_CorruptProjectFailsLoud(t *testing.T) {
 	writeGlobal(t, validGlobal)
 	proj := t.TempDir()
 	t.Chdir(proj)
-	// Viết tay ví dụ thiếu dấu phẩy——JSON hỏng phổ biến nhất.
+	// 手抄示例多了个尾逗号——最常见坏 JSON.
 	writeProjectConfig(t, `{ "model": "x", }`)
 
 	if _, err := LoadConfig(""); err == nil {
-		t.Fatal(". ./.ainovel/config.json hỏng đáng lẽ phải báo lỗi, nhưng lại bị nuốt im lặng")
+		t.Fatal("坏 ./.ainovel/config.json 应当报错，却được静默忽略了")
 	}
 }
 
-// Toàn cục là nền tảng ưu tiên thấp nhất: tệp hỏng không được chặn --config ghi đè ưu tiên cao hơn (bảo vệ hồi quy——
-// phiên trước nhầm đưa toàn cục cũng fail-loud, khiến người dùng "toàn cục hỏng + --config hợp lệ" bị tệp không liên quan cản trở).
+// 全局是最低ưu tiên基底:坏tệpkhông得阻断更高ưu tiên --config 覆盖（回归守卫——
+// 上一版误把全局也 fail-loud，导致"坏全局 + 有效 --config"用户đượckhông có关tệp挡住）.
 func TestLoadConfig_CorruptGlobalDoesNotBlockOverride(t *testing.T) {
 	writeGlobal(t, `{ not json`)
 	proj := t.TempDir()
 	t.Chdir(proj)
 	good := filepath.Join(proj, "good.json")
 	if err := os.WriteFile(good, []byte(validGlobal), 0o644); err != nil {
-		t.Fatalf("ghi ghi đè: %v", err)
+		t.Fatalf("write override: %v", err)
 	}
 
 	cfg, err := LoadConfig(good)
 	if err != nil {
-		t.Fatalf("Toàn cục hỏng không nên chặn --config hợp lệ, nhận được: %v", err)
+		t.Fatalf("坏全局không应阻断有效 --config，得到: %v", err)
 	}
 	if cfg.Provider != "openrouter" {
-		t.Errorf("Nên dùng giá trị --config, nhận được provider=%q", cfg.Provider)
+		t.Errorf("应使用 --config 值，得到 provider=%q", cfg.Provider)
 	}
 }
 
-// Tệp không tồn tại là tình huống bình thường (xách tay/lần đầu), không được báo lỗi.
+// tệpkhông存在是正常情况（便携/首次），không能报错.
 func TestLoadConfig_MissingFilesNoError(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home) // ~/.ainovel/config.json không tồn tại
-	t.Chdir(t.TempDir())   // Cũng không có ./.ainovel/config.json
+	t.Setenv("HOME", home) // ~/.ainovel/config.json không存在
+	t.Chdir(t.TempDir())   // 也没有 ./.ainovel/config.json
 
 	if _, err := LoadConfig(""); err != nil {
-		t.Fatalf("Thiếu tệp cấu hình không nên báo lỗi, nhận được: %v", err)
+		t.Fatalf("缺失cấu hìnhtệpkhông应报错，得到: %v", err)
 	}
 }
 
-// Đường bình thường: toàn cục + cấp dự án hợp nhất có hiệu lực.
+// 正常đường dẫn:全局 + 项目级合并生效.
 func TestLoadConfig_ValidMergeWorks(t *testing.T) {
 	writeGlobal(t, validGlobal)
 	proj := t.TempDir()
 	t.Chdir(proj)
-	writeProjectConfig(t, `{ "model": "google/gemini-2.5-pro" }`)
+	writeProjectConfig(t, `{
+  "model": "google/gemini-2.5-pro",
+  "thinking": "high",
+  "roles": {
+    "writer": {
+      "provider": "openrouter",
+      "model": "google/gemini-2.5-flash",
+      "thinking": "low"
+    }
+  }
+}`)
 
 	cfg, err := LoadConfig("")
 	if err != nil {
-		t.Fatalf("Cấu hình hợp lệ không nên báo lỗi: %v", err)
+		t.Fatalf("有效cấu hìnhkhông应报错: %v", err)
 	}
 	if cfg.Provider != "openrouter" {
-		t.Errorf("provider cần giữ giá trị toàn cục openrouter, nhận được %q", cfg.Provider)
+		t.Errorf("provider 应保留全局值 openrouter，得到 %q", cfg.Provider)
 	}
 	if cfg.ModelName != "google/gemini-2.5-pro" {
-		t.Errorf("model cần bị cấp dự án ghi đè, nhận được %q", cfg.ModelName)
+		t.Errorf("model 应được项目级覆盖，得到 %q", cfg.ModelName)
+	}
+	if cfg.Thinking != "high" {
+		t.Errorf("thinking 应được项目级覆盖，得到 %q", cfg.Thinking)
+	}
+	if got := cfg.Roles["writer"].Thinking; got != "low" {
+		t.Errorf("roles.writer.thinking 应được项目级覆盖，得到 %q", got)
 	}
 }
 
@@ -144,31 +160,31 @@ func TestMergeConfig_ProviderExtraFields(t *testing.T) {
 	cfg := mergeConfig(base, overlay)
 	pc := cfg.Providers["openrouter"]
 	if pc.APIKey != "sk-test-123456" {
-		t.Fatalf("APIKey = %q, cần key kế thừa", pc.APIKey)
+		t.Fatalf("APIKey = %q, want inherited key", pc.APIKey)
 	}
 	if pc.BaseURL != "https://proxy.example.com/v1" {
-		t.Fatalf("BaseURL = %q, cần URL overlay", pc.BaseURL)
+		t.Fatalf("BaseURL = %q, want overlay URL", pc.BaseURL)
 	}
 	if _, ok := pc.ExtraBody["temperature"]; ok {
-		t.Fatalf("ExtraBody đáng lẽ bị overlay thay thế, nhận được %#v", pc.ExtraBody)
+		t.Fatalf("ExtraBody should be replaced by overlay, got %#v", pc.ExtraBody)
 	}
 	if got := pc.ExtraBody["min_p"]; got != 0.05 {
-		t.Fatalf("ExtraBody[min_p] = %#v, cần 0.05", got)
+		t.Fatalf("ExtraBody[min_p] = %#v, want 0.05", got)
 	}
 	if got := pc.Extra["user_agent"]; got != "override-client/1.0" {
-		t.Fatalf("Extra[user_agent] = %#v, cần override-client/1.0", got)
+		t.Fatalf("Extra[user_agent] = %#v, want override-client/1.0", got)
 	}
 	headers, ok := pc.Extra["headers"].(map[string]any)
 	if !ok {
-		t.Fatalf("Extra[headers] thiếu hoặc không hợp lệ: %#v", pc.Extra["headers"])
+		t.Fatalf("Extra[headers] missing or invalid: %#v", pc.Extra["headers"])
 	}
 	if got := headers["X-Custom-Client"]; got != "ainovel" {
-		t.Fatalf("Extra.headers[X-Custom-Client] = %#v, cần ainovel", got)
+		t.Fatalf("Extra.headers[X-Custom-Client] = %#v, want ainovel", got)
 	}
 }
 
-// Nguyên nhân gốc 2 (nhân tố tái hiện lõi issue #37): cấp dự án ghi đè provider nhưng không khai báo chứng nhận providers tương ứng,
-// ValidateBase phải báo lỗi config (chứ không phải cho qua rồi sập sâu hơn).
+// 根因 2（issue #37 核心复现）:项目级覆盖 provider 但没声明对应 providers 凭证，
+// ValidateBase phải报 config lỗi（而非放行sau在更深处崩溃）.
 func TestValidateBase_ProviderOverrideWithoutCredentials(t *testing.T) {
 	cfg := Config{
 		Provider:  "mimo",
@@ -180,32 +196,31 @@ func TestValidateBase_ProviderOverrideWithoutCredentials(t *testing.T) {
 	cfg.FillDefaults()
 	err := cfg.ValidateBase()
 	if err == nil {
-		t.Fatal("Provider thiếu chứng nhận đáng lẽ phải báo lỗi")
+		t.Fatal("provider 缺凭证应报错")
 	}
 	if !errors.Is(err, errs.ErrConfig) {
-		t.Errorf("Cần bọc errs.ErrConfig, nhận được: %v", err)
+		t.Errorf("应包装 errs.ErrConfig，得到: %v", err)
 	}
 }
 
-// Ví dụ tích hợp sẵn (go:embed config.example.jsonc) phải tự xếp: bỏ chú thích là JSON hợp lệ,
-// provider tầng đầu chỉ tới không lơ lửng, và phá vỡ "con trỏ" tâm lý——nó là khuôn người dùng sao chép,
-// tự hỏng thì hại người.
+// 内置示例（go:embed  config.example.jsonc）phải自洽:去注释sau是合法 JSON,
+// 顶层 provider 指针không悬空,且点破了“指针”心智——它是用户照抄样板，自己坏了就坑人.
 func TestExampleConfigIsValidAndSelfConsistent(t *testing.T) {
 	if exampleConfig == "" {
-		t.Fatal("go:embed chưa có hiệu lực, exampleConfig rỗng")
+		t.Fatal("go:embed chưa生效，exampleConfig 为空")
 	}
 	var cfg Config
 	if err := json.Unmarshal(stripJSONComments([]byte(exampleConfig)), &cfg); err != nil {
-		t.Fatalf("Ví dụ tích hợp bỏ chú thích không phải JSON hợp lệ (người dùng sao chép là hỏng): %v", err)
+		t.Fatalf("内置示例去注释saukhông是合法 JSON（用户照抄即坑）: %v", err)
 	}
 	if cfg.Provider == "" || cfg.ModelName == "" {
-		t.Fatal("Ví dụ cần đưa ra provider/model mặc định")
+		t.Fatal("示例应给出mặc định provider/model")
 	}
 	if _, ok := cfg.Providers[cfg.Provider]; !ok {
-		t.Errorf("Provider tầng đầu ví dụ %q không trỏ vào mục trong providers——con trỏ khuôn tự lơ lửng", cfg.Provider)
+		t.Errorf("示例顶层 provider %q chưa指向 providers trong条目——指针正面样板自己悬空了", cfg.Provider)
 	}
-	if !contains(exampleConfig, "con trỏ") && !contains(exampleConfig, "pointer") {
-		t.Error("Ví dụ cần phá vỡ \"provider là con trỏ\"——đừng để bẫy nhận thức #37 quay lại")
+	if !contains(exampleConfig, "指针") {
+		t.Error("示例应点破“provider 是指针”——别让 #37 认知陷阱回潮")
 	}
 }
 
@@ -215,14 +230,14 @@ func TestWriteStartupError(t *testing.T) {
 
 	path := WriteStartupError("boom: provider not configured")
 	if path == "" {
-		t.Fatal("Cần trả về đường dẫn ghi xuống đĩa")
+		t.Fatal("应trả vềghi xuốngđường dẫn")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("Đọc last-error.log: %v", err)
+		t.Fatalf("đọc last-error.log: %v", err)
 	}
 	if want := "boom: provider not configured"; !contains(string(data), want) {
-		t.Errorf("Nhật ký cần chứa %q, thực tế: %s", want, data)
+		t.Errorf("nhật ký应chứa %q，实际: %s", want, data)
 	}
 }
 

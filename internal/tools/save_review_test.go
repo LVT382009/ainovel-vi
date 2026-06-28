@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 func TestSaveReviewPersistsContractAssessment(t *testing.T) {
@@ -24,14 +24,16 @@ func TestSaveReviewPersistsContractAssessment(t *testing.T) {
 
 	tool := NewSaveReviewTool(s)
 	args, err := json.Marshal(map[string]any{
-		"chapter": 3,
-		"scope":   "chapter",
-		"dimensions": []map[string]any{{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "ve co ban nhat quan"}, {"dimension": "character", "score": 82, "verdict": "pass", "comment": "nhan vat on dinh"}, {"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "hoi cham"}, {"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "lien tuc"}, {"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "binh thuong"}, {"dimension": "hook", "score": 76, "verdict": "warning", "comment": "moc cau binh thuong"}, {"dimension": "aesthetic", "score": 81, "verdict": "pass", "comment": "ngon ngu ve co ban on"}},
-		"issues":          []map[string]any{},
-		"contract_status": "partial",
-		"contract_misses": []string{"chua ro nga tiem an loi moi thi nghiem noi mon"},
-		"verdict":         "accept",
-		"summary":         "ok",
+		"chapter":           3,
+		"scope":             "chapter",
+		"dimensions":        []map[string]any{{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "基本一致"}, {"dimension": "character", "score": 82, "verdict": "pass", "comment": "人设稳定"}, {"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "略慢"}, {"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "连贯"}, {"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "正常"}, {"dimension": "hook", "score": 76, "verdict": "warning", "comment": "钩子一般"}, {"dimension": "aesthetic", "score": 81, "verdict": "pass", "comment": "语言基本成立"}},
+		"issues":            []map[string]any{},
+		"contract_status":   "partial",
+		"contract_misses":   []string{"chưa明确埋下内门试炼邀请"},
+		"contract_notes":    "主线推进达成，但 contract trong第二个推进项没有落地.",
+		"verdict":           "polish",
+		"summary":           "本章基本hoàn thành目标，但 contract 仍有漏项.",
+		"affected_chapters": []int{3},
 	})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
@@ -51,7 +53,7 @@ func TestSaveReviewPersistsContractAssessment(t *testing.T) {
 	if review.ContractStatus != "partial" {
 		t.Fatalf("unexpected contract status: %q", review.ContractStatus)
 	}
-	if len(review.ContractMisses) != 1 || review.ContractMisses[0] != "chua ro nga tiem an loi moi thi nghiem noi mon" {
+	if len(review.ContractMisses) != 1 || review.ContractMisses[0] != "chưa明确埋下内门试炼邀请" {
 		t.Fatalf("unexpected contract misses: %+v", review.ContractMisses)
 	}
 	if review.Dimension("aesthetic") == nil {
@@ -75,7 +77,7 @@ func TestSaveReviewRejectsMissingDimensions(t *testing.T) {
 	args, err := json.Marshal(map[string]any{
 		"chapter":    3,
 		"scope":      "chapter",
-		"dimensions": []map[string]any{{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "ve co ban nhat quan"}},
+		"dimensions": []map[string]any{{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "基本一致"}},
 		"issues":     []map[string]any{},
 		"verdict":    "accept",
 		"summary":    "ok",
@@ -106,13 +108,13 @@ func TestSaveReviewRejectsDimensionWithoutComment(t *testing.T) {
 		"chapter": 3,
 		"scope":   "chapter",
 		"dimensions": []map[string]any{
-			{"dimension": "consistency", "score": 85, "comment": "ve co ban nhat quan"},
-			{"dimension": "character", "score": 82, "comment": "nhan vat on dinh"},
+			{"dimension": "consistency", "score": 85, "comment": "基本一致"},
+			{"dimension": "character", "score": 82, "comment": "人设稳定"},
 			{"dimension": "pacing", "score": 78},
-			{"dimension": "continuity", "score": 84, "comment": "lien tuc"},
-			{"dimension": "foreshadow", "score": 80, "comment": "binh thuong"},
-			{"dimension": "hook", "score": 76, "comment": "moc cau binh thuong"},
-			{"dimension": "aesthetic", "score": 81, "comment": "ngon ngu ve co ban on"},
+			{"dimension": "continuity", "score": 84, "comment": "连贯"},
+			{"dimension": "foreshadow", "score": 80, "comment": "正常"},
+			{"dimension": "hook", "score": 76, "comment": "钩子一般"},
+			{"dimension": "aesthetic", "score": 81, "comment": "语言基本成立"},
 		},
 		"issues":  []map[string]any{},
 		"verdict": "accept",
@@ -146,27 +148,27 @@ func TestSaveReviewRejectsUnfinishedAffectedChapter(t *testing.T) {
 		"chapter": 58,
 		"scope":   "chapter",
 		"dimensions": []map[string]any{
-			{"dimension": "consistency", "score": 85, "comment": "ve co ban nhat quan"},
-			{"dimension": "character", "score": 82, "comment": "nhan vat on dinh"},
-			{"dimension": "pacing", "score": 58, "comment": "nhiet do can viet lai"},
-			{"dimension": "continuity", "score": 84, "comment": "lien tuc"},
-			{"dimension": "foreshadow", "score": 80, "comment": "binh thuong"},
-			{"dimension": "hook", "score": 76, "comment": "moc cau binh thuong"},
-			{"dimension": "aesthetic", "score": 81, "comment": "ngon ngu ve co ban on"},
+			{"dimension": "consistency", "score": 85, "comment": "基本一致"},
+			{"dimension": "character", "score": 82, "comment": "人设稳定"},
+			{"dimension": "pacing", "score": 58, "comment": "节奏cần重写"},
+			{"dimension": "continuity", "score": 84, "comment": "连贯"},
+			{"dimension": "foreshadow", "score": 80, "comment": "正常"},
+			{"dimension": "hook", "score": 76, "comment": "钩子一般"},
+			{"dimension": "aesthetic", "score": 81, "comment": "语言基本成立"},
 		},
 		"issues":            []map[string]any{},
 		"contract_status":   "partial",
 		"verdict":           "polish",
-		"summary":           "can tru tuong chuong 58, khong the dua chuong chua hoan thanh vao hang doi.",
+		"summary":           "cần打磨第 58 章，không能把chưahoàn thànhchương入队.",
 		"affected_chapters": []int{65},
-		"contract_misses":   []string{"nhiet do vuot qua trach nhiem chuong nay"},
-		"contract_notes":    "chi nen xu ly chuong da hoan thanh.",
+		"contract_misses":   []string{"节奏超出本章职责"},
+		"contract_notes":    "应只xử lýđãhoàn thànhchương.",
 	})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
 
-	if _, err := tool.Execute(context.Background(), args); err == nil || !strings.Contains(err.Error(), "pending_rewrites chi co the chua chuong da hoan thanh") {
+	if _, err := tool.Execute(context.Background(), args); err == nil || !strings.Contains(err.Error(), "pending_rewrites 只能chứađãhoàn thànhchương") {
 		t.Fatalf("expected unfinished affected chapter rejection, got %v", err)
 	}
 	review, err := s.World.LoadReview(58)
@@ -185,10 +187,9 @@ func TestSaveReviewRejectsUnfinishedAffectedChapter(t *testing.T) {
 	}
 }
 
-// TestSaveReviewDerivesVerdictFromScore xac minh: verdict duoc suy ra xac dinh tu score,
-// verdict khong nhat quan tu mo hinh (vi du score=85 nhung dien warning) khong bao loi nua,
-// ma duoc ghi de bang gia tri dung (pass).
-// Phong chong hoi quy: mo hinh yeu score/verdict xung dot tung lam save_review that bai lap di lap lai.
+// TestSaveReviewDerivesVerdictFromScore xác minh:verdict 由 score 确定性推导，model给
+// không一致 verdict（如 score=85 却填 warning）không再报错，而是được覆写成正确值（pass）.
+// 防回归 issue:弱model score/verdict 打架曾导致 save_review 反复失败.
 func TestSaveReviewDerivesVerdictFromScore(t *testing.T) {
 	s := store.NewStore(t.TempDir())
 	if err := s.Init(); err != nil {
@@ -206,13 +207,13 @@ func TestSaveReviewDerivesVerdictFromScore(t *testing.T) {
 		"chapter": 3,
 		"scope":   "chapter",
 		"dimensions": []map[string]any{
-			{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "nhat quan"},
-			{"dimension": "character", "score": 82, "comment": "on dinh"}, // bo qua verdict
-			{"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "hoi cham"},
-			{"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "lien tuc"},
-			{"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "binh thuong"},
-			{"dimension": "hook", "score": 76, "verdict": "warning", "comment": "moc cau binh thuong"},
-			{"dimension": "aesthetic", "score": 85, "verdict": "warning", "comment": "ngon ngu on dinh"}, // khong nhat quan: 85 nhung dien warning
+			{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "一致"},
+			{"dimension": "character", "score": 82, "comment": "稳定"}, // 省略 verdict
+			{"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "略慢"},
+			{"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "连贯"},
+			{"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "正常"},
+			{"dimension": "hook", "score": 76, "verdict": "warning", "comment": "钩子一般"},
+			{"dimension": "aesthetic", "score": 85, "verdict": "warning", "comment": "语言成立"}, // không一致:85 却填 warning
 		},
 		"issues":  []map[string]any{},
 		"verdict": "accept",
@@ -230,7 +231,7 @@ func TestSaveReviewDerivesVerdictFromScore(t *testing.T) {
 	if err != nil || review == nil {
 		t.Fatalf("LoadReview: %v", err)
 	}
-	// 85 -> pass (ghi de warning tu mo hinh); 82 bo qua -> pass.
+	// 85 → pass（覆写model给 warning）;82 省略 → pass.
 	if d := review.Dimension("aesthetic"); d == nil || d.Verdict != "pass" {
 		t.Fatalf("aesthetic verdict should be derived to pass, got %+v", d)
 	}
@@ -250,17 +251,17 @@ func TestSaveReviewRejectsMissingAffectedChaptersForRewrite(t *testing.T) {
 		"chapter": 3,
 		"scope":   "chapter",
 		"dimensions": []map[string]any{
-			{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "ve co ban nhat quan"},
-			{"dimension": "character", "score": 82, "verdict": "pass", "comment": "nhan vat on dinh"},
-			{"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "hoi cham"},
-			{"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "lien tuc"},
-			{"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "binh thuong"},
-			{"dimension": "hook", "score": 76, "verdict": "warning", "comment": "moc cau binh thuong"},
-			{"dimension": "aesthetic", "score": 81, "verdict": "pass", "comment": "ngon ngu ve co ban on"},
+			{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "基本一致"},
+			{"dimension": "character", "score": 82, "verdict": "pass", "comment": "人设稳定"},
+			{"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "略慢"},
+			{"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "连贯"},
+			{"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "正常"},
+			{"dimension": "hook", "score": 76, "verdict": "warning", "comment": "钩子一般"},
+			{"dimension": "aesthetic", "score": 81, "verdict": "pass", "comment": "语言基本成立"},
 		},
 		"issues":  []map[string]any{},
 		"verdict": "rewrite",
-		"summary": "can viet lai",
+		"summary": "cần重写",
 	})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
@@ -282,19 +283,19 @@ func TestSaveReviewRejectsIssueWithoutEvidence(t *testing.T) {
 		"chapter": 3,
 		"scope":   "chapter",
 		"dimensions": []map[string]any{
-			{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "ve co ban nhat quan"},
-			{"dimension": "character", "score": 82, "verdict": "pass", "comment": "nhan vat on dinh"},
-			{"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "hoi cham"},
-			{"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "lien tuc"},
-			{"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "binh thuong"},
-			{"dimension": "hook", "score": 76, "verdict": "warning", "comment": "moc cau binh thuong"},
-			{"dimension": "aesthetic", "score": 81, "verdict": "pass", "comment": "ngon ngu ve co ban on"},
+			{"dimension": "consistency", "score": 85, "verdict": "pass", "comment": "基本一致"},
+			{"dimension": "character", "score": 82, "verdict": "pass", "comment": "人设稳定"},
+			{"dimension": "pacing", "score": 78, "verdict": "warning", "comment": "略慢"},
+			{"dimension": "continuity", "score": 84, "verdict": "pass", "comment": "连贯"},
+			{"dimension": "foreshadow", "score": 80, "verdict": "pass", "comment": "正常"},
+			{"dimension": "hook", "score": 76, "verdict": "warning", "comment": "钩子一般"},
+			{"dimension": "aesthetic", "score": 81, "verdict": "pass", "comment": "语言基本成立"},
 		},
 		"issues": []map[string]any{
-			{"type": "hook", "severity": "warning", "description": "moc cau cuoi chuong yeu"},
+			{"type": "hook", "severity": "warning", "description": "章末钩子偏弱"},
 		},
 		"verdict":           "polish",
-		"summary":           "can tang cuong moc cau.",
+		"summary":           "cần补强钩子.",
 		"affected_chapters": []int{3},
 	})
 	if err != nil {

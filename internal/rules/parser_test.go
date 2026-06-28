@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// readFixture đọc file fixture trong testdata; không tìm thấy thì t.Fatal.
+// readFixture đọc testdata 下 fixture tệp;找không到则 t.Fatal.
 func readFixture(t *testing.T, name string) []byte {
 	t.Helper()
 	path := filepath.Join("testdata", name)
@@ -33,15 +33,15 @@ func TestParse_Basic(t *testing.T) {
 	if !reflect.DeepEqual(p.Structured.ForbiddenChars, wantChars) {
 		t.Errorf("forbidden_chars=%v, want %v", p.Structured.ForbiddenChars, wantChars)
 	}
-	wantPhrases := []string{"không phải…mà là", "động lực cốt lõi"}
+	wantPhrases := []string{"không是……而是", "核心动机"}
 	if !reflect.DeepEqual(p.Structured.ForbiddenPhrases, wantPhrases) {
 		t.Errorf("forbidden_phrases=%v, want %v", p.Structured.ForbiddenPhrases, wantPhrases)
 	}
-	wantFatigue := map[string]int{"không khỏi": 1, "không ngờ": 1, "như thể": 2}
+	wantFatigue := map[string]int{"không禁": 1, "竟然": 1, "仿佛": 2}
 	if !reflect.DeepEqual(p.Structured.FatigueWords, wantFatigue) {
 		t.Errorf("fatigue_words=%v, want %v", p.Structured.FatigueWords, wantFatigue)
 	}
-	if !strings.Contains(p.Preference, "# Phong cách") {
+	if !strings.Contains(p.Preference, "# 风格") {
 		t.Errorf("preference missing markdown body, got %q", p.Preference)
 	}
 	if len(p.Conflicts) != 0 {
@@ -53,11 +53,11 @@ func TestParse_InvalidFrontMatter(t *testing.T) {
 	data := readFixture(t, "invalid-frontmatter.rules.md")
 	p := Parse("testdata/invalid-frontmatter.rules.md", SourceProject, data)
 
-	// Dung sai: các trường cấu trúc đều rỗng, nhưng phần nội dung vẫn dùng làm tùy chọn
+	// 容错:cấu trúc化字段全空，但正文仍作为偏好
 	if !p.Structured.IsEmpty() {
 		t.Errorf("structured should be empty on parse_error, got %+v", p.Structured)
 	}
-	if !strings.Contains(p.Preference, "Nội dung vẫn cần được chèn làm tùy chọn") {
+	if !strings.Contains(p.Preference, "正文应当仍作为偏好注入") {
 		t.Errorf("preference should still be parsed despite front matter failure; got %q", p.Preference)
 	}
 	if len(p.Conflicts) == 0 {
@@ -79,14 +79,14 @@ func TestParse_UnknownFields(t *testing.T) {
 	data := readFixture(t, "unknown-fields.rules.md")
 	p := Parse("testdata/unknown-fields.rules.md", SourceProject, data)
 
-	// Các trường đã biết cần được tải bình thường
+	// đã知字段应正常tải
 	if p.Structured.Genre != "xianxia" {
 		t.Errorf("genre=%q, want xianxia", p.Structured.Genre)
 	}
 	if p.Structured.ChapterWords == nil || p.Structured.ChapterWords.Min != 2000 {
 		t.Errorf("chapter_words=%+v, want {2000,4000}", p.Structured.ChapterWords)
 	}
-	// Các trường không biết đi vào conflicts
+	// chưa知字段进 conflicts
 	unknowns := map[string]bool{}
 	for _, c := range p.Conflicts {
 		if c.Kind == ConflictUnknownField {
@@ -102,9 +102,9 @@ func TestParse_TypeErrors(t *testing.T) {
 	data := readFixture(t, "type-errors.rules.md")
 	p := Parse("testdata/type-errors.rules.md", SourceProject, data)
 
-	// Chiến lược nghiêm ngặt (Debug-First): mọi trường ghi sai kiểu đều bị loại bỏ và ghi conflicts, không "đoán thay người dùng".
+	// 严格策略（Debug-First）:所有字段写错kiểu都丢弃字段并写 conflicts，không"帮用户猜".
 
-	// genre: 42 là int, xét nghiêm ngặt là type_error → loại bỏ
+	// genre: 42 是 int，严格判定为 type_error → 丢弃
 	if p.Structured.Genre != "" {
 		t.Errorf("genre should be discarded on type error (int instead of string), got %q", p.Structured.Genre)
 	}
@@ -114,22 +114,22 @@ func TestParse_TypeErrors(t *testing.T) {
 		t.Errorf("chapter_words should be nil on invalid_value, got %+v", p.Structured.ChapterWords)
 	}
 
-	// forbidden_chars: "should-be-list" → type_error (cấp cao nhất)
+	// forbidden_chars: "should-be-list" → type_error（顶层）
 	if len(p.Structured.ForbiddenChars) != 0 {
 		t.Errorf("forbidden_chars should be empty on type_error, got %v", p.Structured.ForbiddenChars)
 	}
 
-	// forbidden_phrases: [1, 2] → mỗi phần tử đều là int, xét nghiêm ngặt → loại bỏ tất cả → list rỗng
+	// forbidden_phrases: [1, 2] → 每个元素都是 int，严格判定 → 全部丢弃 → 空 list
 	if len(p.Structured.ForbiddenPhrases) != 0 {
 		t.Errorf("forbidden_phrases should be empty on element type errors, got %v", p.Structured.ForbiddenPhrases)
 	}
 
-	// fatigue_words: true → vừa không phải map cũng không phải list → type_error loại bỏ toàn bộ
+	// fatigue_words: true → 既非 map 也非 list → type_error 整体丢弃
 	if len(p.Structured.FatigueWords) != 0 {
 		t.Errorf("fatigue_words should be empty on type_error, got %+v", p.Structured.FatigueWords)
 	}
 
-	// Mọi trường lỗi đều phải vào conflicts
+	// 所有lỗi字段都应进 conflicts
 	fields := map[string]bool{}
 	for _, c := range p.Conflicts {
 		fields[c.Field] = true
@@ -140,7 +140,7 @@ func TestParse_TypeErrors(t *testing.T) {
 			t.Errorf("expected conflict for %s, got fields=%v conflicts=%+v", f, fields, p.Conflicts)
 		}
 	}
-	// Xung đột cấp phần tử của forbidden_phrases, tên trường là forbidden_phrases[0]/[1]
+	// forbidden_phrases 元素级冲突，字段名是 forbidden_phrases[0]/[1]
 	hasPhrasesElement := false
 	for _, c := range p.Conflicts {
 		if strings.HasPrefix(c.Field, "forbidden_phrases") {
@@ -151,42 +151,42 @@ func TestParse_TypeErrors(t *testing.T) {
 		t.Errorf("expected per-element conflict on forbidden_phrases, got %+v", p.Conflicts)
 	}
 
-	// Phần nội dung vẫn cần chèn
-	if !strings.Contains(p.Preference, "lỗi kiểu") {
+	// 正文仍应注入
+	if !strings.Contains(p.Preference, "kiểulỗi") {
 		t.Errorf("preference should be parsed despite type errors; got %q", p.Preference)
 	}
 }
 
-// TestParse_FatigueWordsPartialInvalid kiểm chứng: khi một số key trong map fatigue_words có ngưỡng không hợp lệ,
-// mỗi key không hợp lệ đều ghi conflict, key hợp lệ được giữ bình thường.
+// TestParse_FatigueWordsPartialInvalid xác minh:fatigue_words map trong部分 key 阈值非法时，
+// 每个非法 key 都写 conflict，合法 key 正常保留.
 func TestParse_FatigueWordsPartialInvalid(t *testing.T) {
 	content := []byte("---\nfatigue_words:\n" +
-		"  bình thường: 2\n" +
-		"  ngưỡng không: 0\n" +
-		"  ngưỡng âm: -1\n" +
-		"  không phải số nguyên: \"abc\"\n" +
+		"  正常: 2\n" +
+		"  零阈值: 0\n" +
+		"  负阈值: -1\n" +
+		"  非整数: \"abc\"\n" +
 		"---\n")
 	p := Parse("inline", SourceProject, content)
 
-	if v, ok := p.Structured.FatigueWords["bình thường"]; !ok || v != 2 {
-		t.Errorf("legitimate key kept, got %v", p.Structured.FatigueWords)
+	if v, ok := p.Structured.FatigueWords["正常"]; !ok || v != 2 {
+		t.Errorf("legitimate key should be kept, got %v", p.Structured.FatigueWords)
 	}
-	if _, ok := p.Structured.FatigueWords["ngưỡng không"]; ok {
-		t.Errorf("zero threshold dropped")
+	if _, ok := p.Structured.FatigueWords["零阈值"]; ok {
+		t.Errorf("zero threshold should be dropped")
 	}
-	if _, ok := p.Structured.FatigueWords["ngưỡng âm"]; ok {
-		t.Errorf("negative threshold dropped")
+	if _, ok := p.Structured.FatigueWords["负阈值"]; ok {
+		t.Errorf("negative threshold should be dropped")
 	}
-	if _, ok := p.Structured.FatigueWords["không phải số nguyên"]; ok {
+	if _, ok := p.Structured.FatigueWords["非整数"]; ok {
 		t.Errorf("non-int threshold should be dropped")
 	}
 
-	// Mỗi key không hợp lệ đều cần có conflict riêng
+	// 每个非法 key 都应有独立 conflict
 	keys := map[string]bool{}
 	for _, c := range p.Conflicts {
 		keys[c.Field] = true
 	}
-	for _, key := range []string{"fatigue_words.ngưỡng không", "fatigue_words.ngưỡng âm", "fatigue_words.không phải số nguyên"} {
+	for _, key := range []string{"fatigue_words.零阈值", "fatigue_words.负阈值", "fatigue_words.非整数"} {
 		if !keys[key] {
 			t.Errorf("expected conflict on %s, got fields=%v", key, keys)
 		}
@@ -210,7 +210,7 @@ func TestParse_FatigueAsList(t *testing.T) {
 	data := readFixture(t, "fatigue-as-list.rules.md")
 	p := Parse("testdata/fatigue-as-list.rules.md", SourceProject, data)
 
-	want := map[string]int{"không khỏi": 1, "không ngờ": 1, "như thể": 1}
+	want := map[string]int{"không禁": 1, "竟然": 1, "仿佛": 1}
 	if !reflect.DeepEqual(p.Structured.FatigueWords, want) {
 		t.Errorf("fatigue_words=%v, want %v", p.Structured.FatigueWords, want)
 	}
@@ -226,7 +226,7 @@ func TestParse_NoFrontMatter(t *testing.T) {
 	if !p.Structured.IsEmpty() {
 		t.Errorf("no front matter, structured should be empty, got %+v", p.Structured)
 	}
-	if !strings.Contains(p.Preference, "chỉ có nội dung") {
+	if !strings.Contains(p.Preference, "仅有正文") {
 		t.Errorf("preference should contain body, got %q", p.Preference)
 	}
 	if len(p.Conflicts) != 0 {
@@ -234,7 +234,7 @@ func TestParse_NoFrontMatter(t *testing.T) {
 	}
 }
 
-// TestParse_ChapterWordsObjectForm kiểm chứng chapter_words tương thích dạng map {min, max} (ngoại trừ chuỗi).
+// TestParse_ChapterWordsObjectForm xác minh chapter_words 兼容 map 形式 {min, max}（除字符串外）.
 func TestParse_ChapterWordsObjectForm(t *testing.T) {
 	content := []byte("---\nchapter_words:\n  min: 2500\n  max: 5500\n---\n")
 	p := Parse("inline", SourceProject, content)
@@ -246,8 +246,8 @@ func TestParse_ChapterWordsObjectForm(t *testing.T) {
 	}
 }
 
-// TestParse_ChapterWordsSingleValue kiểm chứng cách viết giá trị đơn (số thuần / chuỗi) mở rộng thành khoảng ±20%.
-// Chống hồi quy issue #41: người dùng viết giá trị đơn theo cảm tính, trước đây bị loại bỏ âm thầm, quay về mặc định tích hợp.
+// TestParse_ChapterWordsSingleValue xác minh单值写法（裸数字 / 字符串）展开为 ±20% 区间.
+// 防回归 issue #41:用户凭直觉写单值，过去được静默丢弃,回落内置mặc định.
 func TestParse_ChapterWordsSingleValue(t *testing.T) {
 	cases := []struct {
 		name             string
@@ -270,7 +270,7 @@ func TestParse_ChapterWordsSingleValue(t *testing.T) {
 	}
 }
 
-// TestParse_ChapterWordsInvalidRange xác nhận min>max bị coi là giá trị không hợp lệ.
+// TestParse_ChapterWordsInvalidRange 确认 min>max được视为非法值.
 func TestParse_ChapterWordsInvalidRange(t *testing.T) {
 	content := []byte("---\nchapter_words: 6000-3000\n---\n")
 	p := Parse("inline", SourceProject, content)
@@ -288,9 +288,9 @@ func TestParse_ChapterWordsInvalidRange(t *testing.T) {
 	}
 }
 
-// TestParse_FrontMatterUnclosed xác nhận khi --- mở đầu không đóng thì toàn bộ được xử lý như nội dung.
+// TestParse_FrontMatterUnclosed 确认起始 --- 没闭合时整篇当正文xử lý.
 func TestParse_FrontMatterUnclosed(t *testing.T) {
-	content := []byte("---\ngenre: xianxia\n# Không có đóng --- \n\n# Tùy chọn\n\n- Nội dung\n")
+	content := []byte("---\ngenre: xianxia\n# 没有闭合 --- \n\n# 偏好\n\n- 内容\n")
 	p := Parse("inline", SourceProject, content)
 	if !p.Structured.IsEmpty() {
 		t.Errorf("unclosed front matter, structured should be empty, got %+v", p.Structured)

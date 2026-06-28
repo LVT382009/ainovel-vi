@@ -41,7 +41,7 @@ type releaseAsset struct {
 
 func Update(ctx context.Context, opts UpdateOptions) (*UpdateResult, error) {
 	if runtime.GOOS == "windows" {
-		return nil, fmt.Errorf("Windows không hỗ trợ tự cập nhật tại chỗ, vui lòng tải bản mới tại https://github.com/%s/releases", opts.Repo)
+		return nil, fmt.Errorf("Windows không支持原地自cập nhật，请到 https://github.com/%s/releases 下载新版", opts.Repo)
 	}
 	if opts.Repo == "" {
 		return nil, fmt.Errorf("missing repo")
@@ -133,7 +133,7 @@ func selectAsset(rel *release, binaryName string) (releaseAsset, error) {
 			return asset, nil
 		}
 	}
-	return releaseAsset{}, fmt.Errorf("release %s không tìm thấy gói cài đặt cho nền tảng hiện tại *%s", rel.TagName, suffix)
+	return releaseAsset{}, fmt.Errorf("release %s chưa找到hiện tại平台安装包 *%s", rel.TagName, suffix)
 }
 
 func assetSuffix() (string, error) {
@@ -144,7 +144,7 @@ func assetSuffix() (string, error) {
 	case "linux":
 		osName = "Linux"
 	default:
-		return "", fmt.Errorf("hệ điều hành không được hỗ trợ %s", runtime.GOOS)
+		return "", fmt.Errorf("không支持系统 %s", runtime.GOOS)
 	}
 	var arch string
 	switch runtime.GOARCH {
@@ -153,7 +153,7 @@ func assetSuffix() (string, error) {
 	case "arm64":
 		arch = "arm64"
 	default:
-		return "", fmt.Errorf("kiến trúc không được hỗ trợ %s", runtime.GOARCH)
+		return "", fmt.Errorf("không支持架构 %s", runtime.GOARCH)
 	}
 	return "_" + osName + "_" + arch + ".tar.gz", nil
 }
@@ -219,7 +219,7 @@ func extractBinary(archivePath, dstDir, binaryName string) (string, error) {
 		}
 		return out, nil
 	}
-	return "", fmt.Errorf("không tìm thấy %s trong gói cài đặt", binaryName)
+	return "", fmt.Errorf("安装包trongchưa找到 %s", binaryName)
 }
 
 func replaceCurrentExecutable(src string) (string, error) {
@@ -228,7 +228,7 @@ func replaceCurrentExecutable(src string) (string, error) {
 
 func replaceExecutable(dst, src string) (string, error) {
 	if dst == "" {
-		return "", fmt.Errorf("không thể định vị tệp thực thi hiện tại")
+		return "", fmt.Errorf("không có法定位hiện tại可thực thitệp")
 	}
 	if real, err := filepath.EvalSymlinks(dst); err == nil {
 		dst = real

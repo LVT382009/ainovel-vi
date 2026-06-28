@@ -4,44 +4,44 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// Event là sự kiện có cấu trúc mà TUI tiêu thụ.
+// Event 是 TUI 消费cấu trúc化sự kiện.
 //
-// Đối với hai loại sự kiện gọi TOOL / DISPATCH, cùng một lần gọi chia sẻ một ID:
-// Khi bắt đầu, gửi trước sự kiện có FinishedAt bằng giá trị không (TUI renders như "đang tiến hành");
-// Khi kết thúc, gửi thêm một sự kiện cùng ID, điền FinishedAt + Duration (+ Failed),
-// TUI định vị theo ID để cập nhật ngay tại dòng cũ, tránh dư thừa "một dòng bắt đầu, một dòng hoàn thành".
+// 对于 TOOL / DISPATCH 两类调用sự kiện，同一次调用bắt đầuvớikết thúc共用一个 ID:
+// bắt đầu时先发 FinishedAt 为零值sự kiện（TUI 渲染为"进行trong"样式）;
+// kết thúc时再发一条同 ID sự kiện，填入 FinishedAt + Duration（+ Failed），
+// TUI 按 ID 定位原行原地cập nhật，避免"bắt đầu一行,hoàn thành又一行"冗余.
 //
-// Các sự kiện không thuộc loại gọi như SYSTEM / ERROR / CONTEXT có ID rỗng, mỗi mục được nối thêm độc lập.
+// SYSTEM / ERROR / CONTEXT 等非调用类sự kiện ID 为空，每条独立追加.
 type Event struct {
-	ID         string    // Bắt đầu/kết thúc của cùng một lần gọi chia sẻ; sự kiện không gọi để trống
-	Time       time.Time // Thời điểm phát lần đầu (thời điểm bắt đầu)
-	FinishedAt time.Time // Giá trị không = đang tiến hành; giá trị khác không = đã hoàn thành
-	Failed     bool      // Đã hoàn thành nhưng thất bại (chỉ có nghĩa ở trạng thái hoàn thành)
+	ID         string    // 同一次调用bắt đầu/kết thúc共用;非调用sự kiện为空
+	Time       time.Time // 首次发出时间（bắt đầu时刻）
+	FinishedAt time.Time // 零值 = 进行trong;非零 = đãhoàn thành
+	Failed     bool      // đãhoàn thành但失败（仅hoàn thành态有意义）
 	Category   string    // DISPATCH / TOOL / SYSTEM / REVIEW / CHECK / ERROR / CONTEXT
-	Agent      string    // Agent sinh ra sự kiện
+	Agent      string    // 产生sự kiện agent
 	Summary    string
-	Detail     string        // Văn bản đầy đủ, ghi vào log không cắt bớt, dùng để điều tra; nếu trống thì dùng lại Summary. UI chỉ đọc Summary
-	Kind       string        // Phân loại lỗi (ví dụ stream_idle), xuất theo log để lọc/cảnh báo; nếu trống thì không xuất
+	Detail     string        // 完整文案，ghinhật kýkhông截断供排查;为空quay lại Summary.UI 只读 Summary
+	Kind       string        // lỗi分类（如 stream_idle），随nhật kýxuất供lọc/告警;为空khôngxuất
 	Level      string        // info / warn / error / success
-	Depth      int           // 0 = tầng dieu phoi, 1 = tầng sub-agent
-	Duration   time.Duration // Thời gian thực thi khi hoàn thành
+	Depth      int           // 0 = coordinator 层, 1 = sub-agent 层
+	Duration   time.Duration // hoàn thành时thực thi耗时
 }
 
-// Running trả về sự kiện có đang tiến hành hay không.
-// Chỉ sự kiện loại gọi (TOOL / DISPATCH có ID) mới có thể đang tiến hành; các loại khác luôn trả về false.
+// Running trả vềsự kiện是否处于进行trong.
+// 仅调用类sự kiện（有 ID  TOOL / DISPATCH）可能进行trong;其它kiểu总是trả về false.
 func (e Event) Running() bool {
 	return e.ID != "" && e.FinishedAt.IsZero()
 }
 
-// UISnapshot là ảnh chụp trạng thái tổng hợp mà TUI cần để render.
+// UISnapshot 是 TUI 渲染所需聚合trạng thái快照.
 type UISnapshot struct {
 	Provider           string
 	NovelName          string
 	ModelName          string
-	ModelContextWindow int // Cửa sổ ngữ cảnh của mô hình mặc định hiện tại (phân tích theo thời gian thực khi chuyển /model)
+	ModelContextWindow int // hiện tạimặc địnhmodel上下文窗口（随 /model 切换实时解析）
 	Style              string
 	RuntimeState       string // idle / running / pausing / paused / completed
 	StatusLabel        string
@@ -59,7 +59,7 @@ type UISnapshot struct {
 	IsRunning          bool
 	Agents             []AgentSnapshot
 
-	// Ngữ cảnh
+	// 上下文
 	ContextTokens         int
 	ContextWindow         int
 	ContextPercent        float64
@@ -70,59 +70,58 @@ type UISnapshot struct {
 	ContextCompactedCount int
 	ContextKeptCount      int
 
-	// Lượng tiêu hao tích lũy (toàn bộ phiên, qua tất cả agent và chuyển đổi mô hình)
+	// 累计用量（整个会话，跨所有 agent vớimodel切换）
 	TotalInputTokens      int
 	TotalOutputTokens     int
 	TotalCacheReadTokens  int
 	TotalCacheWriteTokens int
 	TotalCostUSD          float64
-	TotalSavedUSD         float64 // USD tiết kiệm được nhờ CacheRead trúng (so với tính phí đầu vào không lưu đệm toàn bộ)
-	BudgetLimitUSD        float64 // Giới hạn ngân sách (config budget.book_usd); 0 = chưa kích hoạt
+	TotalSavedUSD         float64 // 因 CacheRead 命trong省下美元（相对全按非bộ đệmnhập价计费）
+	BudgetLimitUSD        float64 // 预算上限（config budget.book_usd）;0 = chưa启用
 
-	// Chẩn đoán bộ nhớ đệm
-	OverallCacheCapable    bool // Ít nhất một role đã chạy mô hình hỗ trợ prompt cache (phân biệt "chưa kích hoạt" và "0% trúng")
-	OverallRecentCacheRead int  // Tổng cacheRead của sliding window N lần gần nhất
-	OverallRecentInput     int  // Tổng input của sliding window N lần gần nhất
-	OverallRecentSamples   int  // Số mẫu trong sliding window (≤ recentSampleCap)
+	// bộ đệm诊断
+	OverallCacheCapable    bool // 至少一个 role 跑过支持 prompt cache model（区分"chưa启用"和"0% 命trong"）
+	OverallRecentCacheRead int  // 滑动窗最近 N 次 cacheRead 总和
+	OverallRecentInput     int  // 滑动窗最近 N 次 input 总和
+	OverallRecentSamples   int  // 滑动窗内样本数（≤ recentSampleCap）
 
-	// MissingAssistantUsage > 0 thường có nghĩa là upstream streaming
-	// không gửi final usage chunk theo giao thức OpenAI stream_options.include_usage
-	// (phổ biến với proxy tự xây), khiến UsageTracker không nhận được
-	// bất kỳ dữ liệu tích lũy nào. UI dựa vào đó để chỉ rõ người dùng kiểm tra backend,
-	// đừng để người dùng nhầm tưởng module cache bản thân bị hỏng.
+	// MissingAssistantUsage > 0 通常意味着上游 streaming 没按 OpenAI
+	// stream_options.include_usage 协议发 final usage chunk（自建 proxy 常见），
+	// 导致 UsageTracker 收không到任何累计dữ liệu.UI 据此明示用户排查 backend，
+	// không要让用户误以为是bộ đệm模块本身坏了.
 	MissingAssistantUsage int
 
-	// Bộ nhớ đệm theo chiều per-role, sắp xếp giảm dần theo CacheRead, đã lọc role không tiêu thụ token
+	// bộ đệm per-role 维度，按 CacheRead 降序，đãlọcchưa消费 token  role
 	CachePerAgent []AgentCacheStat
 	CachePerModel []AgentCacheStat
 
-	// Thiết lập cơ bản
+	// cơ bản设定
 	Premise          string
 	Outline          []OutlineSnapshot
 	Characters       []string
-	SupportingCount  int      // Tổng số nhân vật phụ trong danh sách phối vai
-	RecentSupporting []string // Nhân vật phụ hoạt động gần đây (tối đa 5, sắp xếp giảm dần theo LastSeenChapter)
+	SupportingCount  int      // 配角名册trong次要nhân vật总数
+	RecentSupporting []string // 最近hoạt động次要nhân vật（最多 5 个，按 LastSeenChapter 倒序）
 	Layered          bool
 	CurrentVolumeArc string
 	NextVolumeTitle  string
 	CompassDirection string
 	CompassScale     string
 
-	// Chi tiết
+	// 详情
 	LastCommitSummary  string
 	LastReviewSummary  string
 	LastCheckpointName string
 	RecentSummaries    []string
 }
 
-// OutlineSnapshot là tóm tắt hiển thị của mục đại cương.
+// OutlineSnapshot 是đại cương条目展示tóm tắt.
 type OutlineSnapshot struct {
 	Chapter   int
 	Title     string
 	CoreEvent string
 }
 
-// AgentSnapshot là hình chiếu hiển thị trạng thái của Agent.
+// AgentSnapshot 是 Agent trạng thái展示投影.
 type AgentSnapshot struct {
 	Name      string
 	State     string
@@ -135,14 +134,14 @@ type AgentSnapshot struct {
 	UpdatedAt time.Time
 }
 
-// AgentCacheStat là số liệu trúng cache tích lũy của một agent (chiếu lên cột trái).
-// HitRate = CacheRead / Input; Input ở tầng litellm đã thống nhất theo ngữ nghĩa "bao gồm CacheRead".
+// AgentCacheStat 是单个 agent bộ đệm命trong累计（投影到左栏）.
+// HitRate = CacheRead / Input;Input 在 litellm 层đã统一为"含 CacheRead"语义.
 //
-// CacheCapable dùng để phân biệt hai loại 0% trúng:
-//   - true  → mô hình hỗ trợ prompt cache, 0% là do thiết kế prompt kém hoặc tiền tố không ổn định, cần tối ưu
-//   - false → mô hình/provider không hỗ trợ prompt cache, 0% là dự kiến, không cần kiểm tra
+// CacheCapable 用来区分两种 0% 命trong:
+//   - true  → model支持 prompt cache，0% 是 prompt 设计差或trước缀không稳定，cần优化
+//   - false → model/provider không支持 prompt cache，0% 是预期，không必排查
 //
-// Recent* là dữ liệu trúng của sliding window (N lần gọi gần nhất), so với tích lũy có thể nhận diện "kéo xuống giai đoạn đầu" vs "trúng thấp trạng thái ổn định".
+// Recent* 是滑动窗（最近 N 次调用）命trongdữ liệu，对比累计可识别"trước期拖累"vs"稳态低命trong".
 type AgentCacheStat struct {
 	Role            string
 	Model           string
@@ -158,7 +157,7 @@ type AgentCacheStat struct {
 	RecentSamples   int
 }
 
-// AgentContextSnapshot là tình hình sử dụng ngữ cảnh của Agent.
+// AgentContextSnapshot 是 Agent 上下文使用情况.
 type AgentContextSnapshot struct {
 	Tokens          int
 	ContextWindow   int
@@ -171,16 +170,16 @@ type AgentContextSnapshot struct {
 	KeptCount       int
 }
 
-// CoCreateMessage là tin nhắn của hội thoại sáng tạo chung.
+// CoCreateMessage 是共创hội thoại消息.
 type CoCreateMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
-// CoCreateReply là phản hồi LLM của hội thoại sáng tạo chung. Raw giữ nguyên văn bản bốn đoạn đầy đủ của mô hình,
-// dùng để ghi ngược vào history để mô hình vòng sau thấy [DRAFT] của vòng trước, từ đó thực sự
-// tích lũy cập nhật trên cơ bản đã có (chỉ có Message không chứa [DRAFT], sẽ khiến mô hình mỗi vòng tổng hợp lại từ hội thoại).
-// Suggestions là gợi ý chủ động của AI "tiếp theo bạn có thể muốn nói", khi người dùng bí ý tưởng nhấn phím số để điền vào ô nhập một lần.
+// CoCreateReply 是共创hội thoại LLM 回复.Raw 保留model完整四段原文，
+// 用于写回 history 让下一轮model看到自己上一轮 [DRAFT]，từ而真正在
+// đã有草稿上累积cập nhật（仅 Message không含 [DRAFT]，会导致model每轮凭hội thoại重新归纳）.
+// Suggestions 是 AI 主动给"接下来你可能想说"，用户卡壳时按数字键一键填入nhập框.
 type CoCreateReply struct {
 	Message     string
 	Prompt      string
@@ -189,7 +188,7 @@ type CoCreateReply struct {
 	Raw         string
 }
 
-// ReplayDeltaText trích xuất văn bản stream có thể replay từ mục hàng đợi runtime.
+// ReplayDeltaText từ运行时hàng đợi项trong提取可回放流式văn bản.
 func ReplayDeltaText(item domain.RuntimeQueueItem) string {
 	if payload, ok := item.Payload.(map[string]any); ok {
 		if text, ok := payload["delta"].(string); ok {
@@ -197,4 +196,12 @@ func ReplayDeltaText(item domain.RuntimeQueueItem) string {
 		}
 	}
 	return ""
+}
+
+// BuildStartPrompt sẽ用户需求包装为 Coordinator khởi động prompt.
+func BuildStartPrompt(prompt string) string {
+	prompt = strings.TrimSpace(prompt)
+	return "请根据以下创作要求bắt đầu创作一部小说.进入规划sau，Premise 第一行phảixuất `# 书名`.chương数量由你根据nên事cần自行决定;若题材với冲突天然适合长篇连载，请优先规划为分层长篇cấu trúc，而không是压缩成短篇式梗概.\n\n[创作要求]\n" +
+		prompt +
+		"\n\n若某些细节chưa明确，请在không违背用户方向trước提下自行bổ sung."
 }

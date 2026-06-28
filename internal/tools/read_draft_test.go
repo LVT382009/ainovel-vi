@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 func TestReadChapterFinal(t *testing.T) {
@@ -15,7 +15,7 @@ func TestReadChapterFinal(t *testing.T) {
 	if err := store.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	if err := store.Drafts.SaveFinalChapter(1, "Nội dung bản chung kết của chương 1."); err != nil {
+	if err := store.Drafts.SaveFinalChapter(1, "第一章终稿正文."); err != nil {
 		t.Fatalf("SaveFinalChapter: %v", err)
 	}
 
@@ -48,7 +48,7 @@ func TestReadChapterDraft(t *testing.T) {
 	if err := store.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	if err := store.Drafts.SaveDraft(3, "Nội dung bản nháp của chương 3."); err != nil {
+	if err := store.Drafts.SaveDraft(3, "第三章草稿内容."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 
@@ -77,16 +77,16 @@ func TestReadChapterDialogue(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 	if err := store.Characters.Save([]domain.Character{
-		{Name: "Trương Tam", Aliases: []string{"Lão Trương"}},
+		{Name: "张三", Aliases: []string{"老张"}},
 	}); err != nil {
 		t.Fatalf("SaveCharacters: %v", err)
 	}
-	if err := store.Drafts.SaveFinalChapter(1, "Trương Tam đứng dậy.“Tôi không đồng ý với phương án này,”Trương Tam lạnh lùng nói."); err != nil {
+	if err := store.Drafts.SaveFinalChapter(1, "张三站起身来.\u201c我không同意这个方案，\u201d张三冷冷地说."); err != nil {
 		t.Fatalf("SaveFinalChapter: %v", err)
 	}
 
 	tool := NewReadChapterTool(store)
-	args, _ := json.Marshal(map[string]any{"source": "final", "character": "Trương Tam"})
+	args, _ := json.Marshal(map[string]any{"source": "final", "character": "张三"})
 	result, err := tool.Execute(context.Background(), args)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -99,8 +99,8 @@ func TestReadChapterDialogue(t *testing.T) {
 	if err := json.Unmarshal(result, &payload); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
-	if payload.Character != "Trương Tam" {
-		t.Fatalf("expected character Trương Tam, got %s", payload.Character)
+	if payload.Character != "张三" {
+		t.Fatalf("expected character 张三, got %s", payload.Character)
 	}
 }
 
@@ -111,7 +111,7 @@ func TestReadChapterRange(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 	for i := 1; i <= 3; i++ {
-		if err := store.Drafts.SaveFinalChapter(i, "Đây là một đoạn nội dung chính."); err != nil {
+		if err := store.Drafts.SaveFinalChapter(i, "这是一段正文内容."); err != nil {
 			t.Fatalf("SaveFinalChapter(%d): %v", i, err)
 		}
 	}
@@ -147,7 +147,7 @@ func TestDraftChapterWrite(t *testing.T) {
 	tool := NewDraftChapterTool(store)
 	args, _ := json.Marshal(map[string]any{
 		"chapter": 1,
-		"content": "Đây là nội dung chính của cả chương, viết xong trong một lần.",
+		"content": "这是整章正文内容，一次写完.",
 		"mode":    "write",
 	})
 	result, err := tool.Execute(context.Background(), args)
@@ -169,7 +169,7 @@ func TestDraftChapterWrite(t *testing.T) {
 		t.Fatal("expected non-zero word count")
 	}
 
-	// Xác nhận có thể đọc lại
+	// xác minh能读回来
 	content, err := store.Drafts.LoadDraft(1)
 	if err != nil {
 		t.Fatalf("LoadDraft: %v", err)
@@ -198,14 +198,14 @@ func TestDraftChapterAppend(t *testing.T) {
 	if err := store.Progress.Init("test", 10); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	if err := store.Drafts.SaveDraft(2, "Phần đầu."); err != nil {
+	if err := store.Drafts.SaveDraft(2, "trước半部分."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 
 	tool := NewDraftChapterTool(store)
 	args, _ := json.Marshal(map[string]any{
 		"chapter": 2,
-		"content": "Phần sau.",
+		"content": "sau半部分.",
 		"mode":    "append",
 	})
 	result, err := tool.Execute(context.Background(), args)
@@ -225,7 +225,7 @@ func TestDraftChapterAppend(t *testing.T) {
 	}
 
 	content, _ := store.Drafts.LoadDraft(2)
-	if content == "" || content == "Phần đầu." {
+	if content == "" || content == "trước半部分." {
 		t.Fatal("expected appended content")
 	}
 }
@@ -265,10 +265,10 @@ func TestPlanChapterMarksInProgress(t *testing.T) {
 	tool := NewPlanChapterTool(store)
 	args, _ := json.Marshal(map[string]any{
 		"chapter":  1,
-		"title":    "Khởi đầu",
-		"goal":     "Xây dựng hoàn cảnh",
-		"conflict": "Nợ nần bủa vây",
-		"hook":     "Phát hiện manh mối",
+		"title":    "起头",
+		"goal":     "建立处境",
+		"conflict": "债务逼近",
+		"hook":     "发现线索",
 	})
 	if _, err := tool.Execute(context.Background(), args); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -295,14 +295,14 @@ func TestDraftChapterRejectsCompleted(t *testing.T) {
 	if err := s.Progress.Init("test", 10); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	_ = s.Drafts.SaveDraft(1, "Nội dung chính chương 1")
+	_ = s.Drafts.SaveDraft(1, "第一章正文")
 	_ = s.Progress.StartChapter(1)
 	_ = s.Progress.MarkChapterComplete(1, 3000, "", "")
 
 	tool := NewDraftChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
 		"chapter": 1,
-		"content": "Cố gắng ghi đè chương đã nộp",
+		"content": "试图覆盖đãnộpchương",
 	})
 	result, err := tool.Execute(context.Background(), args)
 	if err != nil {

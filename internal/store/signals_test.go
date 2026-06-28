@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func TestPendingCommitLifecycle(t *testing.T) {
@@ -15,7 +15,7 @@ func TestPendingCommitLifecycle(t *testing.T) {
 	pending := domain.PendingCommit{
 		Chapter:   3,
 		Stage:     domain.CommitStageProgressMarked,
-		Summary:   "tóm tắt chương 3",
+		Summary:   "第3章tóm tắt",
 		StartedAt: "2026-03-27T10:00:00Z",
 		UpdatedAt: "2026-03-27T10:01:00Z",
 		Result: &domain.CommitResult{

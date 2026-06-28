@@ -1,7 +1,7 @@
 //go:build ignore
 
-// gen_models.go keo toan bo mo hinh tu API OpenRouter, sinh duong co ban thoi diem bien dich models_generated.go.
-// Cach dung: go generate ./internal/models/...
+// gen_models.go từ OpenRouter API 拉全量model，生成编译期基线 models_generated.go.
+// 用法: go generate ./internal/models/...
 package main
 
 import (
@@ -19,14 +19,13 @@ import (
 
 const (
 	openRouterURL = "https://openrouter.ai/api/v1/models"
-	// maxModelAgeDays quyet dinh giu mo hinh cu den bao nhieu trong duong co ban. Vuot qua tuoi nay
-	// duoc xem da qua han (GPT-3.5, GPT-4 goc, Llama 2, Mistral 7b v.v.), loai truc tiep de giam
-	// the tich nhi phan va thong tin hong van tim kiem.
-	// Giu nhat quan voi bo loc thoi gian chay cua pricing.go.
+	// maxModelAgeDays 决定基线trong保留多老model.超过这个年龄视作đã过时（GPT-3.5,
+	// 原版 GPT-4,Llama 2,Mistral 7b 等），直接剔除以减小二进制体积和查询噪声.
+	// 同 pricing.go 运行期lọc保持一致.
 	maxModelAgeDays = 730
 )
 
-// Giu nhat quan voi pricing.go.
+// với pricing.go 保持一致.
 var providerMap = map[string]string{
 	"anthropic":  "anthropic",
 	"openai":     "openai",
@@ -148,8 +147,8 @@ func convert(m apiModel) (entry, bool) {
 	return e, true
 }
 
-// isTooOld xet xem dau thoi gian created co vuot qua maxModelAgeDays khong.
-// 0 hoac gia tri am duoc xem la thieu du lieu, xu ly theo "mo hinh cu" loai truc tiep.
+// isTooOld 判断 created 时间戳是否超过 maxModelAgeDays.
+// 0 或负值视为dữ liệu缺失，按"老model"xử lý直接剔除.
 func isTooOld(created int64) bool {
 	if created <= 0 {
 		return true

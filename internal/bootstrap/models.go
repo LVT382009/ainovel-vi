@@ -11,18 +11,18 @@ import (
 
 	"github.com/voocel/agentcore"
 	"github.com/voocel/agentcore/llm"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/errs"
 )
 
-// Kịch bản đầu ra dài + ngữ cảnh dài, provider nhận thức (mimo / deepseek-r1 vv.)
-// giai đoạn suy nghĩ nếu server không phát streaming reasoning delta, SSE nguyên đoạn sẽ giữ im lặng.
-// litellm mặc định watchdog là 2 phút, với chương viết 8000 chữ thường kích hoạt dừng nhầm.
-// 5 phút bao phủ đa số trường hợp thực đo (xem tasks/todo.md thống kê thời gian suy nghĩ plan→draft),
-// vẫn nhỏ hơn RequestTimeout 10 phút, khi mạng thực sự chết vẫn dự phòng được.
+// 长xuất + 长 ctx cảnh下，reasoning-aware provider（mimo / deepseek-r1 等）
+// 思考阶段如果 server 端không流式发 reasoning delta，SSE 整段会保持沉默.
+// litellm mặc định watchdog 是 2 分钟，对 8000 字写作chương经常kích hoạt误杀.
+// 5 分钟覆盖绝大多数实测案例（参见 tasks/todo.md plan→draft 思考时长统计），
+// 仍小于 RequestTimeout 10 分钟，网络真死时仍能phòng hờ.
 const streamIdleTimeout = 5 * time.Minute
 
-// FailoverEvent biểu thị một lần chuyển provider rõ ràng.
-// Reason là nhãn ngắn (rate_limit / timeout / stream_idle / network), dùng cho log có cấu trúc.
+// FailoverEvent 表示一次显式 provider 切换.
+// Reason 为短标签（rate_limit / timeout / stream_idle / network），用于cấu trúc化nhật ký.
 type FailoverEvent struct {
 	Role         string
 	Reason       string
@@ -33,7 +33,7 @@ type FailoverEvent struct {
 	Err          error
 }
 
-// FailoverReporter được gọi khi chuyển rõ ràng xảy ra.
+// FailoverReporter 在发生显式切换时được调用.
 type FailoverReporter func(FailoverEvent)
 
 type modelTarget struct {
@@ -42,8 +42,8 @@ type modelTarget struct {
 	model    agentcore.ChatModel
 }
 
-// SwappableModel là bao bọc ChatModel có thể chuyển nóng.
-// Yêu cầu đã bắt đầu tiếp tục dùng thực thể cũ; yêu cầu tiếp theo tự động chuyển sang thực thể mới.
+// SwappableModel 是可热切换 ChatModel 包装器.
+// đãbắt đầu请求继续使用旧实例;tiếp theo请求自动切到新实例.
 type SwappableModel struct {
 	*agentcore.SwappableModel
 	mu       sync.RWMutex
@@ -84,6 +84,13 @@ func (m *SwappableModel) Info() llm.ModelInfo {
 	}
 }
 
+func (m *SwappableModel) Capabilities() llm.Capabilities {
+	if cp, ok := m.SwappableModel.Current().(llm.CapabilityProvider); ok {
+		return cp.Capabilities()
+	}
+	return llm.Capabilities{}
+}
+
 func (m *SwappableModel) Swap(provider, name string, model agentcore.ChatModel) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -98,7 +105,7 @@ func (m *SwappableModel) Current() (provider, name string) {
 	return m.provider, m.name
 }
 
-// ModelSet giữ thực thể mô hình phân phối theo vai, vai chưa cấu hình quay về mô hình mặc định.
+// ModelSet 持有按nhân vật分配model实例，chưacấu hìnhnhân vậtquay lại到mặc địnhmodel.
 type ModelSet struct {
 	Default   *SwappableModel
 	models    map[string]*SwappableModel
@@ -106,7 +113,7 @@ type ModelSet struct {
 	config    Config
 }
 
-// ForRole trả về mô hình của vai chỉ định, chưa cấu hình thì trả về mô hình mặc định.
+// ForRole trả về指定nhân vậtmodel，chưacấu hình时trả vềmặc địnhmodel.
 func (ms *ModelSet) ForRole(role string) agentcore.ChatModel {
 	if m, ok := ms.models[role]; ok {
 		return m
@@ -114,8 +121,8 @@ func (ms *ModelSet) ForRole(role string) agentcore.ChatModel {
 	return ms.Default
 }
 
-// ForRoleWithFailover trả về mô hình vai có fallback cấp yêu cầu đơn.
-// Chỉ có hiệu lực khi vai đó cấu hình rõ ràng fallbacks; chưa cấu hình thì thoái về mô hình thường.
+// ForRoleWithFailover trả về带有单次请求级 fallback nhân vậtmodel.
+// 仅当该nhân vật显式cấu hình了 fallbacks 时生效;chưacấu hình时退化为普通model.
 func (ms *ModelSet) ForRoleWithFailover(role string, report FailoverReporter) agentcore.ChatModel {
 	primary, ok := ms.models[role]
 	if !ok {
@@ -133,7 +140,7 @@ func (ms *ModelSet) ForRoleWithFailover(role string, report FailoverReporter) ag
 	}
 }
 
-// Summary trả về tóm tắt phân phối mô hình (dùng cho log).
+// Summary trả vềmodel分配tóm tắt（供nhật ký使用）.
 func (ms *ModelSet) Summary() string {
 	var parts []string
 	for role, m := range ms.models {
@@ -148,8 +155,8 @@ func (ms *ModelSet) Summary() string {
 	return fmt.Sprintf("default=%s/%s %s", provider, name, strings.Join(parts, " "))
 }
 
-// CurrentSelection trả về provider/model đang có hiệu lực của vai.
-// Khi role rỗng hoặc "default" trả về mô hình mặc định.
+// CurrentSelection trả vềnhân vậthiện tại生效 provider/model.
+// role 为空或 "default" 时trả vềmặc địnhmodel.
 func (ms *ModelSet) CurrentSelection(role string) (provider, model string, explicit bool) {
 	if role == "" || role == "default" {
 		provider, model = ms.Default.Current()
@@ -163,8 +170,8 @@ func (ms *ModelSet) CurrentSelection(role string) (provider, model string, expli
 	return provider, model, false
 }
 
-// Swap chuyển mô hình mặc định hoặc mô hình vai chỉ định.
-// Khi role rỗng hoặc "default" chuyển mô hình mặc định; vai khác chuyển thành ghi đè rõ ràng.
+// Swap 切换mặc địnhmodel或指定nhân vậtmodel.
+// role 为空或 "default" 时切换mặc địnhmodel;其他nhân vật切换为显式覆盖.
 func (ms *ModelSet) Swap(role, provider, model string) error {
 	pc, ok := ms.config.Providers[provider]
 	if !ok {
@@ -172,7 +179,7 @@ func (ms *ModelSet) Swap(role, provider, model string) error {
 	}
 	next, err := createModelFromConfig(provider, model, pc, make(map[string]agentcore.ChatModel))
 	if err != nil {
-		return fmt.Errorf("chuyển mô hình thất bại: %w", err)
+		return fmt.Errorf("切换model失败: %w", err)
 	}
 
 	if role == "" || role == "default" {
@@ -192,8 +199,8 @@ func (ms *ModelSet) Swap(role, provider, model string) error {
 	return nil
 }
 
-// ModelName trích tên mô hình hiện tại từ ChatModel, thất bại trả về chuỗi rỗng.
-// Hỗ trợ chuyển nóng của SwappableModel: khi gọi luôn trả về giá trị mới nhất.
+// ModelName từ ChatModel trong提取hiện tạimodel名，失败trả về空字符串.
+// 支持 SwappableModel 热切换:调用时总是trả về最新值.
 func ModelName(m agentcore.ChatModel) string {
 	if info, ok := m.(interface{ Info() llm.ModelInfo }); ok {
 		return info.Info().Name
@@ -201,12 +208,12 @@ func ModelName(m agentcore.ChatModel) string {
 	return ""
 }
 
-// NewModelSet tạo tập hợp đa mô hình theo cấu hình.
-// Cùng tổ hợp provider+model tái dùng cùng một thực thể.
+// NewModelSet 根据cấu hìnhtạo多model集合.
+// 相同 provider+model 组合复用同一个实例.
 func NewModelSet(cfg Config) (*ModelSet, error) {
 	cache := make(map[string]agentcore.ChatModel)
 
-	// Tạo mô hình mặc định
+	// tạomặc địnhmodel
 	defaultPC := cfg.DefaultProviderConfig()
 	defaultModel, err := createModelFromConfig(cfg.Provider, cfg.ModelName, defaultPC, cache)
 	if err != nil {
@@ -220,7 +227,7 @@ func NewModelSet(cfg Config) (*ModelSet, error) {
 		config:    cfg,
 	}
 
-	// Tạo mô hình ghi đè vai
+	// tạonhân vật覆盖model
 	for role, rc := range cfg.Roles {
 		pc, ok := cfg.Providers[rc.Provider]
 		if !ok {
@@ -231,7 +238,7 @@ func NewModelSet(cfg Config) (*ModelSet, error) {
 			return nil, fmt.Errorf("role %s model: %w", role, err)
 		}
 		ms.models[role] = NewSwappableModel(rc.Provider, rc.Model, m)
-		slog.Info("Phân bổ mô hình vai", "module", "config", "role", role, "provider", rc.Provider, "model", rc.Model)
+		slog.Info("nhân vậtmodel分配", "module", "config", "role", role, "provider", rc.Provider, "model", rc.Model)
 		if len(rc.Fallbacks) == 0 {
 			continue
 		}
@@ -258,7 +265,7 @@ func NewModelSet(cfg Config) (*ModelSet, error) {
 	return ms, nil
 }
 
-// createModelFromConfig tạo hoặc tái dùng thực thể ChatModel.
+// createModelFromConfig tạo或复用 ChatModel 实例.
 func createModelFromConfig(providerKey, model string, pc ProviderConfig, cache map[string]agentcore.ChatModel) (agentcore.ChatModel, error) {
 	cacheKey := providerKey + "|" + model
 	if m, ok := cache[cacheKey]; ok {
@@ -267,7 +274,7 @@ func createModelFromConfig(providerKey, model string, pc ProviderConfig, cache m
 
 	providerType, err := pc.ProviderType(providerKey)
 	if err != nil {
-		return nil, fmt.Errorf("phân tích loại provider thất bại: %w", err)
+		return nil, fmt.Errorf("解析 provider kiểu失败: %w", err)
 	}
 
 	m, err := llm.NewModel(providerType, model,

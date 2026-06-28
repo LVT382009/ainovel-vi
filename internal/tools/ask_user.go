@@ -11,16 +11,16 @@ import (
 	"github.com/voocel/agentcore/schema"
 )
 
-// AskUserResponse Kết quả trả lời người dùng.
+// AskUserResponse 用户回答kết quả.
 type AskUserResponse struct {
-	Answers map[string]string // question text → đáp án người dùng chọn
-	Notes   map[string]string // question text → nhập tùy chỉnh (khi chọn "khác")
+	Answers map[string]string // question text → 用户选择答案
+	Notes   map[string]string // question text → 自定义nhập（选"其他"时）
 }
 
-// AskUserHandler Chờblocking chờ người dùng trả lời, do CLI hoặc TUI tiêm triển khai cụ thể.
+// AskUserHandler chặnchờ用户回答，由 CLI 或 TUI 注入具体实现.
 type AskUserHandler func(ctx context.Context, questions []Question) (*AskUserResponse, error)
 
-// Question Câu hỏi đơn lẻ.
+// Question 单个问题.
 type Question struct {
 	Question    string   `json:"question"`
 	Header      string   `json:"header"`
@@ -28,13 +28,13 @@ type Question struct {
 	MultiSelect bool     `json:"multiSelect"`
 }
 
-// Option Tùy chọn.
+// Option 可选项.
 type Option struct {
 	Label       string `json:"label"`
 	Description string `json:"description"`
 }
 
-// AskUserTool Công cụ cho LLM đặt câu hỏi có cấu trúc tới người dùng.
+// AskUserTool 让 LLM 向用户提出cấu trúc化问题.
 type AskUserTool struct {
 	mu      sync.RWMutex
 	handler AskUserHandler
@@ -44,36 +44,36 @@ func NewAskUserTool() *AskUserTool {
 	return &AskUserTool{}
 }
 
-// SetHandler Tiêm callback UI, CLI và TUI triển khai riêng.
+// SetHandler 注入 UI 回调，CLI 和 TUI 各自实现.
 func (t *AskUserTool) SetHandler(h AskUserHandler) {
 	t.mu.Lock()
 	t.handler = h
 	t.mu.Unlock()
 }
 
-func (t *AskUserTool) Name() string { return "ask_user" }
-func (t *AskUserTool) Label() string { return "Hỏi người dùng" }
+func (t *AskUserTool) Name() string  { return "ask_user" }
+func (t *AskUserTool) Label() string { return "询问用户" }
 
-// Công cụ tương tác: chờblocking chờ người dùng trả lời, rõ ràng không thể lên lịch đồng thời.
-func (t *AskUserTool) ReadOnly(_ json.RawMessage) bool   { return false }
+// 交互công cụ:chặnchờ用户回答，显然không能đồng thời调度.
+func (t *AskUserTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *AskUserTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 func (t *AskUserTool) Description() string {
-	return "Khi thông tin yêu cầu không đủ và thiếu thông tin sẽ ảnh hưởng rõ ràng đến hướng lên đại cương, đặt 1-4 câu hỏi có cấu trúc cho người dùng. Mỗi câu hỏi phải bao gồm header, question 2-4 tùy chọn; người dùng có thể chọn mục đặt trước hoặc tự do bổ sung. Kết quả trả về là tóm tắt tiếng Việt có thể đọc trực tiếp, định dạng như: Người dùng trả lời: [quy mô] dài; [trọng tâm] cốt truyện thăng cấp (bổ sung: không hậu cung). Chỉ sử dụng khi không thể xác định ổn định quy mô, trọng tâm cốt truyện, ràng buộc quan trọng hoặc sở thích rõ ràng; không đưa tất cả câu hỏi có thể tự suy luận hợp lý cho người dùng."
+	return "当需求信息không足,且缺失信息会明显影响规划方向时，向用户提出 1-4 个cấu trúc化问题.每个问题phảichứa header,question 和 2-4 个选项;用户可选预设项，也可自由补充.trả vềkết quả是可直接阅读trong文tóm tắt，格式类似:用户回答:[篇幅] 长篇;[重心] 剧情nâng cấp（补充:không要sau宫）.只有在không có法稳定判断篇幅,主线重心,关键约束或明确偏好时才使用;không要把能自行合理推断问题都抛给用户."
 }
 
 func (t *AskUserTool) Schema() map[string]any {
 	option := schema.Object(
-		schema.Property("label", schema.String("Văn bản hiển thị tùy chọn (1-5 từ)")).Required(),
-		schema.Property("description", schema.String("Giải thích ý nghĩa tùy chọn")).Required(),
+		schema.Property("label", schema.String("选项显示văn bản（1-5个词）")).Required(),
+		schema.Property("description", schema.String("选项含义说明")).Required(),
 	)
 	question := schema.Object(
-		schema.Property("question", schema.String("Văn bản câu hỏi đầy đủ")).Required(),
-		schema.Property("header", schema.String("Nhãn ngắn (tối đa 12 ký tự)")).Required(),
-		schema.Property("options", schema.Array("2-4 tùy chọn", option)).Required(),
-		schema.Property("multiSelect", schema.Bool("Cho phép chọn nhiều")),
+		schema.Property("question", schema.String("完整问题văn bản")).Required(),
+		schema.Property("header", schema.String("短标签（最多12字符）")).Required(),
+		schema.Property("options", schema.Array("2-4个可选项", option)).Required(),
+		schema.Property("multiSelect", schema.Bool("是否允许多选")),
 	)
 	return schema.Object(
-		schema.Property("questions", schema.Array("1-4 câu hỏi", question)).Required(),
+		schema.Property("questions", schema.Array("1-4个问题", question)).Required(),
 	)
 }
 
@@ -87,7 +87,7 @@ func (t *AskUserTool) Execute(ctx context.Context, args json.RawMessage) (json.R
 		return nil, fmt.Errorf("invalid args: %w", err)
 	}
 	if err := validateQuestions(a.Questions); err != nil {
-		return json.Marshal(fmt.Sprintf("Xác thực tham số thất bại: %s", err))
+		return json.Marshal(fmt.Sprintf("tham số校验失败: %s", err))
 	}
 
 	t.mu.RLock()
@@ -95,12 +95,12 @@ func (t *AskUserTool) Execute(ctx context.Context, args json.RawMessage) (json.R
 	t.mu.RUnlock()
 
 	if h == nil {
-		return json.Marshal("Môi trường hiện tại không hỗ trợ hỏi tương tác, vui lòng tự quyết định dựa trên đánh giá và tiếp tục.")
+		return json.Marshal("hiện tại环境không支持交互式询问，请根据你判断自行决策并继续.")
 	}
 
 	resp, err := h(ctx, a.Questions)
 	if err != nil {
-		return json.Marshal(fmt.Sprintf("Tương tác người dùng thất bại: %s. Vui lòng tự quyết định dựa trên đánh giá và tiếp tục.", err))
+		return json.Marshal(fmt.Sprintf("用户交互失败: %s.请根据你判断自行决策并继续.", err))
 	}
 
 	return json.Marshal(formatAnswers(a.Questions, resp))
@@ -108,30 +108,30 @@ func (t *AskUserTool) Execute(ctx context.Context, args json.RawMessage) (json.R
 
 func validateQuestions(questions []Question) error {
 	if len(questions) == 0 {
-		return fmt.Errorf("Cần ít nhất một câu hỏi")
+		return fmt.Errorf("至少cần一个问题")
 	}
 	if len(questions) > 4 {
-		return fmt.Errorf("Tối đa 4 câu hỏi, hiện có %d", len(questions))
+		return fmt.Errorf("最多4个问题，hiện tại %d 个", len(questions))
 	}
 	for i, q := range questions {
 		if q.Question == "" {
-			return fmt.Errorf("Câu hỏi %d: văn bản câu hỏi không được để trống", i+1)
+			return fmt.Errorf("问题 %d: 问题văn bảnkhông能为空", i+1)
 		}
 		if q.Header == "" {
-			return fmt.Errorf("Câu hỏi %d: header không được để trống", i+1)
+			return fmt.Errorf("问题 %d: header không能为空", i+1)
 		}
 		if utf8.RuneCountInString(q.Header) > 12 {
-			return fmt.Errorf("Câu hỏi %d: header %q vượt quá 12 ký tự", i+1, q.Header)
+			return fmt.Errorf("问题 %d: header %q 超过12字符", i+1, q.Header)
 		}
 		if len(q.Options) < 2 || len(q.Options) > 4 {
-			return fmt.Errorf("Câu hỏi %d: cần 2-4 tùy chọn, hiện có %d", i+1, len(q.Options))
+			return fmt.Errorf("问题 %d: cần2-4个选项，hiện tại %d 个", i+1, len(q.Options))
 		}
 		for j, opt := range q.Options {
 			if opt.Label == "" {
-				return fmt.Errorf("Câu hỏi %d tùy chọn %d: label không được để trống", i+1, j+1)
+				return fmt.Errorf("问题 %d 选项 %d: label không能为空", i+1, j+1)
 			}
 			if opt.Description == "" {
-				return fmt.Errorf("Câu hỏi %d tùy chọn %d: description không được để trống", i+1, j+1)
+				return fmt.Errorf("问题 %d 选项 %d: description không能为空", i+1, j+1)
 			}
 		}
 	}
@@ -140,7 +140,7 @@ func validateQuestions(questions []Question) error {
 
 func formatAnswers(questions []Question, resp *AskUserResponse) string {
 	if resp == nil || len(resp.Answers) == 0 {
-		return "Người dùng chưa cung cấp trả lời, vui lòng tự quyết định dựa trên đánh giá và tiếp tục."
+		return "用户chưa提供回答，请根据你判断自行决策并继续."
 	}
 	var parts []string
 	for _, q := range questions {
@@ -150,9 +150,9 @@ func formatAnswers(questions []Question, resp *AskUserResponse) string {
 		}
 		entry := fmt.Sprintf("[%s] %s", q.Header, answer)
 		if note, hasNote := resp.Notes[q.Question]; hasNote {
-			entry += "（bổ sung：" + note + "）"
+			entry += "（补充:" + note + "）"
 		}
 		parts = append(parts, entry)
 	}
-	return fmt.Sprintf("Người dùng trả lời：%s", strings.Join(parts, "；"))
+	return fmt.Sprintf("用户回答:%s", strings.Join(parts, ";"))
 }

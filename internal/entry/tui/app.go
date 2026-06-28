@@ -2,17 +2,17 @@ package tui
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/ainovel-vi/ainovel-cli/assets"
-	"github.com/ainovel-vi/ainovel-cli/internal/bootstrap"
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
-	"github.com/ainovel-vi/ainovel-cli/internal/logger"
+	"github.com/voocel/ainovel-cli/assets"
+	"github.com/voocel/ainovel-cli/internal/bootstrap"
+	"github.com/voocel/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/logger"
 )
 
-// Run khoi dong TUI.
-// Phan lop che do khoi dong:
-// 1. Che do nhanh, che do cung tao thuoc "khoi dong bien dich";
-// 2. Phien sang tao chinh thuc vao host.Host;
-// 3. Tuong lai neu them "tiep viet tieu thuyet da co" v.v. che do chia se, deu dua vao internal/entry/startup.
+// Run khởi động TUI.
+// khởi động模式分层约定:
+// 1. 快速模式,共创模式属于“khởi độngđiều phối”;
+// 2. 正式创作会话进入 host.Host;
+// 3. chưa来若新增“续写đã有小说”等共享模式，统一落到 internal/entry/startup.
 func Run(cfg bootstrap.Config, bundle assets.Bundle, version string) error {
 	rt, err := host.New(cfg, bundle)
 	if err != nil {
@@ -25,10 +25,9 @@ func Run(cfg bootstrap.Config, bundle assets.Bundle, version string) error {
 	defer rt.Close()
 
 	m := NewModel(rt, bridge, version)
-	// Khong bat bao cao chuot toan cuc luc khoi dong: trang chao khong can chuot,
-	// tat bao cao de giu nguyen keo chon sao chep goc cua terminal.
-	// Khi vao ban lam viec sang tao (modeRunning), enterRunning se bat bao cao,
-	// de ho tro click chuyen panel / cuon / keo thanh ben.
+	// không在khởi động时全局开启鼠标上报:欢迎页用không到鼠标，đóng上报可保留终端原生
+	// 拖拽选trong复制.进入创作工作台（modeRunning）时再由 enterRunning mở上报，
+	// 以支持点击切面板 / 滚轮 / 拖拽侧边栏.
 	p := tea.NewProgram(m, tea.WithAltScreen())
 	_, err = p.Run()
 	return err

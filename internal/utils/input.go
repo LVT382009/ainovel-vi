@@ -5,8 +5,8 @@ import (
 	"unicode"
 )
 
-// CleanInputText xóa các ký tự điều khiển không có ý nghĩa nghiệp vụ trong đầu vào terminal, giữ lại văn bản hiển thị cho người dùng.
-// Trong trường hợp đầu vào một dòng, ký tự xuống dòng và tab trong văn bản dán sẽ được chuẩn hóa thành khoảng trắng.
+// CleanInputText xóa终端nhậptrong没有业务意义控制字符，保留用户可见văn bản.
+// 单行nhậpcảnh下，粘贴văn bản里换行和制表符会được归一为空格.
 func CleanInputText(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r == '\n' || r == '\r' || r == '\t' {
@@ -19,7 +19,7 @@ func CleanInputText(s string) string {
 	}, s)
 }
 
-// CleanInputLine làm sạch đầu vào thủ công một dòng, đồng thời bỏ khoảng trắng đầu cuối.
+// CleanInputLine 清洗单行人工nhập，并去掉首尾空白.
 func CleanInputLine(s string) string {
 	return strings.TrimSpace(CleanInputText(s))
 }

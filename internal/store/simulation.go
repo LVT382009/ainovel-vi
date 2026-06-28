@@ -3,7 +3,7 @@ package store
 import (
 	"os"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 type SimulationStore struct{ io *IO }

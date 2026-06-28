@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 )
 
-// Setup khởi tạo logger mặc định của slog.
-// w là đích xuất nhật ký, level là cấp nhật ký thấp nhất.
+// Setup 初始化 slog mặc định logger.
+// w 为nhật kýxuất目标，level 为最低nhật ký级别.
 func Setup(w io.Writer, level slog.Level) {
 	h := slog.NewTextHandler(w, &slog.HandlerOptions{
 		Level: level,
 		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
-			// thời gian chỉ giữ giờ phút giây, tiết kiệm không gian
+			// 时间只保留时分秒，节省空间
 			if a.Key == slog.TimeKey {
 				a.Value = slog.StringValue(a.Value.Time().Format("15:04:05"))
 			}
@@ -23,8 +23,8 @@ func Setup(w io.Writer, level slog.Level) {
 	slog.SetDefault(slog.New(h))
 }
 
-// SetupFile khởi tạo nhật ký ra tệp, trả về hàm dọn dẹp.
-// alsoStderr=true thì đồng thời xuất ra stderr.
+// SetupFile 初始化nhật ký到tệp，trả về清理hàm.
+// alsoStderr=true 时同时xuất到 stderr.
 func SetupFile(outputDir, filename string, alsoStderr bool) func() {
 	logPath := filepath.Join(outputDir, "logs", filename)
 	if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {

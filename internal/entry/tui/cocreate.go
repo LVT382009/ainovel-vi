@@ -6,41 +6,41 @@ import (
 
 	"github.com/charmbracelet/bubbles/viewport"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/ainovel-vi/ainovel-cli/internal/entry/startup"
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/entry/startup"
+	"github.com/voocel/ainovel-cli/internal/host"
 )
 
 type startupMode int
 
 const (
-	startupModeQuick     startupMode = iota
+	startupModeQuick startupMode = iota
 	startupModeCoCreate
 )
 
 func (m startupMode) label() string {
 	switch m {
 	case startupModeCoCreate:
-		return "Đồng sáng tạo"
+		return "共创规划"
 	default:
-		return "Bắt đầu nhanh"
+		return "快速bắt đầu"
 	}
 }
 
 func (m startupMode) subtitle() string {
 	switch m {
 	case startupModeCoCreate:
-		return "Trò chuyện với AI để làm rõ trước, sau đó bắt đầu sáng tạo"
+		return "先với AI hội thoại澄清，再bắt đầu创作"
 	default:
-		return "Nhập một câu để bắt đầu viết ngay"
+		return "一句话直接bắt đầu写"
 	}
 }
 
 func placeholderForNewMode(mode startupMode) string {
 	switch mode {
 	case startupModeCoCreate:
-		return "Nhập ý tưởng cốt lõi của bạn, Enter để bắt đầu đồng sáng tạo với AI"
+		return "先nhập你核心想法，Enter bắt đầuvới AI 共创"
 	default:
-		return "Nhập yêu cầu tiểu thuyết, Enter để bắt đầu sáng tạo ngay"
+		return "nhập一句小说需求，Enter 直接bắt đầu创作"
 	}
 }
 
@@ -50,14 +50,14 @@ func placeholderForCoCreate(state *cocreateState) string {
 	}
 	switch {
 	case state.awaiting:
-		return "AI đang sắp xếp yêu cầu của bạn..."
+		return "AI 正在整理你要求..."
 	case state.canStart():
 		if state.stage {
-			return "Tiếp tục bổ sung, hoặc nhấn Ctrl+S để áp dụng hướng và tiếp tục sáng tạo"
+			return "继续补充，或按 Ctrl+S 应用方向并继续创作"
 		}
-		return "Tiếp tục bổ sung, hoặc nhấn Ctrl+S để bắt đầu sáng tạo"
+		return "继续补充，或按 Ctrl+S bắt đầu创作"
 	default:
-		return "Tiếp tục bổ sung yêu cầu, Enter để gửi cho AI"
+		return "继续补充你要求，Enter gửi给 AI"
 	}
 }
 
@@ -69,19 +69,19 @@ func errorText(err error) string {
 }
 
 type cocreateState struct {
-	session      *startup.CoCreateSession
-	stage        bool          // true=đồng sáng tạo giai đoạn (lên kế hoạch hướng đi tiếp theo trong khi chạy); false=đồng sáng tạo khởi động (làm rõ yêu cầu trước khi khởi động)
-	awaiting     bool
-	reqID        int
-	cancel       context.CancelFunc // Huỷ yêu cầu LLM hiện tại
-	deltaCh      chan cocreateStreamItem
-	doneCh       chan cocreateDoneMsg
-	convVP       viewport.Model
-	promptVP     viewport.Model
-	convFollow   bool  // true: nội dung phát trực tuyến tự động cuộn xuống đáy; người dùng cuộn lên thì đặt false để dừng theo dõi
-	// focusPrompt quyết định ↑↓/PgUp/PgDn/Home/End cuộn cột nào: false=cột hội thoại bên trái (mặc định),
-	// true=cột chỉ lệnh sáng tạo bên phải. Trang chào mừng đã tắt báo cáo chuột (giữ sao chép gốc), cột bên phải tràn dùng Tab chuyển tiêu điểm rồi cuộn bàn phím.
-	focusPrompt  bool
+	session    *startup.CoCreateSession
+	stage      bool // true=阶段共创（运行trong规划tiếp theo走向）;false=冷khởi động共创（khởi độngtrước澄清需求）
+	awaiting   bool
+	reqID      int
+	cancel     context.CancelFunc // 取消hiện tại LLM 请求
+	deltaCh    chan cocreateStreamItem
+	doneCh     chan cocreateDoneMsg
+	convVP     viewport.Model
+	promptVP   viewport.Model
+	convFollow bool // true: 流式新内容自动滚到底;用户上滚sau置 false dừng跟随
+	// focusPrompt 决定 ↑↓/PgUp/PgDn/Home/End 滚哪一栏:false=左hội thoại栏（mặc định），
+	// true=右创作指令栏.欢迎页đã关鼠标上报（保留原生复制），右栏溢出靠 Tab 切焦点sau键盘滚.
+	focusPrompt bool
 }
 
 func newCoCreateState(initial string) *cocreateState {
@@ -100,18 +100,17 @@ func newCoCreateState(initial string) *cocreateState {
 	}
 }
 
-// stageCoCreateOpener là câu mở đầu đồng sáng tạo giai đoạn do hệ thống tổng hợp, gửi cho LLM
-// như lượt user trong kickoff, để trợ chủ động mở cuộc thay vì đợi người dùng nói trước.
-const stageCoCreateOpener = "Tôi tạm dừng một chút, muốn cùng bạn lên kế hoạch cho hướng đi tiếp theo."
+// stageCoCreateOpener 是阶段共创合成开场用户语，作为 kickoff  user 轮次发给 LLM，
+// 让助手据"hiện tạinên事trạng thái"主动开局，而không是空hội thoại干等用户先说话.
+const stageCoCreateOpener = "我先tạm dừng一下，想和你一起规划接下来走向."
 
-// stageCoCreateSystemLine là cách hiển thị trung tính của câu mở đầu trong UI: câu mở đầu bản chất
-// là do hệ thống tổng hợp, người dùng không thực sự nhập, nên không ngụy tạo thành phát ngôn
-// "bạn", thay vào đó dùng dòng hệ thống giao tiếp ngữ cảnh (nó vẫn gửi cho LLM bằng
-// stageCoCreateOpener, xem xử lý đặc biệt i==0 trong renderCoCreateConversationPanel).
-const stageCoCreateSystemLine = "Đã tạm dừng sáng tạo, vào giai đoạn đồng sáng tạo — AI sẽ kết hợp tiến độ câu chuyện hiện tại để cùng bạn lên kế hoạch hướng đi tiếp theo."
+// stageCoCreateSystemLine 是这条开场在 UI 里trong性呈现:开场句本质是系统合成,
+// 用户并chưa真打过，nênkhông伪装成"你"发言，改以系统行交代上下文（它仍以 stageCoCreateOpener
+// 发给 LLM，见 renderCoCreateConversationPanel  i==0 特判）.
+const stageCoCreateSystemLine = "đãtạm dừng创作，进入阶段共创 —— AI 会结合hiện tạinên事进度，和你一起规划接下来走向."
 
-// newStageCoCreateState tạo trạng thái đồng sáng tạo giai đoạn: dùng câu mở đầu seed và đánh dấu stage,
-// khiến runCoCreate đi StageCoCreateStream, Ctrl+S đi ResumeFromCoCreate.
+// newStageCoCreateState tạo阶段共创trạng thái:seed 开场并标记 stage，使 runCoCreate 走
+// StageCoCreateStream,Ctrl+S 走 ResumeFromCoCreate.
 func newStageCoCreateState() *cocreateState {
 	s := newCoCreateState(stageCoCreateOpener)
 	s.stage = true
@@ -160,12 +159,12 @@ func (s *cocreateState) buildPlan() (startup.Plan, error) {
 }
 
 func renderStartupModeBar(width int, mode startupMode) string {
-	quick := renderStartupModePill(mode == startupModeQuick, "Bắt đầu nhanh")
-	cocreate := renderStartupModePill(mode == startupModeCoCreate, "Đồng sáng tạo")
+	quick := renderStartupModePill(mode == startupModeQuick, "快速bắt đầu")
+	cocreate := renderStartupModePill(mode == startupModeCoCreate, "共创规划")
 	title := lipgloss.NewStyle().
 		Foreground(colorAccent).
 		Bold(true).
-		Render("Chế độ khởi động")
+		Render("khởi động模式")
 	divider := lipgloss.NewStyle().
 		Foreground(colorDim).
 		Render("·")
@@ -186,8 +185,8 @@ func renderStartupModePill(active bool, label string) string {
 	return style.Render(label)
 }
 
-// coCreateColumns cắt vùng nội dung modal thành hai cột trái phải.
-// Cột trái chứa hội thoại và ô nhập (xếp dọc), cột phải chứa bản nháp chỉ lệnh sáng tạo; tổng bằng chiều rộng nội dung modal.
+// coCreateColumns 把 modal 内容区切成左右两栏宽度.
+// 左栏承载hội thoạivớinhập框（上下叠），右栏承载创作指令草稿;总和等于 modal 内容宽.
 func coCreateColumns(bodyW int) (leftW, rightW int) {
 	leftW = bodyW * 58 / 100
 	if leftW < 42 {
@@ -207,12 +206,12 @@ func renderCoCreateBody(width, height int, state *cocreateState, errMsg, inputVi
 	}
 	leftW, rightW := coCreateColumns(width)
 
-	// Viền phải do container leftCol bên ngoài vẽ, xuyên suốt từ trên cùng xuống dưới cùng body;
-	// conversation / suggestions / input đều không vẽ viền phải riêng. input vẫn là khung bo tròn đầy đủ,
-	// mỗi bên trái phải 1 cột margin căn lề với padding của conversation, trông nhất quán với khoảng cách hai bên viền.
-	// Trong chế độ đồng sáng tạo, textarea cố định 1 dòng (xem nhánh model.refitTextareaHeight),
-	// chiều cao input = 1 (textarea) + 2 (viền trên/dưới) = 3 dòng, không bao giờ trôi dạt.
-	innerW := leftW - 1 // Dành 1 cột cho viền dọc phải bên ngoài
+	// 右 border 由外层 leftCol 容器画，贯穿 body 顶到底;conversation / suggestions /
+	// input 都không画自己右 border.input 仍是完整圆角框，左右各 1 列 margin với
+	// conversation  padding 对齐，看起来với两侧边线距离一致.
+	// 共创模式下 textarea 固定 1 行（见 model.refitTextareaHeight 分支），
+	// input 高度 = 1 (textarea) + 2 (top/bottom border) = 3 行，永khôngtrôi dạt.
+	innerW := leftW - 1 // 给外层右竖线留 1 列
 
 	inputBox := lipgloss.NewStyle().
 		Width(innerW-6). // -2 margin -2 padding -2 border
@@ -251,10 +250,10 @@ func renderCoCreateBody(width, height int, state *cocreateState, errMsg, inputVi
 	return lipgloss.JoinHorizontal(lipgloss.Top, leftCol, rightPanel)
 }
 
-// extractReplyForDisplay cắt đoạn <reply>...</reply> từ nội dung lịch sử assistant.
-// Các thẻ khác (<draft>/<ready>/<suggestions>) là trường giao thức cho mô hình lượt tiếp theo, không nên phơi trần cho người dùng.
-// Khi mô hình tuân thủ một phần (thiếu thẻ mở <reply>), phần từ đầu đến </reply> hoặc thẻ mở tiếp theo đều tính là reply.
-// Khi hoàn toàn không chứa thẻ nào (đường diễn degraded), trả về nguyên bản.
+// extractReplyForDisplay từ assistant 历史内容trong切出 <reply>...</reply> 段.
+// 其他标签（<draft>/<ready>/<suggestions>）是给下一轮model看协议字段，không应裸暴露给用户.
+// model半遵守（漏 <reply> 开标签）时，开头到 </reply> 或下一个开标签都算 reply.
+// 完全không含任何标签时（降级đường dẫn）原样trả về.
 func extractReplyForDisplay(content string) string {
 	rest := content
 	if rIdx := strings.Index(content, "<reply>"); rIdx >= 0 {
@@ -275,8 +274,8 @@ func extractReplyForDisplay(content string) string {
 	return strings.TrimSpace(rest[:cut])
 }
 
-// renderCoCreateSuggestions hiển thị các gợi ý AI phía trên ô nhập. Khi đang awaiting hoặc không có gợi ý,
-// trả về chuỗi rỗng để layout tự thu gọn không để dòng trống. Tối đa 3 gợi ý, chọn bằng phím số 1/2/3.
+// renderCoCreateSuggestions 在 input 上方渲染 AI 建议行.awaiting 时或没有建议时
+// trả về空字符串，让 layout 自动塌陷không留空行.建议条数最多 3 条，按 1/2/3 数字键选trong.
 func renderCoCreateSuggestions(width int, state *cocreateState) string {
 	if state == nil || state.awaiting {
 		return ""
@@ -294,12 +293,12 @@ func renderCoCreateSuggestions(width int, state *cocreateState) string {
 	bodyStyle := lipgloss.NewStyle().Foreground(colorMuted)
 	hintStyle := lipgloss.NewStyle().Foreground(colorDim).Italic(true)
 
-	lines := []string{hintStyle.Render("Gợi ý AI (nhấn phím số để điền vào ô nhập):")}
+	lines := []string{hintStyle.Render("AI 建议（按数字键填入nhập框）:")}
 	for i, s := range sugs {
 		lines = append(lines, digitStyle.Render(digits[i]+" ")+bodyStyle.Render(strings.TrimSpace(s)))
 	}
 
-	// Căn lề với margin/padding trái phải của inputBox: trái 2 cột (margin1+padding1), phải tương tự.
+	// với inputBox 左右 margin/padding 对齐:左 2 列（margin1+padding1）,右同.
 	return lipgloss.NewStyle().
 		Width(width-2).
 		Padding(0, 2).
@@ -324,9 +323,9 @@ func coCreateModalSize(width, height int) (boxW, boxH int) {
 	return boxW, boxH
 }
 
-// coCreateInputWidth tính chiều rộng ký tự thực tế có thể nhập của textarea.
-// Trang trí cột trái: viền dọc phải bên ngoài 1 + margin trái phải input 2 + viền 2 + padding 2 = 7 cột;
-// textarea chính có prompt+cursor chiếm 2 cột; nên textareaW = leftW - 9.
+// coCreateInputWidth 算出 textarea 实际可nhập字符宽度.
+// 左栏装饰:外层右竖线 1 + input 左右 margin 2 + border 2 + padding 2 = 7 列;
+// textarea 自身 prompt+cursor 占 2 列;所以 textareaW = leftW - 9.
 func coCreateInputWidth(width, height int) int {
 	boxW, _ := coCreateModalSize(width, height)
 	bodyW := boxW - 4
@@ -345,19 +344,19 @@ func renderCoCreateModal(width, height int, state *cocreateState, errMsg, inputV
 
 	boxW, boxH := coCreateModalSize(width, height)
 
-	// title / subtitle / hint đặt ngoài modal (trên và dưới căn giữa), để bên trong modal
-	// hoàn toàn giao cho body — viền dọc phải cột trái và cột phải xuyên suốt từ trên xuống dưới modal.
-	// modal thực tế chiếm = boxH (nội dung) + 2 (padding 1*2) + 2 (viền) = boxH+4 dòng;
-	// toàn bộ stack = title(1) + subtitle(1) + trống(1) + modal(boxH+4) + trống(1) + hint(1) = boxH+9.
-	// Do đó giảm boxH 5 dòng ngân sách cho trang trí ngoài modal, tránh tràn terminal.
+	// title / subtitle / hint 放在 modal 外（上方với下方居trong），让 modal nội bộ
+	// 完全交给 body —— 左栏右竖线với右栏từ modal 顶贯穿到底.
+	// modal 实际占用 = boxH (content) + 2 (padding 1*2) + 2 (border) = boxH+4 行;
+	// 整体 stack = title(1) + subtitle(1) + 空(1) + modal(boxH+4) + 空(1) + hint(1) = boxH+9.
+	// 因此把 boxH 减 5 行预算给 modal 外装饰，避免溢出终端.
 	contentH := boxH - 5
 	if contentH < 10 {
 		contentH = 10
 	}
 
-	titleText, subtitleText := "Đồng sáng tạo", "Trò chuyện làm rõ yêu cầu trước, sau đó bắt đầu sáng tạo"
+	titleText, subtitleText := "共创规划", "先把需求聊清楚，再bắt đầu创作"
 	if state.stage {
-		titleText, subtitleText = "Đồng sáng tạo giai đoạn", "Lên kế hoạch hướng đi tiếp theo, rồi tiếp tục sáng tạo"
+		titleText, subtitleText = "阶段共创", "规划tiếp theo走向，再继续创作"
 	}
 	headerStyle := lipgloss.NewStyle().Width(boxW).AlignHorizontal(lipgloss.Center)
 	title := headerStyle.Foreground(colorMuted).Bold(true).Render(titleText)
@@ -366,8 +365,7 @@ func renderCoCreateModal(width, height int, state *cocreateState, errMsg, inputV
 	var hintLine string
 	hintStyle := lipgloss.NewStyle().Width(boxW).AlignHorizontal(lipgloss.Center)
 	if quitPending {
-		// quitPending nhất quán với inputHints(); nếu không modal đồng sáng tạo sẽ che thanh dưới,
-		// người dùng không cảm nhận được "nhấn Ctrl+C thêm lần nữa".
+		// quitPending với inputHints() 一致;否则共创 modal 盖住底栏，用户感受không到"再按一次 Ctrl+C".
 		hintLine = hintStyle.Foreground(lipgloss.Color("243")).Bold(true).Render("Press Ctrl+C again to exit")
 	} else {
 		hintLine = hintStyle.Foreground(colorDim).Italic(true).Render(coCreateHint(state))
@@ -386,51 +384,50 @@ func renderCoCreateModal(width, height int, state *cocreateState, errMsg, inputV
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, stack)
 }
 
-// coCreateHint sinh gợi ý phím tắt ngắn gọn theo trạng thái, tránh trùng lặp ngữ nghĩa với placeholder.
+// coCreateHint 根据trạng thái生成简短键位gợi ý，避免với placeholder lặp lại语义.
 func coCreateHint(state *cocreateState) string {
 	switch {
 	case state == nil:
-		return "Enter gửi · Esc thoát"
+		return "Enter gửi · Esc 退出"
 	case state.awaiting:
-		return "AI đang trả lời · ↑↓ cuộn hội thoại · cuộn chỉ lệnh · Esc thoát"
+		return "AI 回复trong · ↑↓ 滚hội thoại · 滚轮滚指令 · Esc 退出"
 	case state.canStart():
-		action := "Ctrl+S bắt đầu sáng tạo"
+		action := "Ctrl+S bắt đầu创作"
 		if state.stage {
-			action = "Ctrl+S áp dụng và tiếp tục"
+			action = "Ctrl+S 应用并继续"
 		}
-		return "Enter tiếp tục bổ sung · " + action + " · ↑↓ cuộn hội thoại · cuộn chỉ lệnh · Esc thoát"
+		return "Enter 继续补充 · " + action + " · ↑↓ 滚hội thoại · 滚轮滚指令 · Esc 退出"
 	default:
-		return "Enter gửi · ↑↓ cuộn hội thoại · cuộn chỉ lệnh · Esc thoát"
+		return "Enter gửi · ↑↓ 滚hội thoại · 滚轮滚指令 · Esc 退出"
 	}
 }
 
 func renderCoCreateConversationPanel(width, height int, state *cocreateState, errMsg string, spinnerFrame int) string {
-	// Không vẽ viền riêng — viền dọc phải do container leftCol bên ngoài vẽ thống nhất.
-	// Tổng chiều rộng cột = width; style.Width = contentW = width-2; sau Padding(0,1) vùng nội dung = contentW-2.
-	// Trong dòng còn phải trừ tiền tố 2 cột như "▌ " / "  ", nếu không sau wrap mỗi dòng + tiền tố sẽ tràn 2 cột,
-	// kích hoạt ngắt dòng vật lý terminal — lipgloss vẫn nghĩ chiều cao modal cố định, nhưng terminal thực tế render cao hơn,
-	// khi thinking phát liên tục sẽ biểu hiện viền ngoài "rung độ cao". Nên wrapW = contentW - 4.
+	// không画自己 border —— 右竖线由外层 leftCol 容器统一画.
+	// 列总宽 = width;style.Width = contentW = width-2;Padding(0,1) sau内容区 = contentW-2.
+	// 行内还要扣 "▌ " / "  " 这类 2 列trước缀，否则 wrap sau每行 + trước缀会溢出内容区 2 列，
+	// kích hoạt终端物理折行 —— lipgloss 仍认为 modal 高度固定，但终端实际渲染高度增加，
+	// 流式 thinking 时一直kích hoạt就表现为外框"高度抖动".所以 wrapW = contentW - 4.
 	contentW := width - 2
 	if contentW < 12 {
 		contentW = 12
 	}
 	wrapW := max(12, contentW-4)
 
-	userRole := lipgloss.NewStyle().Foreground(colorAccent2).Bold(true).Render("Bạn")
+	userRole := lipgloss.NewStyle().Foreground(colorAccent2).Bold(true).Render("你")
 	aiRole := lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Render("AI")
 	userBody := lipgloss.NewStyle().Foreground(colorAccent2)
 	aiBody := lipgloss.NewStyle().Foreground(bodyTextColor)
 	thinkingStyle := lipgloss.NewStyle().Foreground(colorDim).Italic(true)
-	thinkingTag := lipgloss.NewStyle().Foreground(colorDim).Bold(true).Render("AI suy nghĩ")
+	thinkingTag := lipgloss.NewStyle().Foreground(colorDim).Bold(true).Render("AI 思考")
 
 	sysStyle := lipgloss.NewStyle().Foreground(colorDim).Italic(true)
 
 	var lines []string
 	for i, item := range state.session.History() {
 		isUser := item.Role != "assistant"
-		// Câu mở đầu do hệ thống tổng hợp trong đồng sáng tạo giai đoạn (luôn là history[0] dạng tin nhắn user)
-		// hiển thị bằng dòng hệ thống trung tính, không ngụy tạo thành nhập liệu người dùng;
-		// nó vẫn gửi cho LLM như lượt user kickoff.
+		// 阶段共创合成开场（恒为 history[0]  user 消息）以trong性系统行显示，
+		// không伪装成用户nhập;它仍作为 kickoff user 轮次发给 LLM.
 		if isUser && state.stage && i == 0 {
 			for j, line := range wrapStreamText(stageCoCreateSystemLine, wrapW) {
 				prefix := "· "
@@ -445,12 +442,12 @@ func renderCoCreateConversationPanel(width, height int, state *cocreateState, er
 		if isUser {
 			lines = append(lines, userRole)
 			for _, line := range wrapStreamText(strings.TrimSpace(item.Content), wrapW) {
-				// Render cả dòng một lần, tránh ANSI control bleed ở chỗ nối reset màu tiền tố và màu nội văn.
+				// 整行一次 Render，避免trước缀颜色 reset với正文颜色nối处 ANSI 控制符 bleed.
 				lines = append(lines, userBody.Render("▌ "+line))
 			}
 		} else {
 			lines = append(lines, aiRole)
-			// Trong history, assistant lưu Raw bốn đoạn đầy đủ (dùng cho ngữ cảnh mô hình), UI chỉ hiển thị đoạn [REPLY].
+			// history 里 assistant 存是完整四段 Raw（给model上下文用），UI 只显示 [REPLY] 段.
 			display := extractReplyForDisplay(item.Content)
 			for _, line := range wrapStreamText(strings.TrimSpace(display), wrapW) {
 				lines = append(lines, aiBody.Render("  "+line))
@@ -474,7 +471,7 @@ func renderCoCreateConversationPanel(width, height int, state *cocreateState, er
 			}
 			lines = append(lines, "")
 		}
-		// Trang trí sparkle: để người dùng luôn thấy "AI đang hoạt động"
+		// sparkle 装饰:让用户始终看到"AI 在工作"
 		lines = append(lines, strings.TrimLeft(renderEventSparkle(spinnerFrame, contentW), " "))
 	}
 	if errMsg != "" {
@@ -482,9 +479,9 @@ func renderCoCreateConversationPanel(width, height int, state *cocreateState, er
 		lines = append(lines, lipgloss.NewStyle().Foreground(colorError).Render("! "+errMsg))
 	}
 
-	// Dùng viewport thay vì truncate thủ công, để người dùng có thể cuộn xem lại.
-	// Chiều cao vp = chiều cao panel - 1 dòng tiêu đề. Sau SetContent nếu người dùng đang ở đáy,
-	// tự động cuộn xuống mới nhất (theo dõi phát trực tuyến); người dùng cuộn lên thì tắt convFollow và dừng theo dõi.
+	// 用 viewport 替代手动 truncate，让用户可以滚动回看.
+	// vp 高度 = panel 高度 - 1 行标题.SetContent sau若用户原本在底部，
+	// 自动滚到最新（流式跟随）;用户上滚sau convFollow 关掉就dừng跟随.
 	vpH := height - 1
 	if vpH < 1 {
 		vpH = 1
@@ -502,33 +499,33 @@ func renderCoCreateConversationPanel(width, height int, state *cocreateState, er
 		Width(contentW).
 		Height(height).
 		Padding(0, 1)
-	return style.Render(panelTitleStyle.Render(":: Hội thoại đồng sáng tạo") + "\n" + state.convVP.View())
+	return style.Render(panelTitleStyle.Render(":: 共创hội thoại") + "\n" + state.convVP.View())
 }
 
 func renderCoCreatePromptPanel(width, height int, state *cocreateState) string {
-	readyLabel := "Đã có thể bắt đầu sáng tạo"
+	readyLabel := "đã可bắt đầu创作"
 	if state.stage {
-		readyLabel = "Đã có thể áp dụng và tiếp tục"
+		readyLabel = "đã可应用并继续"
 	}
-	status := lipgloss.NewStyle().Foreground(colorDim).Render("Đang tiếp tục hội thoại")
+	status := lipgloss.NewStyle().Foreground(colorDim).Render("继续hội thoạitrong")
 	if state.ready() {
 		status = lipgloss.NewStyle().Foreground(colorAccent).Render(readyLabel)
 	}
 	if state.awaiting {
-		status = lipgloss.NewStyle().Foreground(colorMuted).Italic(true).Render("AI đang sắp xếp")
+		status = lipgloss.NewStyle().Foreground(colorMuted).Italic(true).Render("AI 整理trong")
 	}
 
-	// Chiều rộng nội dung = tổng chiều rộng cột - 2 (padding 0,1 chiếm 2 cột, không có border).
+	// 内容宽 = 列总宽 - 2（padding 0,1 占用 2 列，không có border）.
 	contentW := width - 2
 	if contentW < 8 {
 		contentW = 8
 	}
 
-	emptyHint := "AI sẽ liên tục sắp xếp tại đây một chỉ lệnh cuối cùng có thể vào sáng tạo ngay."
-	panelTitle := ":: Chỉ lệnh sáng tạo hiện tại"
+	emptyHint := "AI 会在这里持续整理出一段可直接进入创作最终指令."
+	panelTitle := ":: hiện tại创作指令"
 	if state.stage {
-		emptyHint = "AI sẽ liên tục sắp xếp tại đây bản tóm tắt hướng cho giai đoạn tiếp theo."
-		panelTitle = ":: Hướng đi tiếp theo"
+		emptyHint = "AI 会在这里持续整理出tiếp theo阶段方向 brief."
+		panelTitle = ":: tiếp theo方向"
 	}
 	text := strings.TrimSpace(state.draftPrompt())
 	if text == "" {
@@ -551,11 +548,11 @@ func renderCoCreatePromptPanel(width, height int, state *cocreateState) string {
 	if state.promptVP.TotalLineCount() > state.promptVP.VisibleLineCount() {
 		switch {
 		case state.promptVP.AtTop():
-			hint = "↓ Vẫn còn nội dung bên dưới, cuộn hoặc PgDn để xem"
+			hint = "↓ 下方还有内容，可滚轮或 PgDn 查看"
 		case state.promptVP.AtBottom():
-			hint = "↑ Vẫn còn nội dung bên trên, cuộn hoặc PgUp để xem"
+			hint = "↑ 上方还有内容，可滚轮或 PgUp 查看"
 		default:
-			hint = "↑↓ Có thể tiếp tục cuộn để xem"
+			hint = "↑↓ 可继续滚动查看"
 		}
 	}
 

@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 const runtimeQueuePath = "meta/runtime/queue.jsonl"
 
-// RuntimeStore quan ly hang doi thoi gian chay thong nhat va nhat ky theo tac vu.
+// RuntimeStore 管理统一运行时hàng đợi和每任务nhật ký.
 type RuntimeStore struct {
 	io *IO
 
@@ -30,7 +30,7 @@ func NewRuntimeStore(io *IO) *RuntimeStore {
 	return &RuntimeStore{io: io}
 }
 
-// AppendQueue them ban ghi hang doi thoi gian chay, tu dong gan so thu tu tang dan.
+// AppendQueue 追加一条运行时hàng đợighi chép，并自动分配递增序号.
 func (s *RuntimeStore) AppendQueue(item domain.RuntimeQueueItem) (domain.RuntimeQueueItem, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -49,12 +49,12 @@ func (s *RuntimeStore) AppendQueue(item domain.RuntimeQueueItem) (domain.Runtime
 	return item, nil
 }
 
-// LoadQueue doc toan bo muc hang doi thoi gian chay da ben vung hoa hien tai.
+// LoadQueue đọchiện tại持久化全部运行时hàng đợi项.
 func (s *RuntimeStore) LoadQueue() ([]domain.RuntimeQueueItem, error) {
 	return loadJSONLines[domain.RuntimeQueueItem](s.io, runtimeQueuePath)
 }
 
-// LoadQueueAfter tra ve cac muc hang doi sau so thu tu duoc chi dinh.
+// LoadQueueAfter trả về指定序号之sauhàng đợi项.
 func (s *RuntimeStore) LoadQueueAfter(afterSeq int64) ([]domain.RuntimeQueueItem, error) {
 	items, err := s.LoadQueue()
 	if err != nil || afterSeq <= 0 {
@@ -69,7 +69,7 @@ func (s *RuntimeStore) LoadQueueAfter(afterSeq int64) ([]domain.RuntimeQueueItem
 	return append([]domain.RuntimeQueueItem(nil), filtered...), nil
 }
 
-// AppendTaskLog them nhat ky chay cua mot tac vu.
+// AppendTaskLog 追加某个任务运行nhật ký.
 func (s *RuntimeStore) AppendTaskLog(taskID string, entry domain.RuntimeTaskLogEntry) error {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
@@ -84,7 +84,7 @@ func (s *RuntimeStore) AppendTaskLog(taskID string, entry domain.RuntimeTaskLogE
 	return s.appendJSONLine(taskLogPath(taskID), entry)
 }
 
-// LoadTaskLog doc toan bo nhat ky chay cua mot tac vu.
+// LoadTaskLog đọc某个任务全部运行nhật ký.
 func (s *RuntimeStore) LoadTaskLog(taskID string) ([]domain.RuntimeTaskLogEntry, error) {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
@@ -97,7 +97,7 @@ func taskLogPath(taskID string) string {
 	return filepath.Join("meta", "runtime", "tasks", taskID+".log")
 }
 
-// Reset lam rong hang doi thoi gian chay va nhat ky tac vu.
+// Reset 清空运行时hàng đợi和任务nhật ký.
 func (s *RuntimeStore) Reset() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

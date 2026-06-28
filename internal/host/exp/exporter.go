@@ -7,18 +7,18 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// Run thực thi một lần xuất. Đồng bộ trả về, IO nhỏ (đọc ghi file cục bộ).
+// Run thực thi一次导出.đồng bộtrả về，IO 量小（本地tệp读写）.
 //
-// Ngữ nghĩa thất bại:
-//   - deps/opts bất hợp lệ → lỗi cấu hình trả về ngay
-//   - không có chuong nào hoàn thành → trả về lỗi (để bên gọi rõ ràng)
-//   - chuong trong phạm vi chapters/{ch}.md bị thiếu → trả về lỗi (progress không nhất quán với file hệ thống là bug thực tế, nên để người dùng thấy)
-//   - đường dẫn xuất đã tồn tại và chưa chỉ định Overwrite → trả về lỗi
+// 失败语义:
+//   - deps/opts 非法 → cấu hìnhlỗi立即trả về
+//   - không có任何đãhoàn thànhchương → trả vềlỗi（让调用方明确）
+//   - 范围内某章 chapters/{ch}.md 缺失 → trả vềlỗi（progress vớitệp系统không一致是事实层 bug，应让用户看见）
+//   - xuấtđường dẫnđã存在且chưa指定 Overwrite → trả vềlỗi
 //
-// Skipped dùng cho trường hợp "trong phạm vi hợp lệ nhưng chưa hoàn thành" (người dùng truyền to=100 nhưng chỉ viết đến 80).
+// Skipped 用于"范围内合法但尚chưahoàn thành"情况（用户传 to=100 但只写到 80）.
 func Run(ctx context.Context, deps Deps, opts Options) (*Result, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -35,15 +35,15 @@ func Run(ctx context.Context, deps Deps, opts Options) (*Result, error) {
 		opts.Format = f
 	}
 	if opts.Format != FormatTXT && opts.Format != FormatEPUB {
-		return nil, fmt.Errorf("exp: định dạng chưa hỗ trợ %q", opts.Format)
+		return nil, fmt.Errorf("exp: 暂không支持格式 %q", opts.Format)
 	}
 
 	progress, err := deps.Store.Progress.Load()
 	if err != nil {
-		return nil, fmt.Errorf("tải progress thất bại：%w", err)
+		return nil, fmt.Errorf("tải progress 失败:%w", err)
 	}
 	if progress == nil || len(progress.CompletedChapters) == 0 {
-		return nil, fmt.Errorf("chưa có chuong hoàn thành, không có nội dung để xuất")
+		return nil, fmt.Errorf("尚không cóđãhoàn thànhchương，không có内容可导出")
 	}
 
 	completed := make(map[int]struct{}, len(progress.CompletedChapters))
@@ -64,7 +64,7 @@ func Run(ctx context.Context, deps Deps, opts Options) (*Result, error) {
 		to = maxCh
 	}
 	if from > to {
-		return nil, fmt.Errorf("phạm vi chuong không hợp lệ：from=%d > to=%d", from, to)
+		return nil, fmt.Errorf("chương范围không có效:from=%d > to=%d", from, to)
 	}
 
 	var chapters, skipped []int
@@ -76,17 +76,17 @@ func Run(ctx context.Context, deps Deps, opts Options) (*Result, error) {
 		}
 	}
 	if len(chapters) == 0 {
-		return nil, fmt.Errorf("không có chuong hoàn thành trong phạm vi %d..%d", from, to)
+		return nil, fmt.Errorf("范围 %d..%d 内không cóđãhoàn thànhchương", from, to)
 	}
 
 	bodies := make(map[int]string, len(chapters))
 	for _, ch := range chapters {
 		text, err := deps.Store.Drafts.LoadChapterText(ch)
 		if err != nil {
-			return nil, fmt.Errorf("đọc chuong %d thất bại：%w", ch, err)
+			return nil, fmt.Errorf("đọc第 %d 章失败:%w", ch, err)
 		}
 		if strings.TrimSpace(text) == "" {
-			return nil, fmt.Errorf("progress đánh dấu chuong %d đã hoàn thành, nhưng chapters/%02d.md bị thiếu hoặc trống", ch, ch)
+			return nil, fmt.Errorf("progress 标记第 %d 章đãhoàn thành，但 chapters/%02d.md 缺失或为空", ch, ch)
 		}
 		bodies[ch] = text
 	}
@@ -108,9 +108,9 @@ func Run(ctx context.Context, deps Deps, opts Options) (*Result, error) {
 
 	if !opts.Overwrite {
 		if _, err := os.Stat(outPath); err == nil {
-			return nil, fmt.Errorf("file đã tồn tại：%s（thêm --overwrite để ghi đè）", outPath)
+			return nil, fmt.Errorf("tệpđã存在:%s（添加 --overwrite 覆盖）", outPath)
 		} else if !os.IsNotExist(err) {
-			return nil, fmt.Errorf("kiểm tra đường dẫn xuất thất bại：%w", err)
+			return nil, fmt.Errorf("kiểm traxuấtđường dẫn失败:%w", err)
 		}
 	}
 
@@ -127,13 +127,13 @@ func Run(ctx context.Context, deps Deps, opts Options) (*Result, error) {
 	case FormatEPUB:
 		buf, err := renderEPUB(progress.NovelName, chapters, titleIdx, locations, bodies)
 		if err != nil {
-			return nil, fmt.Errorf("render EPUB thất bại：%w", err)
+			return nil, fmt.Errorf("渲染 EPUB 失败:%w", err)
 		}
 		data = buf
 	}
 
 	if err := atomicWrite(outPath, data); err != nil {
-		return nil, fmt.Errorf("ghi file thất bại：%w", err)
+		return nil, fmt.Errorf("ghi失败:%w", err)
 	}
 
 	return &Result{
@@ -144,7 +144,7 @@ func Run(ctx context.Context, deps Deps, opts Options) (*Result, error) {
 	}, nil
 }
 
-// inferFormat suy luận định dạng từ phần mở rộng đường dẫn xuất. Đường dẫn rỗng mặc định TXT；phần mở rộng không xác định báo lỗi（tránh lỗi im lặng）.
+// inferFormat từxuấtđường dẫnsau缀推断格式.空đường dẫnquay lại TXT;chưa知sau缀报错（避免静默lỗi）.
 func inferFormat(path string) (Format, error) {
 	if path == "" {
 		return FormatTXT, nil
@@ -155,12 +155,12 @@ func inferFormat(path string) (Format, error) {
 	case ".epub":
 		return FormatEPUB, nil
 	default:
-		return "", fmt.Errorf("không thể suy luận định dạng từ phần mở rộng %q（hỗ trợ .txt / .epub）", filepath.Ext(path))
+		return "", fmt.Errorf("không có法từ扩展名 %q 推断格式（支持 .txt / .epub）", filepath.Ext(path))
 	}
 }
 
-// atomicWrite cùng dạng với store/io.go WriteFile：tmp + sync + rename.
-// Không dùng lại store.IO vì đường dẫn xuất có thể nằm ngoài store.Dir().
+// atomicWrite với store/io.go  WriteFile 同形:tmp + sync + rename.
+// không复用 store.IO 是因为xuấtđường dẫn可能在 store.Dir() 之外.
 func atomicWrite(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -190,8 +190,8 @@ func atomicWrite(path string, data []byte) error {
 	return os.Rename(tmpPath, path)
 }
 
-// sanitizeFileName thay thế các ký tự trong tên file không được phép hoặc dễ nhầm lẫn trên hầu hết các file hệ thống.
-// Không chuyển đổi mạnh, chỉ chặn các ký tự phân cách đường dẫn và ký tự điều khiển.
+// sanitizeFileName 替换tệp名里在大多数tệp系统上không允许或易混淆字符.
+// không做激进转码，只挡住đường dẫn分隔符和控制字符.
 func sanitizeFileName(name string) string {
 	name = strings.TrimSpace(name)
 	if name == "" {

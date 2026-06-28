@@ -11,16 +11,14 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
-	"github.com/ainovel-vi/ainovel-cli/internal/host/imp"
+	"github.com/voocel/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/host/imp"
 )
 
-// importState — trạng thái modal trong lúc lệnh /import đang chạy.
+// importState 是 /import 命令运行期间模态trạng thái.
 //
-// Modal được tạo khi bắt đầu nhập, theo dõi dòng sự kiện; khi hoàn thành hoặc
-// lỗi thì giữ trên màn hình chờ người dùng Esc để đóng.
-// Esc khi đang chạy sẽ kích hoạt huỷ (ctx.Cancel), runner sẽ thu dọn ở điểm
-// sự kiện tiếp theo.
+// 模态在导入bắt đầu时tạo，跟随sự kiện流推进;hoàn thành或出错sau保留在屏上等用户 Esc đóng.
+// Esc 在运行trongkích hoạt取消（ctx.Cancel），交由 runner 在下一sự kiện点收尾.
 type importState struct {
 	reqID      int
 	source     string
@@ -88,24 +86,24 @@ func (s *importState) refresh(contentW int) {
 	stageStyle := lipgloss.NewStyle().Foreground(colorAccent2)
 
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("Nhập tiểu thuyết bên ngoài"))
+	b.WriteString(titleStyle.Render("导入bên ngoài小说"))
 	b.WriteString("\n\n")
-	b.WriteString(dimStyle.Render("Tệp nguồn "))
+	b.WriteString(dimStyle.Render("源tệp "))
 	b.WriteString(s.source)
 	b.WriteString("\n")
-	b.WriteString(dimStyle.Render("Bắt đầu "))
+	b.WriteString(dimStyle.Render("bắt đầu "))
 	b.WriteString(formatReportTime(s.startedAt))
 	if !s.finishedAt.IsZero() {
-		b.WriteString(dimStyle.Render("  Hoàn thành "))
+		b.WriteString(dimStyle.Render("  hoàn thành "))
 		b.WriteString(formatReportTime(s.finishedAt))
 	}
 	b.WriteString("\n\n")
 
-	// Dòng giai đoạn hiện tại
-	b.WriteString(mutedStyle.Render("Giai đoạn "))
+	// hiện tại阶段行
+	b.WriteString(mutedStyle.Render("阶段 "))
 	b.WriteString(stageStyle.Render(string(s.stage)))
 	if s.total > 0 {
-		b.WriteString(mutedStyle.Render(" Tiến độ "))
+		b.WriteString(mutedStyle.Render("  进度 "))
 		if s.current > 0 {
 			b.WriteString(fmt.Sprintf("%d/%d", s.current, s.total))
 		} else {
@@ -114,10 +112,10 @@ func (s *importState) refresh(contentW int) {
 	}
 	b.WriteString("\n\n")
 
-	// Nhật ký lịch sử
-	b.WriteString(titleStyle.Render("Nhật ký quy trình"))
+	// 历史nhật ký
+	b.WriteString(titleStyle.Render("流程nhật ký"))
 	b.WriteString(" ")
-	b.WriteString(dimStyle.Render(fmt.Sprintf("(%d mục)", len(s.history))))
+	b.WriteString(dimStyle.Render(fmt.Sprintf("(%d 条)", len(s.history))))
 	b.WriteString("\n")
 	for _, ln := range s.history {
 		b.WriteString("\n")
@@ -135,19 +133,19 @@ func (s *importState) refresh(contentW int) {
 		}
 	}
 
-	// Gợi ý kết thúc
+	// 收尾gợi ý
 	b.WriteString("\n\n")
 	switch {
 	case !s.done:
-		b.WriteString(dimStyle.Render("Esc huỷ nhập"))
+		b.WriteString(dimStyle.Render("Esc 取消导入"))
 	case s.err != nil:
-		b.WriteString(errStyle.Render("Nhập thất bại"))
+		b.WriteString(errStyle.Render("导入失败"))
 		b.WriteString("\n")
-		b.WriteString(dimStyle.Render("Esc đóng bảng"))
+		b.WriteString(dimStyle.Render("Esc đóng面板"))
 	default:
-		b.WriteString(okStyle.Render("Nhập hoàn thành, đang tự động tiếp tục viết"))
+		b.WriteString(okStyle.Render("导入hoàn thành，正在自动接力续写"))
 		b.WriteString("\n")
-		b.WriteString(dimStyle.Render("Esc đóng bảng để xem tiến độ"))
+		b.WriteString(dimStyle.Render("Esc đóng面板查看进度"))
 	}
 
 	s.viewport.SetContent(b.String())
@@ -170,8 +168,8 @@ func renderImportModal(width, height int, s *importState) string {
 		s.viewport.Height = boxH - 4
 	}
 
-	hint := "  ↑↓ cuộn · Esc huỷ/đóng"
-	modal := renderPaddedModalFrame(boxW, boxH, "Nhập tiểu thuyết bên ngoài", hint,
+	hint := "  ↑↓ 滚动 · Esc 取消/đóng"
+	modal := renderPaddedModalFrame(boxW, boxH, "bên ngoài小说导入", hint,
 		strings.Split(s.viewport.View(), "\n"))
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, modal)
 }
@@ -200,29 +198,26 @@ func (m Model) handleImportKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// importEventMsg — gửi một sự kiện imp.Event.
+// importEventMsg 单次 imp.Event 投递.
 type importEventMsg struct {
 	reqID int
 	ev    imp.Event
-	ch    <-chan imp.Event // tiếp tục lắng nghe sự kiện tiếp theo trên cùng kênh
+	ch    <-chan imp.Event // 同一通道继续监听下一条
 }
 
-// startImport — khởi động nhập tiểu thuyết bên ngoài: phân tích tham số → tạo
-// modal state → lắng nghe dòng sự kiện.
-// width/height dùng để khởi tạo viewport; hàm cancel gắn vào state để Esc huỷ.
+// startImport khởi động一次bên ngoài小说导入:解析tham số → tạo modal state → 监听sự kiện流.
+// width/height 用于初始化 viewport;cancel hàm挂在 state 上供 Esc 取消.
 func startImport(rt *host.Host, reqID int, args []string, width, height int) (*importState, tea.Cmd, error) {
 	opts, err := parseImportArgs(args)
 	if err != nil {
 		return nil, nil, err
 	}
-
 	ctx, cancel := context.WithCancel(context.Background())
 	ch, err := rt.ImportFrom(ctx, opts)
 	if err != nil {
 		cancel()
 		return nil, nil, err
 	}
-
 	state := newImportState(reqID, opts.SourcePath, width, height, cancel)
 	return state, listenImportEvent(reqID, ch), nil
 }
@@ -237,26 +232,26 @@ func listenImportEvent(reqID int, ch <-chan imp.Event) tea.Cmd {
 	}
 }
 
-// parseImportArgs — phân tích tham số dạng `/import <path> [from=N]`.
+// parseImportArgs 解析 `/import <path> [from=N]` 形式tham số.
 func parseImportArgs(args []string) (imp.Options, error) {
 	if len(args) == 0 {
-		return imp.Options{}, fmt.Errorf("cách dùng: /import <đường_dẫn_tệp> [from=N]")
+		return imp.Options{}, fmt.Errorf("用法:/import <tệpđường dẫn> [from=N]")
 	}
 	opts := imp.Options{SourcePath: args[0]}
 	for _, a := range args[1:] {
 		k, v, ok := strings.Cut(a, "=")
 		if !ok {
-			return imp.Options{}, fmt.Errorf("tham số phải có dạng key=value: %q", a)
+			return imp.Options{}, fmt.Errorf("tham số应为 key=value:%q", a)
 		}
 		switch strings.ToLower(k) {
 		case "from":
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 0 {
-				return imp.Options{}, fmt.Errorf("from phải là số nguyên không âm: %q", v)
+				return imp.Options{}, fmt.Errorf("from 需为非负整数:%q", v)
 			}
 			opts.ResumeFrom = n
 		default:
-			return imp.Options{}, fmt.Errorf("tham số không rõ %q (hỗ trợ: from)", k)
+			return imp.Options{}, fmt.Errorf("chưa知tham số %q（支持:from）", k)
 		}
 	}
 	return opts, nil

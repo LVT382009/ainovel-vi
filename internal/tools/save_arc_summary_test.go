@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 func TestSaveArcSummaryPersistsStyleRulesDialogueObjects(t *testing.T) {
@@ -19,18 +19,18 @@ func TestSaveArcSummaryPersistsStyleRulesDialogueObjects(t *testing.T) {
 	args, err := json.Marshal(map[string]any{
 		"volume":     1,
 		"arc":        2,
-		"title":      "Nhập sơn",
-		"summary":    "Nhân vật chính hoàn thành thử luyện nhập sơn, xác nhận hướng truy cứu tiếp theo.",
-		"key_events": []string{"Qua thử luyện", "Phát hiện manh mối vụ án cũ"},
+		"title":      "入山",
+		"summary":    "主角hoàn thành入山试炼，确认tiếp theo追索方向.",
+		"key_events": []string{"通过试炼", "发现旧案线索"},
 		"character_snapshots": []map[string]any{
-			{"name": "Thẩm Uyên", "status": "Còn sống", "motivation": "Truy cứu vụ án cũ"},
+			{"name": "沈渊", "status": "存活", "motivation": "追查旧案"},
 		},
 		"style_rules": map[string]any{
-			"prose": []string{"Mô tả hoàn cảnh ưu tiên xúc giác và khứu giác", "Phân cảnh hành động dùng câu ngắn đẩy nhanh", "Mô tả tâm lý không giải thích kết luận"},
+			"prose": []string{"环境描写优先触觉和嗅觉", "动作戏用短句推进", "心理描写không解释结论"},
 			"dialogue": []map[string]any{
-				{"name": "Thẩm Uyên", "rules": []string{"Đối thoại cực giản", "Ít dùng câu nghi vấn"}},
+				{"name": "沈渊", "rules": []string{"hội thoại极简", "少用疑问句"}},
 			},
-			"taboos": []string{"Tránh độc thoại dài cuối chương"},
+			"taboos": []string{"避免章末长独白"},
 		},
 	})
 	if err != nil {
@@ -48,7 +48,7 @@ func TestSaveArcSummaryPersistsStyleRulesDialogueObjects(t *testing.T) {
 	if rules == nil || len(rules.Dialogue) != 1 {
 		t.Fatalf("expected one dialogue rule, got %+v", rules)
 	}
-	if rules.Dialogue[0].Name != "Thẩm Uyên" || len(rules.Dialogue[0].Rules) != 2 {
+	if rules.Dialogue[0].Name != "沈渊" || len(rules.Dialogue[0].Rules) != 2 {
 		t.Fatalf("unexpected dialogue rule: %+v", rules.Dialogue[0])
 	}
 }
@@ -63,13 +63,13 @@ func TestSaveArcSummaryRejectsDialogueStringArray(t *testing.T) {
 	args, err := json.Marshal(map[string]any{
 		"volume":              1,
 		"arc":                 2,
-		"title":               "Nhập sơn",
-		"summary":             "Nhân vật chính hoàn thành thử luyện nhập sơn, xác nhận hướng truy cứu tiếp theo.",
-		"key_events":          []string{"Qua thử luyện"},
+		"title":               "入山",
+		"summary":             "主角hoàn thành入山试炼，确认tiếp theo追索方向.",
+		"key_events":          []string{"通过试炼"},
 		"character_snapshots": []map[string]any{},
 		"style_rules": map[string]any{
-			"prose":    []string{"Mô tả hoàn cảnh ưu tiên xúc giác và khứu giác"},
-			"dialogue": []string{"Thẩm Uyên đối thoại cực giản"},
+			"prose":    []string{"环境描写优先触觉和嗅觉"},
+			"dialogue": []string{"沈渊hội thoại极简"},
 		},
 	})
 	if err != nil {

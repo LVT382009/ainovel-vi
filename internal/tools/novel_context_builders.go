@@ -3,9 +3,9 @@ package tools
 import (
 	"slices"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/rules"
-	"github.com/ainovel-vi/ainovel-cli/internal/stylestat"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/rules"
+	"github.com/voocel/ainovel-cli/internal/stylestat"
 )
 
 type contextBuildState struct {
@@ -53,9 +53,9 @@ func newArchitectContextEnvelope() architectContextEnvelope {
 }
 
 func (e chapterContextEnvelope) apply(result map[string]any) {
-	// Gop thay vi thay the: duong dan chuong cua Execute se ap lan luot hai phong (seed + buildChapterContext),
-	// gan ca phong lan ap thu hai mat noi dung seed, working_memory.* cac
-	// duong dan canonical mat hieu luc (con tro prompt chi vao khong, mo hinh chi dua vao anh dong cap cao de bo qua).
+	// 合并而非替换:Execute chươngđường dẫn会先sau apply 两个信封（seed + buildChapterContext），
+	// 整体赋值会让第二次 apply 丢弃 seed 容器内容，working_memory.* 等 canonical
+	// đường dẫn随之失效（prompt 指针指向空气，model只能靠顶层镜像模糊容错）.
 	mergeEnvelopeSection(result, "working_memory", e.Working)
 	mergeEnvelopeSection(result, "episodic_memory", e.Episodic)
 	mergeEnvelopeSection(result, "reference_pack", e.References)
@@ -67,7 +67,7 @@ func (e chapterContextEnvelope) apply(result map[string]any) {
 	mergeContextSection(result, e.References)
 }
 
-// mergeEnvelopeSection gop section vao container da ton tai cua result[key]; gop truc tiep khi container khong ton tai.
+// mergeEnvelopeSection 把 section 合并进 result[key] 既有容器;容器không存在时直接挂载.
 func mergeEnvelopeSection(result map[string]any, key string, section map[string]any) {
 	if existing, ok := result[key].(map[string]any); ok {
 		for k, v := range section {
@@ -93,8 +93,8 @@ func mergeContextSection(result map[string]any, section map[string]any) {
 	}
 }
 
-// buildProgressStatus chi tra ve tom tat tien do khi Dieu phoi goi (khong truyen chuong),
-// Writer khong can thong tin nay, tranh can diep viec viet.
+// buildProgressStatus 仅在 Coordinator 调用（không传 chapter）时trả về进度tóm tắt,
+// Writer khôngcần这些信息,避免干扰写作.
 func (t *ContextTool) buildProgressStatus(result map[string]any) {
 	progress, err := t.store.Progress.Load()
 	if err != nil || progress == nil {
@@ -126,16 +126,16 @@ func (t *ContextTool) buildProgressStatus(result map[string]any) {
 	result["progress_status"] = status
 }
 
-// buildUserRules chen Bundle da gop vao working_memory.user_rules (duong dan canonical).
+// buildUserRules 把合并sau Bundle 注入 working_memory.user_rules（canonical đường dẫn）.
 //
-// Chen don diem: writer / editor / architect / dieu phoi bat ky duong dan nao goi novel_context
-// deu nhan duoc uu tuong tu trong working_memory.user_rules. Duong dan architect ban dau khong co working_memory,
-// boi ham nay tao moi theo can (chi chua user_rules); duong dan chuong > 0 thi working_memory da ton tai, gop truc tiep.
+// 单点注入:writer / editor / architect / coordinator 任一đường dẫn调用 novel_context
+// 都能在 working_memory.user_rules 拿到一致偏好.architect đường dẫn原本没有 working_memory，
+// 由本hàm按需新建（仅装 user_rules）;chapter > 0 đường dẫn下 working_memory đã存在，直接嵌入.
 //
-// Cho du Bundle trong van chen, giu truong on dinh, tranh LLM thay user_rules=null ma di nhanh bat thuong.
+// 即便 Bundle 为空也注入，保持字段稳定，避免 LLM 看到 user_rules=null 而走异常分支.
 //
-// Chien luoc chen: chi cho LLM xem structured + preferences - hai muc nay moi la uu can tuan thu khi sang tac.
-// sources / conflicts la thong tin chan doan (phan giai xung dot nguoi dung), khong vao LLM; boi CLI khoi dong bang chan doan hien thi khi can.
+// 注入策略:只给 LLM 看 structured + preferences——这两项才是创作时cần遵循偏好.
+// sources / conflicts 是诊断信息（用户冲突排查），không进 LLM;由 CLI khởi động诊断面板按需展示.
 func (t *ContextTool) buildUserRules(result map[string]any) {
 	bundle := rules.Merge(rules.Load(t.rulesOpts))
 	payload := map[string]any{
@@ -150,11 +150,11 @@ func (t *ContextTool) buildUserRules(result map[string]any) {
 	working["user_rules"] = payload
 }
 
-// buildUserDirectives chen yeu cau sang tac lau dai cua nguoi dung vao working_memory.user_directives (duong dan canonical).
+// buildUserDirectives 把用户长效创作要求注入 working_memory.user_directives（canonical đường dẫn）.
 //
-// Cung la chen don diem nhu buildUserRules: writer / editor / architect / dieu phoi bat ky duong dan nao
-// deu nhan duoc danh sach nhat quan. Danh sach trong van chen [], giu truong on dinh (giong tien le user_rules),
-// dong thoi cho phep kiem thu nhat quan con tro prompt phan tich tu nhien. Hinh dang phan tu xem directiveFacts.
+// với buildUserRules 同为单点注入:writer / editor / architect / coordinator 任一đường dẫn
+// 都拿到一致列表.空列表也注入 []，保持字段稳定（同 user_rules 先例），
+// 也让 prompt 指针一致性测试天然可解析.条目形状见 directiveFacts.
 func (t *ContextTool) buildUserDirectives(result map[string]any, warn func(string, error)) {
 	list, err := t.store.Directives.Load()
 	if err != nil {
@@ -262,11 +262,11 @@ func (t *ContextTool) prepareChapterContext(chapter int, envelope *chapterContex
 	}
 	state.chapterPlan = chapterPlan
 
-	// Co dang viet lai chuong nay khong: quyet dinh novel_context co bo sung "thuc te danh rieng viet lai" hay khong.
+	// 是否正在重写本章:决定 novel_context 是否补"重写专用"事实.
 	isRewrite := progress != nil && slices.Contains(progress.PendingRewrites, chapter)
 
-	// Tiet lo thuc te draft da ton tai hay chua: de writer khi duoc phan lai co the tu quyet dinh bo qua viet lai hay ghi de.
-	// Chi tiet lo exists + word_count, khong chen noi dung chinh (noi dung chinh de writer keo bang read_chapter khi can).
+	// 暴露 draft 是否đã存在事实:让 writer được重派时能自行判断跳过重写还是覆盖.
+	// 只暴露 exists + word_count，không注入正文（正文让 writer 按需用 read_chapter 拉）.
 	if _, draftWords, draftErr := t.store.Drafts.LoadChapterContent(chapter); draftErr == nil && draftWords > 0 {
 		envelope.Working["chapter_draft"] = map[string]any{
 			"exists":     true,
@@ -276,9 +276,9 @@ func (t *ContextTool) prepareChapterContext(chapter int, envelope *chapterContex
 		warn("chapter_draft", draftErr)
 	}
 
-	// Khi viet lai, giao "vi sao doi + doi o dau" cho writer: ly do tu hang doi lam lai, phe binh cu the tu xem xet chuong nay
-	// (selectReviewLessons chi goi lai chapter-1..chapter-3, vua bo sot chinh chuong nay, writer lai khong co cong cu doc xem xet).
-	// Noi dung chinh khong chen o day - giu nguyen cam ket "noi dung chinh keo bang read_chapter khi can" khong bi pha.
+	// 重写时把"为什么改 + 改哪里"交给 writer:理由来自返工hàng đợi，具体批评来自本章评审
+	// （selectReviewLessons 只召回 chapter-1..chapter-3，恰好漏掉本章本身，writer 又không có读评审công cụ）.
+	// 正文không在此注入——保持"正文按需 read_chapter 拉"约定không破.
 	if isRewrite {
 		brief := map[string]any{"reason": progress.RewriteReason}
 		if review, reviewErr := t.store.World.LoadReview(chapter); reviewErr == nil && review != nil {
@@ -353,10 +353,10 @@ func (t *ContextTool) buildChapterContext(result map[string]any, state contextBu
 	envelope.apply(result)
 }
 
-// buildStyleStats lam thong ke van phong toan sach cho tat ca chuong da hoan thanh, chen vao episodic_memory.style_stats.
-// Cua so xem xet trong cung hoi tu nhien mu voi "tic cau van hang chuc lan moi chuong, dong dang cuoi chuong, doc lai chong chuong", chi
-// thong ke toan sach moi tiet lo - thong ke ve code (xac dinh), phan an ve LLM (editor o chieu aesthetic
-// cham diem theo so, writer tu tranh dua vao do). Khi so chuong khong du, stylestat tra ve nil, khong chen.
+// buildStyleStats 对全部đãhoàn thànhchương做全书级风格统计，注入 episodic_memory.style_stats.
+// 弧内评审窗口对"章均几十次句式 tic,章末形态同构,跨章复读"天然失明，只有
+// 全书统计能暴露——统计归代码（确定性），裁定归 LLM（editor 在 aesthetic 维度
+// 按数字判分，writer 据此自避免）.章数không足时 stylestat trả về nil，không注入.
 func (t *ContextTool) buildStyleStats(envelope *chapterContextEnvelope, state contextBuildState) {
 	if state.progress == nil || len(state.progress.CompletedChapters) == 0 {
 		return
@@ -365,7 +365,7 @@ func (t *ContextTool) buildStyleStats(envelope *chapterContextEnvelope, state co
 	slices.Sort(completed)
 	chapters := make([]string, 0, len(completed))
 	for _, ch := range completed {
-		// Bo qua khi doc chuong don le that bai: thong ke la thuc te best-effort, khong bo tam nhin toan sach vi thieu mot chuong
+		// 个别章đọc失败跳过:统计是 best-effort 事实，không因单章缺失放弃全书视野
 		if text, err := t.store.Drafts.LoadChapterText(ch); err == nil && text != "" {
 			chapters = append(chapters, text)
 		}
@@ -389,7 +389,7 @@ func (t *ContextTool) buildStyleStats(envelope *chapterContextEnvelope, state co
 	envelope.Episodic["style_stats"] = stats
 }
 
-// styleStopwords thu thap ten nhan vat va biet danh de loc khi dao ngu - ten nhan vat xuat hien tu nhien tan suat cao, khong phai van de van phong.
+// styleStopwords 收集nhân vật名với别名供短语挖掘lọc——xuất hiện人名天然高频，không是文风问题.
 func (t *ContextTool) styleStopwords() []string {
 	var words []string
 	if chars, err := t.store.Characters.Load(); err == nil {
@@ -466,8 +466,8 @@ func (t *ContextTool) buildChapterEpisodicMemory(envelope *chapterContextEnvelop
 		envelope.Episodic["foreshadow_ledger"] = state.foreshadow
 	}
 
-	// Danh sach nhan vat phu: goi lai nhan vat phu hoat dong gan day nhat, de Writer khi nhac lai nhan vat cu co the giu nhat quan giong/vi tri
-	// Khong goi lai tat ca phan tu (truyen dai se phong to), chi cho N phan tu hoat dong gan day nhat, sap xep giam dan theo LastSeenChapter
+	// 配角名册:召回最近hoạt động次要nhân vật，让 Writer 在引入旧nhân vật时能保持口吻/定位一致
+	// không召回所有条目（长篇会膨胀），只给最近hoạt độngtrước N 个，按 LastSeenChapter 倒序
 	if recentCast, err := t.store.Cast.RecentActive(15); err == nil && len(recentCast) > 0 {
 		simplified := make([]map[string]any, 0, len(recentCast))
 		for _, e := range recentCast {
@@ -626,9 +626,9 @@ func (t *ContextTool) buildArchitectPlanning(envelope *architectContextEnvelope,
 		warn("volume_summaries", err)
 	}
 
-	// completionSignals tap trung trinh bay thuc te quan trong "toan sach co nen ket thuc khong",
-	// de nha kien truc khi phan an complete_book / append_volume nhin thay mat doi chi mot mat.
-	// Rac rai trong progress / compass / tiem an / layered_outline thi LLM de bo sot khi tinh toan bang dau.
+	// completion_signals 把"全书是否该结尾"关键事实集trong呈现，
+	// 让架构师在裁定 complete_book / append_volume 时一眼看到对照面.
+	// 散落在 progress / compass / foreshadow / layered_outline 里靠 LLM 脑算容易漏.
 	envelope.Planning["completion_signals"] = t.completionSignals(layered, compass)
 }
 

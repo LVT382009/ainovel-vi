@@ -12,7 +12,7 @@ import (
 
 const configDirName = ".ainovel"
 
-// DefaultConfigPath trả về đường dẫn tệp cấu hình toàn cục ~/.ainovel/config.json.
+// DefaultConfigPath trả về全局cấu hìnhtệpđường dẫn ~/.ainovel/config.json.
 func DefaultConfigPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -21,8 +21,8 @@ func DefaultConfigPath() string {
 	return filepath.Join(home, configDirName, "config.json")
 }
 
-// DefaultConfigDir trả về đường dẫn thư mục ~/.ainovel; trả về chuỗi rỗng khi không lấy được thư mục home.
-// Chỉ dùng để đọc/ghi tệp không bắt buộc tồn tại (như bộ nhớ đệm mô hình), không tự động tạo thư mục.
+// DefaultConfigDir trả về ~/.ainovel thư mụcđường dẫn;取không到家thư mục时trả về空字符串.
+// 仅用于读/写không强制存在tệp（如modelbộ đệm），không会自动tạothư mục.
 func DefaultConfigDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -31,7 +31,7 @@ func DefaultConfigDir() string {
 	return filepath.Join(home, configDirName)
 }
 
-// configDir trả về đường dẫn thư mục ~/.ainovel, tạo nếu chưa tồn tại.
+// configDir trả về ~/.ainovel thư mụcđường dẫn，không存在时tạo.
 func configDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -44,43 +44,43 @@ func configDir() (string, error) {
 	return dir, nil
 }
 
-// projectConfigPath trả về đường dẫn tương đối tệp cấu hình cấp dự án ./.ainovel/config.json.
-// dotdir cấp dự án phản chiếu ~/.ainovel/ toàn cục, tái dụng cùng configDirName; phân giải tương đối cwd.
+// projectConfigPath trả về项目级cấu hìnhtệp相对đường dẫn ./.ainovel/config.json.
+// 项目级 dotdir 镜像全局 ~/.ainovel/，复用同一个 configDirName;相对 cwd 解析.
 func projectConfigPath() string {
 	return filepath.Join(configDirName, "config.json")
 }
 
-// LoadConfig tải và hợp nhất cấu hình theo ưu tiên:
-//  1. ~/.ainovel/config.json (toàn cục)
-//  2. ./.ainovel/config.json (ghi đè cấp dự án)
-//  3. flagPath chỉ định đường dẫn (ưu tiên cao nhất)
+// LoadConfig 按ưu tiêntải并合并cấu hình:
+//  1. ~/.ainovel/config.json（全局）
+//  2. ./.ainovel/config.json（项目级覆盖）
+//  3. flagPath 指定đường dẫn（最高ưu tiên）
 func LoadConfig(flagPath string) (Config, error) {
 	var cfg Config
 
-	// 1. Cấu hình toàn cục. Đây là nền tảng ưu tiên thấp nhất, tệp hỏng thoái thành cảnh báo thay vì chặn——
-	//    có thể bị cấp dự án / --config ghi đè; thất bại cứng sẽ chặn người dùng dùng "tệp toàn cục hỏng + --config hợp lệ",
-	//    vi phạm ngữ nghĩa "ta chỉ định rõ ràng" của --config.
+	// 1. 全局cấu hình.它是最低ưu tiên基底，坏tệp降级为告警而非阻断——可được项目级
+	//    / --config 覆盖;硬失败会把"坏全局 + 有效 --config"用户挡在门外，
+	//    违反 --config"我明确指定这个"语义.
 	if p := DefaultConfigPath(); p != "" {
 		global, found, err := loadOptionalJSON(p)
 		switch {
 		case err != nil:
-			slog.Warn("Phân tích cấu hình toàn cục thất bại, đã bỏ qua (có thể bị cấp dự án/--config ghi đè)", "module", "config", "path", p, "err", err)
+			slog.Warn("全局cấu hình解析失败，đã忽略（可được项目级/--config 覆盖）", "module", "config", "path", p, "err", err)
 		case found:
 			cfg = global
 		}
 	}
 
-	// 2. Ghi đè cấp dự án. Tệp hỏng báo lỗi to: người dùng chủ động đặt cấu hình trong thư mục hiện tại,
-	//    nuốt im lặng sẽ khiến "cấu hình không có hiệu lực" không thể khắc phục (issue #37).
+	// 2. 项目级覆盖.坏tệp fail loud:用户在hiện tạithư mục主动放cấu hình，静默吞掉会让
+	//    "配了không生效"không cótừ排查（issue #37）.
 	project, found, err := loadOptionalJSON(projectConfigPath())
 	if err != nil {
-		return cfg, fmt.Errorf("phân tích cấu hình cấp dự án ./.ainovel/config.json thất bại (hãy kiểm tra cú pháp JSON): %w", err)
+		return cfg, fmt.Errorf("项目级cấu hình ./.ainovel/config.json 解析失败（请kiểm tra JSON 语法）: %w", err)
 	}
 	if found {
 		cfg = mergeConfig(cfg, project)
 	}
 
-	// 3. Ghi đè flag CLI
+	// 3. CLI flag 覆盖
 	if flagPath != "" {
 		override, err := loadJSONFile(flagPath)
 		if err != nil {
@@ -92,10 +92,10 @@ func LoadConfig(flagPath string) (Config, error) {
 	return cfg, nil
 }
 
-// loadOptionalJSON đọc một tệp cấu hình tùy chọn:
-//   - Tệp không tồn tại → (zero, false, nil), do bên gọi quyết định dùng mặc định/giá trị tầng trên
-//   - Tệp tồn tại nhưng phân tích thất bại → trả về lỗi (không nuốt im lặng nữa——nếu không cấu hình
-//     của người dùng "cấu hình không có hiệu lực" lại không thể khắc phục, đúng là nguyên nhân gốc issue #37)
+// loadOptionalJSON đọc一个可选cấu hìnhtệp:
+//   - tệpkhông存在 → (zero, false, nil)，由调用方决定用mặc định/上层值
+//   - tệp存在但解析失败 → trả vềlỗi（không再静默吞掉——否则用户cấu hình"配了không生效"
+//     却không cótừ排查，正是 issue #37 根因）
 func loadOptionalJSON(path string) (Config, bool, error) {
 	cfg, err := loadJSONFile(path)
 	if err != nil {
@@ -107,14 +107,14 @@ func loadOptionalJSON(path string) (Config, bool, error) {
 	return cfg, true, nil
 }
 
-// LoadConfigFile đọc một tệp cấu hình JSON đơn lẻ, hỗ trợ // chú thích dòng.
-// Không hợp nhất, chỉ trả về cấu hình của tệp đó. Trả về lỗi khi tệp không tồn tại.
+// LoadConfigFile đọc单个 JSON cấu hìnhtệp，支持 // 行注释.
+// không做任何合并，仅trả về该tệp自身cấu hình.tệpkhông存在时trả vềlỗi.
 func LoadConfigFile(path string) (Config, error) {
 	return loadJSONFile(path)
 }
 
-// loadJSONFile đọc tệp cấu hình JSON, hỗ trợ // chú thích dòng.
-// Trả về lỗi khi tệp không tồn tại (do bên gọi quyết định có bỏ qua không).
+// loadJSONFile đọc JSON cấu hìnhtệp，支持 // 行注释.
+// tệpkhông存在时trả vềlỗi（由调用方决定是否忽略）.
 func loadJSONFile(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -128,13 +128,16 @@ func loadJSONFile(path string) (Config, error) {
 	return cfg, nil
 }
 
-// mergeConfig hợp nhất overlay lên base. Trường khác rỗng ghi đè, map hợp nhất theo key.
+// mergeConfig sẽ overlay 合并到 base 上.非零值字段覆盖，map 按 key 合并.
 func mergeConfig(base, overlay Config) Config {
 	if overlay.Provider != "" {
 		base.Provider = overlay.Provider
 	}
 	if overlay.ModelName != "" {
 		base.ModelName = overlay.ModelName
+	}
+	if overlay.Thinking != "" {
+		base.Thinking = overlay.Thinking
 	}
 	if overlay.Style != "" {
 		base.Style = overlay.Style
@@ -143,7 +146,7 @@ func mergeConfig(base, overlay Config) Config {
 		base.ContextWindow = overlay.ContextWindow
 	}
 
-	// Providers: key của overlay ghi đè key cùng tên của base
+	// Providers: overlay  key 覆盖 base 同名 key
 	if len(overlay.Providers) > 0 {
 		if base.Providers == nil {
 			base.Providers = make(map[string]ProviderConfig)
@@ -172,7 +175,7 @@ func mergeConfig(base, overlay Config) Config {
 		}
 	}
 
-	// Roles: key của overlay ghi đè key cùng tên của base
+	// Roles: overlay  key 覆盖 base 同名 key
 	if len(overlay.Roles) > 0 {
 		if base.Roles == nil {
 			base.Roles = make(map[string]RoleConfig)
@@ -188,11 +191,14 @@ func mergeConfig(base, overlay Config) Config {
 			if len(v.Fallbacks) > 0 {
 				existing.Fallbacks = append([]ModelRef(nil), v.Fallbacks...)
 			}
+			if v.Thinking != "" {
+				existing.Thinking = v.Thinking
+			}
 			base.Roles[k] = existing
 		}
 	}
 
-	// Budget / Notify: ghi đè cả khối (ngân sách/cảnh báo cấp dự án là tuyên bố chính sách độc lập, không ghép từng trường với toàn cục)
+	// Budget / Notify:整块覆盖（项目级预算/告警是独立政策声明，khôngvới全局逐字段nối）
 	if overlay.Budget != (BudgetConfig{}) {
 		base.Budget = overlay.Budget
 	}
@@ -214,7 +220,7 @@ func cloneMap(m map[string]any) map[string]any {
 	return c
 }
 
-// stripJSONComments loại bỏ // chú thích dòng trong JSON, theo dõi trạng thái ngoặc kép tránh nhầm xóa nội dung chuỗi.
+// stripJSONComments 去除 JSON trong // 行注释，跟踪引号trạng thái避免误删字符串内容.
 func stripJSONComments(data []byte) []byte {
 	out := make([]byte, 0, len(data))
 	inString := false
@@ -239,16 +245,16 @@ func stripJSONComments(data []byte) []byte {
 			continue
 		}
 
-		// Không ở trong chuỗi
+		// không在字符串内
 		if b == '"' {
 			inString = true
 			out = append(out, b)
 			continue
 		}
 
-		// Phát hiện // chú thích
+		// 检测 // 注释
 		if b == '/' && i+1 < len(data) && data[i+1] == '/' {
-			// Nhảy đến cuối dòng
+			// 跳到行尾
 			for i < len(data) && data[i] != '\n' {
 				i++
 			}
@@ -264,10 +270,9 @@ func stripJSONComments(data []byte) []byte {
 	return out
 }
 
-// WriteStartupError ghi thêm lỗi nghiêm trọng thời khởi động vào ~/.ainovel/last-error.log,
-// và trả về đường dẫn tệp đó (best-effort, trả về chuỗi rỗng khi thất bại).
-// Khi khởi động bằng double-click, cửa sổ console sẽ đóng ngay khi tiến trình thoát,
-// lỗi chớp mắt không nhìn thấy, ghi đĩa là cách duy nhất để người dùng truy hồi sau.
+// WriteStartupError 把khởi động期致命lỗi追加ghi ~/.ainovel/last-error.log，并trả về
+// 该tệpđường dẫn（best-effort，失败时trả về空字符串）.双击khởi động时控制台窗口会随进程
+// 退出立即đóng,lỗi一闪而过，ghi xuống是这类用户事sau追溯唯一途径.
 func WriteStartupError(msg string) string {
 	dir := DefaultConfigDir()
 	if dir == "" {
@@ -288,7 +293,7 @@ func WriteStartupError(msg string) string {
 	return path
 }
 
-// SaveConfig ghi cấu hình vào đường dẫn chỉ định (định dạng JSON, thụt lề đẹp).
+// SaveConfig sẽcấu hìnhghi指定đường dẫn（JSON 格式，缩进美化）.
 func SaveConfig(path string, cfg Config) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

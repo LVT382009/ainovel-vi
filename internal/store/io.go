@@ -8,8 +8,8 @@ import (
 	"sync"
 )
 
-// IO đóng gói các thao tác đọc ghi hệ thống tệp, cung cấp khóa và ghi nguyên tử.
-// Mỗi lưu trữ con giữ một thực thể IO độc lập, có sync.RWMutex riêng.
+// IO 封装tệp系统读写操作，提供加锁和nguyên tửghi.
+// 每个子lưu trữ持有独立 IO 实例，拥有各自 sync.RWMutex.
 type IO struct {
 	dir string
 	mu  sync.RWMutex
@@ -143,7 +143,7 @@ func (io *IO) WithWriteLock(fn func() error) error {
 	return fn()
 }
 
-// EnsureDirs tạo các thư mục con được chỉ định.
+// EnsureDirs tạo指定子thư mục.
 func (io *IO) EnsureDirs(dirs []string) error {
 	for _, d := range dirs {
 		if err := os.MkdirAll(filepath.Join(io.dir, d), 0o755); err != nil {

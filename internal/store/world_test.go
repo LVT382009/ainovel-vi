@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func newTestStore(t *testing.T) *Store {
@@ -18,7 +18,7 @@ func newTestStore(t *testing.T) *Store {
 	return s
 }
 
-// TestLoadEmpty Thống nhất xác minh hành vi đọc trống mọi lĩnh vực.
+// TestLoadEmpty 统一xác minh所有领域空đọc行为.
 func TestLoadEmpty(t *testing.T) {
 	s := newTestStore(t)
 
@@ -54,13 +54,13 @@ func TestTimeline_Append(t *testing.T) {
 	s := newTestStore(t)
 
 	if err := s.World.AppendTimelineEvents([]domain.TimelineEvent{
-		{Chapter: 1, Time: "Sáng sớm", Event: "Sự kiện một"},
+		{Chapter: 1, Time: "清晨", Event: "sự kiện一"},
 	}); err != nil {
 		t.Fatalf("batch1: %v", err)
 	}
 	if err := s.World.AppendTimelineEvents([]domain.TimelineEvent{
-		{Chapter: 2, Time: "Buổi trưa", Event: "Sự kiện hai"},
-		{Chapter: 3, Time: "Hoàng hôn", Event: "Sự kiện ba"},
+		{Chapter: 2, Time: "午sau", Event: "sự kiện二"},
+		{Chapter: 3, Time: "傍晚", Event: "sự kiện三"},
 	}); err != nil {
 		t.Fatalf("batch2: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestTimeline_Append(t *testing.T) {
 	if len(loaded) != 3 {
 		t.Fatalf("want 3, got %d", len(loaded))
 	}
-	if loaded[2].Event != "Sự kiện ba" {
+	if loaded[2].Event != "sự kiện三" {
 		t.Errorf("third event: %+v", loaded[2])
 	}
 }
@@ -86,7 +86,7 @@ func TestTimeline_LoadRecent(t *testing.T) {
 	for _, tt := range []struct {
 		current, window, want int
 	}{
-		{7, 10, 4}, // Tất cả
+		{7, 10, 4}, // 全部
 		{7, 3, 2},  // ch5,ch7
 		{5, 2, 3},  // ch3,ch5,ch7
 	} {
@@ -104,8 +104,8 @@ func TestForeshadow_UpdateLifecycle(t *testing.T) {
 
 	// plant
 	_ = s.World.UpdateForeshadow(1, []domain.ForeshadowUpdate{
-		{ID: "f1", Action: "plant", Description: "Bóng đen"},
-		{ID: "f2", Action: "plant", Description: "Gãy kiếm"},
+		{ID: "f1", Action: "plant", Description: "黑影"},
+		{ID: "f2", Action: "plant", Description: "断剑"},
 	})
 	// advance f1, resolve f2
 	_ = s.World.UpdateForeshadow(3, []domain.ForeshadowUpdate{
@@ -124,7 +124,7 @@ func TestForeshadow_UpdateLifecycle(t *testing.T) {
 		t.Errorf("f2: want resolved@3, got %s@%d", all[1].Status, all[1].ResolvedAt)
 	}
 
-	// LoadActive nên loại trừ resolved
+	// LoadActive 应排除 resolved
 	active, _ := s.World.LoadActiveForeshadow()
 	if len(active) != 1 || active[0].ID != "f1" {
 		t.Errorf("active: want [f1], got %v", active)
@@ -136,20 +136,20 @@ func TestForeshadow_UpdateLifecycle(t *testing.T) {
 func TestRelationships_UpdateMerge(t *testing.T) {
 	s := newTestStore(t)
 	_ = s.World.SaveRelationships([]domain.RelationshipEntry{
-		{CharacterA: "Trương Tam", CharacterB: "Lý Tứ", Relation: "Sư đồ", Chapter: 1},
+		{CharacterA: "张三", CharacterB: "李四", Relation: "师徒", Chapter: 1},
 	})
 
-	// Cập nhật + thêm mới
+	// cập nhậtđã有 + 新增
 	_ = s.World.UpdateRelationships([]domain.RelationshipEntry{
-		{CharacterA: "Trương Tam", CharacterB: "Lý Tứ", Relation: "Tri kỷ", Chapter: 5},
-		{CharacterA: "Vương Ngũ", CharacterB: "Triệu Lục", Relation: "Đồng môn", Chapter: 5},
+		{CharacterA: "张三", CharacterB: "李四", Relation: "挚友", Chapter: 5},
+		{CharacterA: "王五", CharacterB: "赵六", Relation: "同门", Chapter: 5},
 	})
 
 	loaded, _ := s.World.LoadRelationships()
 	if len(loaded) != 2 {
 		t.Fatalf("want 2, got %d", len(loaded))
 	}
-	if loaded[0].Relation != "Tri kỷ" {
+	if loaded[0].Relation != "挚友" {
 		t.Errorf("update failed: %+v", loaded[0])
 	}
 }
@@ -157,18 +157,18 @@ func TestRelationships_UpdateMerge(t *testing.T) {
 func TestRelationships_PairKeySymmetry(t *testing.T) {
 	s := newTestStore(t)
 	_ = s.World.SaveRelationships([]domain.RelationshipEntry{
-		{CharacterA: "Trương Tam", CharacterB: "Lý Tứ", Relation: "Sư đồ", Chapter: 1},
+		{CharacterA: "张三", CharacterB: "李四", Relation: "师徒", Chapter: 1},
 	})
-	// B-A cập nhật thứ tự, nên khớp cùng một mục
+	// B-A 顺序cập nhật，应khớp同一条
 	_ = s.World.UpdateRelationships([]domain.RelationshipEntry{
-		{CharacterA: "Lý Tứ", CharacterB: "Trương Tam", Relation: "Trở mặt", Chapter: 3},
+		{CharacterA: "李四", CharacterB: "张三", Relation: "反目", Chapter: 3},
 	})
 
 	loaded, _ := s.World.LoadRelationships()
 	if len(loaded) != 1 {
 		t.Fatalf("want 1 (merged), got %d", len(loaded))
 	}
-	if loaded[0].Relation != "Trở mặt" {
+	if loaded[0].Relation != "反目" {
 		t.Errorf("not updated: %+v", loaded[0])
 	}
 }
@@ -178,17 +178,17 @@ func TestRelationships_PairKeySymmetry(t *testing.T) {
 func TestStateChanges_Append(t *testing.T) {
 	s := newTestStore(t)
 	_ = s.World.AppendStateChanges([]domain.StateChange{
-		{Chapter: 1, Entity: "Trương Tam", Field: "realm", NewValue: "Luyện Khí Kỳ"},
+		{Chapter: 1, Entity: "张三", Field: "realm", NewValue: "练气期"},
 	})
 	_ = s.World.AppendStateChanges([]domain.StateChange{
-		{Chapter: 3, Entity: "Trương Tam", Field: "realm", OldValue: "Luyện Khí Kỳ", NewValue: "Trúc Cơ Kỳ"},
+		{Chapter: 3, Entity: "张三", Field: "realm", OldValue: "练气期", NewValue: "筑基期"},
 	})
 
 	loaded, _ := s.World.LoadStateChanges()
 	if len(loaded) != 2 {
 		t.Fatalf("want 2, got %d", len(loaded))
 	}
-	if loaded[1].NewValue != "Trúc Cơ Kỳ" {
+	if loaded[1].NewValue != "筑基期" {
 		t.Errorf("second: %+v", loaded[1])
 	}
 }
@@ -199,9 +199,9 @@ func TestStyleRules_SaveAndLoad(t *testing.T) {
 	s := newTestStore(t)
 	rules := domain.WritingStyleRules{
 		Volume: 1, Arc: 2,
-		Prose:    []string{"Câu ngắn làm chủ"},
-		Dialogue: []domain.CharacterVoice{{Name: "Trương Tam", Rules: []string{"Gai góc"}}},
-		Taboos:   []string{"Không dùng ngôn ngữ mạng"},
+		Prose:    []string{"短句为主"},
+		Dialogue: []domain.CharacterVoice{{Name: "张三", Rules: []string{"粗犷"}}},
+		Taboos:   []string{"không用网络用语"},
 	}
 	_ = s.World.SaveStyleRules(rules)
 
@@ -227,7 +227,7 @@ func TestReview_GlobalScopeIsolation(t *testing.T) {
 	s := newTestStore(t)
 	_ = s.World.SaveReview(domain.ReviewEntry{Chapter: 5, Scope: "global", Verdict: "accept"})
 
-	// chapter-scoped load không nên tìm thấy global review
+	// chapter-scoped load không应找到 global review
 	if got, _ := s.World.LoadReview(5); got != nil {
 		t.Errorf("chapter load should not find global: %+v", got)
 	}
@@ -249,7 +249,7 @@ func TestReview_LoadLastReview(t *testing.T) {
 			t.Errorf("LoadLastReview(%d): want ch%d, got %+v", tt.from, tt.want, got)
 		}
 	}
-	// from=1 không tìm thấy
+	// from=1 找không到
 	if got, _ := s.World.LoadLastReview(1); got != nil {
 		t.Errorf("from=1 should be nil, got %+v", got)
 	}
@@ -260,8 +260,8 @@ func TestReview_LoadLastReview(t *testing.T) {
 func TestWorldRules_SaveAndLoad(t *testing.T) {
 	s := newTestStore(t)
 	rules := []domain.WorldRule{
-		{Category: "magic", Rule: "Pháp thuật hao tổn tinh thần lực", Boundary: "Tinh thần lực cạn kiệt sẽ hôn mê"},
-		{Category: "society", Rule: "Quý tộc có quyền tài phán", Boundary: "Không được vượt quyền"},
+		{Category: "magic", Rule: "法术消耗精神力", Boundary: "精神力耗尽会昏迷"},
+		{Category: "society", Rule: "贵族拥有裁判权", Boundary: "không得越权"},
 	}
 	_ = s.World.SaveWorldRules(rules)
 
@@ -273,27 +273,27 @@ func TestWorldRules_SaveAndLoad(t *testing.T) {
 	}
 
 	loaded, _ := s.World.LoadWorldRules()
-	if len(loaded) != 2 || loaded[0].Rule != "Pháp thuật hao tổn tinh thần lực" {
+	if len(loaded) != 2 || loaded[0].Rule != "法术消耗精神力" {
 		t.Errorf("roundtrip: %+v", loaded)
 	}
 }
 
 func TestRenderWorldRules(t *testing.T) {
 	md := renderWorldRules([]domain.WorldRule{
-		{Category: "magic", Rule: "Pháp thuật hao tổn tinh thần lực", Boundary: "Tinh thần lực cạn kiệt sẽ hôn mê"},
-		{Category: "society", Rule: "Quý tộc có quyền tài phán"},
-		{Category: "magic", Rule: "Cấm chú cần ba người", Boundary: "Một người thi triển sẽ chết"},
+		{Category: "magic", Rule: "法术消耗精神力", Boundary: "精神力耗尽会昏迷"},
+		{Category: "society", Rule: "贵族有裁判权"},
+		{Category: "magic", Rule: "禁咒需三人", Boundary: "单人施放会死"},
 	})
 
-	// Nhóm magic nên xuất hiện trước society
+	// magic 分组应在 society 之trước
 	if strings.Index(md, "## magic") >= strings.Index(md, "## society") {
 		t.Error("magic should appear before society")
 	}
-	if !strings.Contains(md, "Giới hạn：Tinh thần lực cạn kiệt sẽ hôn mê") {
+	if !strings.Contains(md, "边界:精神力耗尽会昏迷") {
 		t.Error("missing boundary")
 	}
-	// Không có boundary thì không nên xuất dòng giới hạn trống
-	if strings.Contains(md, "Giới hạn：\n") {
+	// không có boundary không应xuất空边界行
+	if strings.Contains(md, "边界:\n") {
 		t.Error("empty boundary rendered")
 	}
 }

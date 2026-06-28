@@ -5,48 +5,48 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/tools"
+	"github.com/voocel/ainovel-cli/internal/tools"
 )
 
 func TestTerminalAskUserSingleSelect(t *testing.T) {
 	handler := newTerminalAskUser(strings.NewReader("2\n"), &strings.Builder{})
 	resp, err := handler.handle(context.Background(), []tools.Question{
 		{
-			Question: "Ban muon phong cach gi?",
-			Header:   "Phong cach",
+			Question: "你想要什么风格？",
+			Header:   "风格",
 			Options: []tools.Option{
-				{Label: "Nhiet huyet", Description: "Thien ve thang cap"},
-				{Label: "Trinh tham", Description: "Thien ve bi an"},
+				{Label: "热血", Description: "偏nâng cấp"},
+				{Label: "悬疑", Description: "偏谜团"},
 			},
 		},
 	})
 	if err != nil {
 		t.Fatalf("handle: %v", err)
 	}
-	if got := resp.Answers["Ban muon phong cach gi?"]; got != "Trinh tham" {
+	if got := resp.Answers["你想要什么风格？"]; got != "悬疑" {
 		t.Fatalf("unexpected answer: %q", got)
 	}
 }
 
 func TestTerminalAskUserCustomInput(t *testing.T) {
-	handler := newTerminalAskUser(strings.NewReader("0\nKhong can tuyen tinh cam\n"), &strings.Builder{})
+	handler := newTerminalAskUser(strings.NewReader("0\nkhông要感情线\n"), &strings.Builder{})
 	resp, err := handler.handle(context.Background(), []tools.Question{
 		{
-			Question: "Con han che gi nua khong?",
-			Header:   "Han che",
+			Question: "还有什么限制？",
+			Header:   "限制",
 			Options: []tools.Option{
-				{Label: "Bong toi", Description: "Cam giac ap luc"},
-				{Label: "Nhe nhang", Description: "Ton sang sua"},
+				{Label: "黑暗", Description: "整体压抑"},
+				{Label: "轻松", Description: "基调明快"},
 			},
 		},
 	})
 	if err != nil {
 		t.Fatalf("handle: %v", err)
 	}
-	if got := resp.Answers["Con han che gi nua khong?"]; got != "Tuy chinh" {
+	if got := resp.Answers["还有什么限制？"]; got != "自定义" {
 		t.Fatalf("unexpected answer: %q", got)
 	}
-	if got := resp.Notes["Con han che gi nua khong?"]; got != "Khong can tuyen tinh cam" {
+	if got := resp.Notes["还有什么限制？"]; got != "không要感情线" {
 		t.Fatalf("unexpected note: %q", got)
 	}
 }

@@ -5,20 +5,20 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// CharacterStore quản lý hồ sơ nhân vật và ảnh chụp trạng thái.
+// CharacterStore 管理nhân vật档案和trạng thái快照.
 type CharacterStore struct {
 	io      *IO
-	outline *OutlineStore // phụ thuộc chỉ đọc, dùng để duyệt ảnh chụp
+	outline *OutlineStore // 只读依赖，用于快照遍历
 }
 
 func NewCharacterStore(io *IO, outline *OutlineStore) *CharacterStore {
 	return &CharacterStore{io: io, outline: outline}
 }
 
-// Save đồng thời lưu characters.json và characters.md (ghi nguyên tử).
+// Save 同时lưu characters.json 和 characters.md（nguyên tửghi）.
 func (s *CharacterStore) Save(chars []domain.Character) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("characters.json", chars); err != nil {
@@ -28,7 +28,7 @@ func (s *CharacterStore) Save(chars []domain.Character) error {
 	})
 }
 
-// Load đọc hồ sơ nhân vật từ characters.json.
+// Load từ characters.json đọcnhân vật档案.
 func (s *CharacterStore) Load() ([]domain.Character, error) {
 	var chars []domain.Character
 	if err := s.io.ReadJSON("characters.json", &chars); err != nil {
@@ -40,12 +40,12 @@ func (s *CharacterStore) Load() ([]domain.Character, error) {
 	return chars, nil
 }
 
-// SaveSnapshots lưu ảnh chụp trạng thái nhân vật vào meta/snapshots/v{vol}a{arc}.json.
+// SaveSnapshots lưunhân vậttrạng thái快照到 meta/snapshots/v{vol}a{arc}.json.
 func (s *CharacterStore) SaveSnapshots(volume, arc int, snapshots []domain.CharacterSnapshot) error {
 	return s.io.WriteJSON(fmt.Sprintf("meta/snapshots/v%02da%02d.json", volume, arc), snapshots)
 }
 
-// LoadSnapshots đọc ảnh chụp nhân vật theo tập và chuỗi chỉ định.
+// LoadSnapshots đọc指定卷弧nhân vật快照.
 func (s *CharacterStore) LoadSnapshots(volume, arc int) ([]domain.CharacterSnapshot, error) {
 	var snapshots []domain.CharacterSnapshot
 	if err := s.io.ReadJSON(fmt.Sprintf("meta/snapshots/v%02da%02d.json", volume, arc), &snapshots); err != nil {
@@ -57,7 +57,7 @@ func (s *CharacterStore) LoadSnapshots(volume, arc int) ([]domain.CharacterSnaps
 	return snapshots, nil
 }
 
-// LoadLatestSnapshots tải ảnh chụp nhân vật gần nhất (tìm theo thứ tự ngược tập/chuỗi).
+// LoadLatestSnapshots tải最近一次nhân vật快照（按卷弧倒序查找）.
 func (s *CharacterStore) LoadLatestSnapshots() ([]domain.CharacterSnapshot, error) {
 	volumes, _ := s.outline.LoadLayeredOutline()
 	if len(volumes) == 0 {
@@ -80,15 +80,15 @@ func (s *CharacterStore) LoadLatestSnapshots() ([]domain.CharacterSnapshot, erro
 
 func renderCharacters(chars []domain.Character) string {
 	var b strings.Builder
-	b.WriteString("# Hồ sơ nhân vật\n\n")
+	b.WriteString("# nhân vật档案\n\n")
 	for _, c := range chars {
-		fmt.Fprintf(&b, "## %s (%s)\n\n", c.Name, c.Role)
+		fmt.Fprintf(&b, "## %s（%s）\n\n", c.Name, c.Role)
 		fmt.Fprintf(&b, "%s\n\n", c.Description)
 		if c.Arc != "" {
-			fmt.Fprintf(&b, "**Chuỗi nhân vật**: %s\n\n", c.Arc)
+			fmt.Fprintf(&b, "**nhân vật弧线**:%s\n\n", c.Arc)
 		}
 		if len(c.Traits) > 0 {
-			fmt.Fprintf(&b, "**Đặc điểm**: %s\n\n", strings.Join(c.Traits, ", "))
+			fmt.Fprintf(&b, "**特征**:%s\n\n", strings.Join(c.Traits, ","))
 		}
 	}
 	return b.String()

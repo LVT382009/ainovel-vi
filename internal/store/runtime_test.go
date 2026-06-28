@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func TestRuntimeStoreAppendQueueAssignsSeq(t *testing.T) {
@@ -49,7 +49,7 @@ func TestRuntimeStoreAppendTaskLog(t *testing.T) {
 	if err := store.Runtime.AppendTaskLog("task-1", domain.RuntimeTaskLogEntry{
 		Agent:   "writer",
 		Event:   "stream",
-		Summary: "Bắt đầu viết nháp",
+		Summary: "bắt đầu落稿",
 	}); err != nil {
 		t.Fatalf("AppendTaskLog 1: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestRuntimeStoreAppendTaskLog(t *testing.T) {
 		Agent:   "writer",
 		Event:   "tool",
 		Tool:    "draft_chapter",
-		Summary: "Xuất nội dung chính hoàn thành",
+		Summary: "正文xuấthoàn thành",
 	}); err != nil {
 		t.Fatalf("AppendTaskLog 2: %v", err)
 	}

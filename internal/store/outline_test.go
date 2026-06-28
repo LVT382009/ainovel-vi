@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func setupLayered(t *testing.T, volumes []domain.VolumeOutline) *Store {
@@ -25,16 +25,16 @@ func setupLayered(t *testing.T, volumes []domain.VolumeOutline) *Store {
 }
 
 func TestCheckArcBoundaryNeedsNewVolume(t *testing.T) {
-	// Chỉ có 1 quyển 1 chuỗi 1 chương, và không phải Final → nên kích hoạt NeedsNewVolume
+	// 只有 1 卷 1 弧 1 章，且非 Final → 应kích hoạt NeedsNewVolume
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "Quyển 1", Theme: "Khởi đầu",
+		Index: 1, Title: "第一卷", Theme: "起步",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "Chuỗi đầu", Goal: "Mục tiêu",
-			Chapters: []domain.OutlineEntry{{Title: "Chương 1", CoreEvent: "Mở đầu", Hook: "Tiếp tục"}},
+			Index: 1, Title: "首弧", Goal: "目标",
+			Chapters: []domain.OutlineEntry{{Title: "第一章", CoreEvent: "开局", Hook: "继续"}},
 		}},
 	}})
 
-	b, err := s.Outline.CheckArcBoundary(1) // Chương 1 = chương cuối chuỗi/quyển
+	b, err := s.Outline.CheckArcBoundary(1) // 第 1 章 = 弧/卷最sau一章
 	if err != nil {
 		t.Fatalf("CheckArcBoundary: %v", err)
 	}
@@ -53,13 +53,13 @@ func TestCheckArcBoundaryNeedsNewVolume(t *testing.T) {
 }
 
 func TestCheckArcBoundaryLastVolumeRequiresDecision(t *testing.T) {
-	// Chương cuối quyển duy nhất → kích hoạt NeedsNewVolume, Router cho kiến trúc sư chọn 1 trong 2:
-	// append_volume tiếp viết / complete_book kết thúc.
+	// 单卷最sau一章 → kích hoạt NeedsNewVolume，让 Router 让架构师二选一:
+	// append_volume 续写 / complete_book 收尾.
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "Quyển duy nhất", Theme: "Chủ đề",
+		Index: 1, Title: "唯一卷", Theme: "主题",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "Chuỗi duy nhất", Goal: "Thu gọn",
-			Chapters: []domain.OutlineEntry{{Title: "Chương cuối", CoreEvent: "Kết thúc", Hook: "Không"}},
+			Index: 1, Title: "唯一弧", Goal: "收束",
+			Chapters: []domain.OutlineEntry{{Title: "终章", CoreEvent: "结局", Hook: "không có"}},
 		}},
 	}})
 
@@ -76,12 +76,12 @@ func TestCheckArcBoundaryLastVolumeRequiresDecision(t *testing.T) {
 }
 
 func TestCheckArcBoundaryNextArcInSameVolume(t *testing.T) {
-	// 2 chuỗi: chuỗi 1 kết thúc nên trỏ sang chuỗi 2, không kích hoạt NeedsNewVolume
+	// 2 弧:第 1 弧kết thúc应指向第 2 弧，khôngkích hoạt NeedsNewVolume
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "Quyển 1", Theme: "Khởi đầu",
+		Index: 1, Title: "第一卷", Theme: "起步",
 		Arcs: []domain.ArcOutline{
-			{Index: 1, Title: "Chuỗi đầu", Goal: "Mục tiêu", Chapters: []domain.OutlineEntry{{Title: "Chương 1", CoreEvent: "Sự kiện", Hook: "Điểm nhấn"}}},
-			{Index: 2, Title: "Chuỗi thứ hai", Goal: "Mục tiêu 2", EstimatedChapters: 10},
+			{Index: 1, Title: "首弧", Goal: "目标", Chapters: []domain.OutlineEntry{{Title: "章一", CoreEvent: "sự kiện", Hook: "钩子"}}},
+			{Index: 2, Title: "次弧", Goal: "目标2", EstimatedChapters: 10},
 		},
 	}})
 
@@ -108,51 +108,51 @@ func TestCheckArcBoundaryNextArcInSameVolume(t *testing.T) {
 
 func TestAppendVolumeValidation(t *testing.T) {
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "Quyển 1", Theme: "Khởi đầu",
+		Index: 1, Title: "第一卷", Theme: "起步",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "Chuỗi đầu", Goal: "Mục tiêu",
-			Chapters: []domain.OutlineEntry{{Title: "Chương", CoreEvent: "Sự kiện", Hook: "Điểm nhấn"}},
+			Index: 1, Title: "首弧", Goal: "目标",
+			Chapters: []domain.OutlineEntry{{Title: "章", CoreEvent: "sự kiện", Hook: "钩子"}},
 		}},
 	}})
 
 	validVol := domain.VolumeOutline{
-		Index: 2, Title: "Quyển 2", Theme: "Nâng cấp",
+		Index: 2, Title: "第二卷", Theme: "nâng cấp",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "Chuỗi 1", Goal: "Mục tiêu",
-			Chapters: []domain.OutlineEntry{{Title: "Chương mới", CoreEvent: "Tiến triển", Hook: "Điểm nhấn"}},
+			Index: 1, Title: "弧一", Goal: "目标",
+			Chapters: []domain.OutlineEntry{{Title: "新章", CoreEvent: "推进", Hook: "钩子"}},
 		}},
 	}
 
-	// Thêm bình thường phải thành công
+	// 正常追加应成功
 	if err := s.AppendVolume(validVol); err != nil {
 		t.Fatalf("AppendVolume valid: %v", err)
 	}
 
-	// Index không tăng → thất bại
+	// Index không递增 → 失败
 	if err := s.AppendVolume(domain.VolumeOutline{
-		Index: 1, Title: "Trùng lặp", Theme: "x",
-		Arcs: []domain.ArcOutline{{Index: 1, Title: "Chuỗi", Goal: "g", Chapters: []domain.OutlineEntry{{Title: "ch", CoreEvent: "e", Hook: "h"}}}},
+		Index: 1, Title: "lặp lại", Theme: "x",
+		Arcs: []domain.ArcOutline{{Index: 1, Title: "弧", Goal: "g", Chapters: []domain.OutlineEntry{{Title: "ch", CoreEvent: "e", Hook: "h"}}}},
 	}); err == nil {
 		t.Fatal("expected error for non-increasing index")
 	}
 
-	// Không có chuỗi → thất bại
-	if err := s.AppendVolume(domain.VolumeOutline{Index: 3, Title: "Trống", Theme: "x"}); err == nil {
+	// không có弧 → 失败
+	if err := s.AppendVolume(domain.VolumeOutline{Index: 3, Title: "空", Theme: "x"}); err == nil {
 		t.Fatal("expected error for volume with no arcs")
 	}
 
-	// Chuỗi đầu không có chương → thất bại
+	// 首弧không cóchương → 失败
 	if err := s.AppendVolume(domain.VolumeOutline{
-		Index: 3, Title: "Khung", Theme: "x",
-		Arcs: []domain.ArcOutline{{Index: 1, Title: "Chuỗi", Goal: "g", EstimatedChapters: 10}},
+		Index: 3, Title: "骨架", Theme: "x",
+		Arcs: []domain.ArcOutline{{Index: 1, Title: "弧", Goal: "g", EstimatedChapters: 10}},
 	}); err == nil {
 		t.Fatal("expected error for first arc without chapters")
 	}
 }
 
-// Ghi chú: ngữ nghĩa từ chối append quyển Final trước đây đã được hạ xuống tầng save_foundation (Phase=Complete từ chối),
-// xem save_foundation_test.go::TestSaveFoundationAppendVolumeRejectsAfterComplete.
-// Tầng store chỉ giữ kiểm tra cấu trúc (Index tăng / chuỗi đầu có chương v.v.).
+// 注:原先用 Final 卷拒绝 append 语义đã下沉到 save_foundation 层（Phase=Complete 拒绝），
+// 见 save_foundation_test.go::TestSaveFoundationAppendVolumeRejectsAfterComplete.
+// store 层只保留cấu trúc性校验（Index 递增 / 首弧含chương等）.
 
 func TestSaveAndLoadCompass(t *testing.T) {
 	s := NewStore(t.TempDir())
@@ -160,16 +160,16 @@ func TestSaveAndLoadCompass(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 
-	// Direction trống phải thất bại
-	if err := s.Outline.SaveCompass(domain.StoryCompass{EstimatedScale: "3 quyển"}); err == nil {
+	// 空 direction 应失败
+	if err := s.Outline.SaveCompass(domain.StoryCompass{EstimatedScale: "3 卷"}); err == nil {
 		t.Fatal("expected error for empty ending_direction")
 	}
 
-	// Lưu bình thường
+	// 正常lưu
 	compass := domain.StoryCompass{
-		EndingDirection: "Nhân vật chính đối mặt với sự lựa chọn cuối cùng",
-		OpenThreads:     []string{"Manh mối A", "Mối quan hệ B"},
-		EstimatedScale:  "Dự kiến 4-6 quyển",
+		EndingDirection: "主角面对最终抉择",
+		OpenThreads:     []string{"线索A", "quan hệB"},
+		EstimatedScale:  "预计 4-6 卷",
 		LastUpdated:     12,
 	}
 	if err := s.Outline.SaveCompass(compass); err != nil {
@@ -183,8 +183,8 @@ func TestSaveAndLoadCompass(t *testing.T) {
 	if loaded == nil {
 		t.Fatal("expected compass, got nil")
 	}
-	if loaded.EndingDirection != "Nhân vật chính đối mặt với sự lựa chọn cuối cùng" {
-		t.Fatalf("expected direction %q, got %q", "Nhân vật chính đối mặt với sự lựa chọn cuối cùng", loaded.EndingDirection)
+	if loaded.EndingDirection != "主角面对最终抉择" {
+		t.Fatalf("expected direction %q, got %q", "主角面对最终抉择", loaded.EndingDirection)
 	}
 	if len(loaded.OpenThreads) != 2 {
 		t.Fatalf("expected 2 threads, got %d", len(loaded.OpenThreads))

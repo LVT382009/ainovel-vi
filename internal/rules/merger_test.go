@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// makeParsed là hàm trợ giúp kiểm thử: tạo một Parsed, bỏ qua các trường dài dòng.
+// makeParsed 是测试辅助:构造一个 Parsed，省略冗长字段.
 func makeParsed(source string, kind SourceKind, s Structured, pref string) Parsed {
 	return Parsed{Source: source, Kind: kind, Structured: s, Preference: pref}
 }
@@ -22,8 +22,8 @@ func TestMerge_Empty(t *testing.T) {
 }
 
 func TestMerge_NearestWinsScalar(t *testing.T) {
-	// default nói chapter_words: 3000-6000, project nói chapter_words: 4000-8000
-	// Kỳ vọng: dự án ưu tiên
+	// default 说 chapter_words: 3000-6000，project 说 chapter_words: 4000-8000
+	// 期望:项目优先
 	layers := []Parsed{
 		makeParsed("default.md", SourceDefault, Structured{
 			ChapterWords: &WordRange{Min: 3000, Max: 6000},
@@ -36,14 +36,14 @@ func TestMerge_NearestWinsScalar(t *testing.T) {
 	if b.Structured.ChapterWords == nil || b.Structured.ChapterWords.Min != 4000 || b.Structured.ChapterWords.Max != 8000 {
 		t.Errorf("project should win, got %+v", b.Structured.ChapterWords)
 	}
-	// Xung đột nhất quán cần được nhận diện
+	// 一致性冲突应được识别
 	if !hasConflict(b.Conflicts, ConflictFieldConflict, "chapter_words") {
 		t.Errorf("expected field_conflict for chapter_words, got %+v", b.Conflicts)
 	}
 }
 
 func TestMerge_NoConflictWhenEqual(t *testing.T) {
-	// Cả hai tầng đều khai báo cùng một trường, nhưng giá trị hoàn toàn giống → không tính xung đột
+	// 两层都声明同一字段，但值完全一致 → không算冲突
 	layers := []Parsed{
 		makeParsed("default.md", SourceDefault, Structured{
 			ChapterWords:   &WordRange{Min: 3000, Max: 6000},
@@ -63,7 +63,7 @@ func TestMerge_NoConflictWhenEqual(t *testing.T) {
 }
 
 func TestMerge_NearestWinsList(t *testing.T) {
-	// global ["——"], project ["（"], kỳ vọng dự án có hiệu lực, và báo xung đột
+	// global ["——"], project ["（"]，期望项目生效，且报冲突
 	layers := []Parsed{
 		makeParsed("global.md", SourceGlobal, Structured{
 			ForbiddenChars: []string{"——"},
@@ -82,17 +82,17 @@ func TestMerge_NearestWinsList(t *testing.T) {
 }
 
 func TestMerge_FatigueWordsMergeByKey(t *testing.T) {
-	// genre fatigue {không kìm được:1}; project fatigue {thế mà:2} → gộp theo từ, tránh mất quy tắc mặc định khi người dùng chỉ thêm một từ mới
+	// genre fatigue {không禁:1}; project fatigue {竟然:2} → 按词合并，避免用户只新增一词时丢失mặc định规则
 	layers := []Parsed{
 		makeParsed("default.md", SourceDefault, Structured{
-			FatigueWords: map[string]int{"không kìm được": 1},
+			FatigueWords: map[string]int{"không禁": 1},
 		}, ""),
 		makeParsed("project.md", SourceProject, Structured{
-			FatigueWords: map[string]int{"thế mà": 2},
+			FatigueWords: map[string]int{"竟然": 2},
 		}, ""),
 	}
 	b := Merge(layers)
-	want := map[string]int{"không kìm được": 1, "thế mà": 2}
+	want := map[string]int{"không禁": 1, "竟然": 2}
 	if !reflect.DeepEqual(b.Structured.FatigueWords, want) {
 		t.Errorf("fatigue_words should merge by key, got %v want %v", b.Structured.FatigueWords, want)
 	}
@@ -102,27 +102,27 @@ func TestMerge_FatigueWordsMergeByKey(t *testing.T) {
 }
 
 func TestMerge_FatigueWordsNearestWinsSameKey(t *testing.T) {
-	// Cùng một từ lặp nhiều nguồn khai báo ngưỡng khác nhau → ưu tiên gần nhất, và chỉ báo xung đột cho từ đó
+	// 同一疲劳词多来源声明không同阈值 → 就近优先，并只针对该词报冲突
 	layers := []Parsed{
 		makeParsed("default.md", SourceDefault, Structured{
-			FatigueWords: map[string]int{"không kìm được": 1, "tuy nhiên": 2},
+			FatigueWords: map[string]int{"không禁": 1, "然而": 2},
 		}, ""),
 		makeParsed("project.md", SourceProject, Structured{
-			FatigueWords: map[string]int{"không kìm được": 3, "thực ra": 1},
+			FatigueWords: map[string]int{"không禁": 3, "其实": 1},
 		}, ""),
 	}
 	b := Merge(layers)
-	want := map[string]int{"không kìm được": 3, "tuy nhiên": 2, "thực ra": 1}
+	want := map[string]int{"không禁": 3, "然而": 2, "其实": 1}
 	if !reflect.DeepEqual(b.Structured.FatigueWords, want) {
 		t.Errorf("fatigue_words should merge with nearest value for same key, got %v want %v", b.Structured.FatigueWords, want)
 	}
-	if !hasConflict(b.Conflicts, ConflictFieldConflict, "fatigue_words.không kìm được") {
-		t.Errorf("expected per-word field_conflict for không kìm được, got %+v", b.Conflicts)
+	if !hasConflict(b.Conflicts, ConflictFieldConflict, "fatigue_words.không禁") {
+		t.Errorf("expected per-word field_conflict for không禁, got %+v", b.Conflicts)
 	}
 }
 
 func TestMerge_PreservesUntouchedFields(t *testing.T) {
-	// Ưu tiên thấp khai báo trường A; ưu tiên cao chỉ khai báo trường B → A cần được giữ lại
+	// 低ưu tiên声明字段 A;高ưu tiên只声明字段 B → A 应保留
 	layers := []Parsed{
 		makeParsed("default.md", SourceDefault, Structured{
 			ForbiddenChars: []string{"——"},
@@ -142,23 +142,23 @@ func TestMerge_PreservesUntouchedFields(t *testing.T) {
 
 func TestMerge_MarkdownConcatenated(t *testing.T) {
 	layers := []Parsed{
-		makeParsed("default.md", SourceDefault, Structured{}, "văn bản tùy chọn mặc định"),
-		makeParsed("project.md", SourceProject, Structured{}, "văn bản tùy chọn dự án"),
+		makeParsed("default.md", SourceDefault, Structured{}, "mặc định偏好正文"),
+		makeParsed("project.md", SourceProject, Structured{}, "项目偏好正文"),
 	}
 	b := Merge(layers)
-	if !strings.Contains(b.Preferences, "văn bản tùy chọn mặc định") {
+	if !strings.Contains(b.Preferences, "mặc định偏好正文") {
 		t.Errorf("default body missing: %q", b.Preferences)
 	}
-	if !strings.Contains(b.Preferences, "văn bản tùy chọn dự án") {
+	if !strings.Contains(b.Preferences, "项目偏好正文") {
 		t.Errorf("project body missing: %q", b.Preferences)
 	}
-	// Thứ tự: default trước, project sau
-	di := strings.Index(b.Preferences, "văn bản tùy chọn mặc định")
-	pi := strings.Index(b.Preferences, "văn bản tùy chọn dự án")
+	// 顺序:default 在trước，project 在sau
+	di := strings.Index(b.Preferences, "mặc định偏好正文")
+	pi := strings.Index(b.Preferences, "项目偏好正文")
 	if di >= pi {
 		t.Errorf("default body should appear before project body; default@%d project@%d", di, pi)
 	}
-	// Tiêu đề nguồn
+	// 来源标题
 	if !strings.Contains(b.Preferences, "[default] default.md") {
 		t.Errorf("source header for default missing: %q", b.Preferences)
 	}
@@ -170,19 +170,19 @@ func TestMerge_MarkdownConcatenated(t *testing.T) {
 func TestMerge_SkipsEmptyBody(t *testing.T) {
 	layers := []Parsed{
 		makeParsed("default.md", SourceDefault, Structured{}, "   "),
-		makeParsed("project.md", SourceProject, Structured{}, "văn bản dự án"),
+		makeParsed("project.md", SourceProject, Structured{}, "项目正文"),
 	}
 	b := Merge(layers)
 	if strings.Contains(b.Preferences, "[default]") {
 		t.Errorf("empty body should not emit source header, got %q", b.Preferences)
 	}
-	if !strings.Contains(b.Preferences, "văn bản dự án") {
+	if !strings.Contains(b.Preferences, "项目正文") {
 		t.Errorf("project body missing: %q", b.Preferences)
 	}
 }
 
 func TestMerge_PropagatesParsedConflicts(t *testing.T) {
-	// Tập tin đơn đã có xung đột giai đoạn phân tích (như unknown field), merger cần tổng hợp nguyên vẹn
+	// 单tệpđã有解析期 conflict（如 unknown field），merger 应原样汇总
 	parsed := Parsed{
 		Source: "project.md",
 		Kind:   SourceProject,
@@ -190,7 +190,7 @@ func TestMerge_PropagatesParsedConflicts(t *testing.T) {
 			Source: "project.md",
 			Kind:   ConflictUnknownField,
 			Field:  "secret_x",
-			Detail: "không xác định",
+			Detail: "chưa知",
 		}},
 	}
 	b := Merge([]Parsed{parsed})
@@ -212,7 +212,7 @@ func TestMerge_AllSourcesInList(t *testing.T) {
 	}
 }
 
-// hasConflict kiểm tra xem trong conflicts có tồn tại mục (Kind, Field) đã chỉ định hay không.
+// hasConflict kiểm tra conflicts trong是否存在指定 (Kind, Field) 条目.
 func hasConflict(conflicts []Conflict, kind ConflictKind, field string) bool {
 	for _, c := range conflicts {
 		if c.Kind == kind && c.Field == field {

@@ -2,7 +2,7 @@ package models
 
 import "strings"
 
-// SameModelID xác định hai định danh mô hình có chỉ cùng một mô hình chuẩn hay không (bỏ qua hậu tố ngày, chữ hoa/thường, khác biệt chấm/gạch ngang).
+// SameModelID 判断两个model标识是否指向同一个规范model（忽略日期sau缀,大小写,点/横线差异）.
 func SameModelID(a, b string) bool {
 	return modelLookupMatches(normalizeModelLookupID(a), normalizeModelLookupID(b))
 }
@@ -26,8 +26,8 @@ func normalizeModelLookupID(modelID string) string {
 	return strings.ReplaceAll(modelID, ".", "-")
 }
 
-// modelLookupMatches khớp chính xác hoặc khớp với hậu tố ngày.
-// ví dụ "claude-sonnet-4" khớp "claude-sonnet-4-20250514".
+// modelLookupMatches 精确khớp或带日期sau缀khớp.
+// e.g. "claude-sonnet-4" khớp "claude-sonnet-4-20250514".
 func modelLookupMatches(knownID, targetID string) bool {
 	if knownID == targetID {
 		return true
@@ -41,7 +41,7 @@ func modelLookupMatches(knownID, targetID string) bool {
 	return false
 }
 
-// isDatedModelSuffix xác định chuỗi có dạng "-20250514" (gạch ngang + 8 chữ số) hay không.
+// isDatedModelSuffix 判断字符串是否形如 "-20250514"（连字符 + 8 位数字）.
 func isDatedModelSuffix(s string) bool {
 	if len(s) != 9 || s[0] != '-' {
 		return false

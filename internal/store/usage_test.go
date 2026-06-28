@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// TestUsageStore_LoadMissing Kiểm tra khi file không tồn tại thì trả về (nil, nil), để bên gọi đi qua replay.
+// TestUsageStore_LoadMissing xác minhtệpkhông存在时trả về (nil, nil)，由调用方走 replay.
 func TestUsageStore_LoadMissing(t *testing.T) {
 	dir := t.TempDir()
 	us := NewUsageStore(newIO(dir))
@@ -23,7 +23,7 @@ func TestUsageStore_LoadMissing(t *testing.T) {
 	}
 }
 
-// TestUsageStore_RoundTrip Ghi rồi đọc lại, kiểm tra dữ liệu tích lũy quay nguyên vẹn.
+// TestUsageStore_RoundTrip ghi再đọc，xác minh累计dữ liệu原样回来.
 func TestUsageStore_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	us := NewUsageStore(newIO(dir))
@@ -64,13 +64,13 @@ func TestUsageStore_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestUsageStore_LoadSchemaMismatch Xác minh khi schema nâng cấp trong tương lai, file cũ sẽ bị loại bỏ (để host đi qua replay xây dựng lại),
-// không nhét các trường không tương thích ngược vào tracker.
+// TestUsageStore_LoadSchemaMismatch xác minhchưa来 schema nâng cấp时旧tệpđược丢弃（让 host 走 replay 重建），
+// không会把không兼容字段lỗi地塞回 tracker.
 func TestUsageStore_LoadSchemaMismatch(t *testing.T) {
 	dir := t.TempDir()
 	us := NewUsageStore(newIO(dir))
 
-	// Ghi tay một bản dữ liệu cũ với schema=0
+	// 手写一份 schema=0 旧dữ liệu
 	raw, err := json.Marshal(map[string]any{
 		"schema":  0,
 		"overall": map[string]any{"input": 999},

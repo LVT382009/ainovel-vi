@@ -8,20 +8,20 @@ import (
 
 	"github.com/voocel/agentcore/schema"
 	agentcoretools "github.com/voocel/agentcore/tools"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// EditChapterTool thực hiện thay thế chuỗi định điểm trên bản nháp chương, phù hợp cho hoàn thiện.
-// So với draft_chapter viết lại toàn chương, tiết kiệm token 10x+.
+// EditChapterTool 对chương草稿做定点字符串替换，适用于打磨cảnh.
+// 相比 draft_chapter 整章重写，token 节省 10x+.
 //
-// Cam kết lưu trữ: chỉ thay đổi drafts/{ch:02d}.draft.md, cấm trực tiếp sửa chapters/ (bản cuối do commit_chapter chiếm dụng độc quyền).
-// Ngữ nghĩa Seed: drafts không tồn tại nhưng chapters có → tự động sao chép chapters vào drafts làm điểm khởi đầu.
-// Kiểm tra quyền thuộc: khi chương đã hoàn thành phải nằm trong hàng đợi PendingRewrites, nếu không từ chối.
+// ghi xuống契约:只改 drafts/{ch:02d}.draft.md，禁止直接改 chapters/（终稿由 commit_chapter 独占）.
+// Seed 语义:drafts không存在但 chapters 有 → 自动把 chapters 复制到 drafts 作为起点.
+// 归属kiểm tra:chươngđãhoàn thành时phải在 PendingRewrites hàng đợitrong，否则拒绝.
 //
-// Công cụ này là bao bọc mỏng của agentcore.EditTool, logic tìm-thay (khớp nhiều cấp dung sai, xuất diff, giữ nguyên cuối dòng/BOM)
-// đều dùng lại hiện thực upstream.
+// 本công cụ是 agentcore.EditTool 薄封装，找-换logic（多级容错khớp,diff xuất,行尾/BOM 保留）
+// 全部复用上游实现.
 type EditChapterTool struct {
 	store *store.Store
 	edit  *agentcoretools.EditTool
@@ -35,31 +35,31 @@ func NewEditChapterTool(s *store.Store) *EditChapterTool {
 }
 
 func (t *EditChapterTool) Name() string  { return "edit_chapter" }
-func (t *EditChapterTool) Label() string { return "Chỉnh sửa chương" }
+func (t *EditChapterTool) Label() string { return "编辑chương" }
 
-// ReadOnly khai báo rõ đây là công cụ ghi (phối hợp ConcurrencySafeTool ngăn bị điều phối concurrent).
+// ReadOnly 明确声明写công cụ（配合 ConcurrencySafeTool 防止đượcđồng thời调度）.
 func (t *EditChapterTool) ReadOnly(_ json.RawMessage) bool { return false }
 
-// ConcurrencySafe cấm rõ concurrent: edit_chapter cùng chương chạy song song sẽ gây cạnh tranh đọc-sửa-ghi,
-// cho dù các chương khác nhau song song cũng sẽ xen kẽ thứ tự checkpoint. Thực hiện nối tiếp thống nhất ổn định nhất.
+// ConcurrencySafe 显式禁止đồng thời:同chương多次 edit_chapter song song会读-改-写竞态，
+// 即使không同chươngsong song也会穿插 checkpoint 顺序.统一串行最稳.
 func (t *EditChapterTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
-// ActivityDescription cung cấp mô tả hoạt động của công cụ hiện tại cho UI/nhật ký hiển thị.
-func (t *EditChapterTool) ActivityDescription(_ json.RawMessage) string { return "Chỉnh sửa bản nháp chương" }
+// ActivityDescription 供 UI/nhật ký展示hiện tạicông cụ活动mô tả.
+func (t *EditChapterTool) ActivityDescription(_ json.RawMessage) string { return "编辑chương草稿" }
 
 func (t *EditChapterTool) Description() string {
-	return "Thực hiện thay thế chuỗi định điểm trên bản nháp chương (ưu tiên hoàn thiện, tiết kiệm token hơn draft_chapter viết lại toàn chương)." +
-		"Tìm old_string và thay bằng new_string, yêu cầu khớp chính xác và duy nhất (nhiều kết quả khớp cần replace_all=true)." +
-		"Ghi vào drafts/{ch}.draft.md; khi drafts không tồn tại tự động gieo từ chapters." +
-		"Khi chương đã hoàn thành và không nằm trong hàng đợi PendingRewrites thì từ chối thực hiện. Mỗi lần gọi chỉ sửa một chỗ, nhiều chỗ cần gọi nhiều lần."
+	return "对chương草稿做定点字符串替换（打磨cảnh首选，比 draft_chapter 整章重写省 token）." +
+		"找到 old_string 并替换为 new_string，要求精确khớp且唯一（多处khớp需 replace_all=true）." +
+		"ghi drafts/{ch}.draft.md;drafts không存在时自动từ chapters 播种." +
+		"chươngđãhoàn thành且không在 PendingRewrites hàng đợitrong时拒绝thực thi.每次调用只改一处，多处修改请多次调用."
 }
 
 func (t *EditChapterTool) Schema() map[string]any {
 	return schema.Object(
-		schema.Property("chapter", schema.Int("Số chương")).Required(),
-		schema.Property("old_string", schema.String("Đoạn văn bản gốc chính xác cần thay thế, nhiều dòng cần bao gồm ký tự xuống dòng; không thêm replace_all thì phải xuất hiện duy nhất trong bản nháp")).Required(),
-		schema.Property("new_string", schema.String("Văn bản mới sau khi thay thế")).Required(),
-		schema.Property("replace_all", schema.Bool("Thay thế tất cả kết quả khớp (mặc định false)")),
+		schema.Property("chapter", schema.Int("chương号")).Required(),
+		schema.Property("old_string", schema.String("要替换原文精确片段，多行需chứa换行;không加 replace_all 时phải在草稿trong唯一出现")).Required(),
+		schema.Property("new_string", schema.String("替换sau新văn bản")).Required(),
+		schema.Property("replace_all", schema.Bool("替换所有khớp（mặc định false）")),
 	)
 }
 
@@ -77,26 +77,26 @@ func (t *EditChapterTool) Execute(ctx context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("chapter must be > 0: %w", errs.ErrToolArgs)
 	}
 	if a.OldString == "" {
-		return nil, fmt.Errorf("old_string không được để trống: %w", errs.ErrToolArgs)
+		return nil, fmt.Errorf("old_string không能为空: %w", errs.ErrToolArgs)
 	}
 	if a.OldString == a.NewString {
-		return nil, fmt.Errorf("old_string giống new_string, không cần sửa: %w", errs.ErrToolArgs)
+		return nil, fmt.Errorf("old_string với new_string 相同，không có需修改: %w", errs.ErrToolArgs)
 	}
 
-	// Kiểm tra quyền thuộc: chương đã hoàn thành phải nằm trong hàng đợi viết lại, tránh ô nhiễm bản cuối
+	// 归属kiểm tra:đãhoàn thànhchươngphải在重写hàng đợitrong，避免污染终稿
 	if t.store.Progress.IsChapterCompleted(a.Chapter) {
 		progress, _ := t.store.Progress.Load()
 		if progress == nil || !slices.Contains(progress.PendingRewrites, a.Chapter) {
-			return nil, fmt.Errorf("Chương %d đã hoàn thành và không nằm trong hàng đợi PendingRewrites, không thể chỉnh sửa; cần sửa đổi xin hãy do editor xét duyệt triggering viết lại/hoàn thiện: %w", a.Chapter, errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("第 %d 章đãhoàn thành且không在 PendingRewrites hàng đợitrong，không能编辑;需修改请先由 editor 评审kích hoạt重写/打磨: %w", a.Chapter, errs.ErrToolPrecondition)
 		}
 	}
 
-	// Seed: khi drafts không tồn tại, sao chép từ chapters làm điểm khởi đầu
+	// Seed:drafts không存在时từ chapters 复制一份作为起点
 	if err := t.ensureDraft(a.Chapter); err != nil {
 		return nil, err
 	}
 
-	// Ủy thác agentcore.EditTool hoàn thành tìm-thay
+	// 委托 agentcore.EditTool hoàn thành找-换
 	subArgs, _ := json.Marshal(map[string]any{
 		"path":        fmt.Sprintf("drafts/%02d.draft.md", a.Chapter),
 		"file_path":   fmt.Sprintf("drafts/%02d.draft.md", a.Chapter),
@@ -118,20 +118,20 @@ func (t *EditChapterTool) Execute(ctx context.Context, args json.RawMessage) (js
 		return nil, fmt.Errorf("checkpoint edit: %w: %w", errs.ErrStoreWrite, err)
 	}
 
-	// Chỉ dẫn kèm theo: cho writer biết các bước tiếp theo, tránh bỏ sót check_consistency / commit_chapter
+	// 附加指引:让 writer 知道tiếp theo步骤，避免遗漏 check_consistency / commit_chapter
 	var passthrough map[string]any
 	if err := json.Unmarshal(result, &passthrough); err != nil {
 		return result, nil
 	}
 	passthrough["chapter"] = a.Chapter
-	passthrough["next_step"] = "edit đã lưu. Vẫn có lỗi nặng có thể edit_chapter lại; nếu không thì check_consistency rồi commit_chapter"
+	passthrough["next_step"] = "edit đãghi xuống.仍有硬伤可再次 edit_chapter;否则 check_consistency sau commit_chapter"
 	return json.Marshal(passthrough)
 }
 
-// ensureDraft đảm bảo drafts/{ch}.draft.md tồn tại:
-//   - đã có bản nháp → trả về trực tiếp
-//   - không có bản nháp nhưng có bản cuối → sao chép bản cuối vào drafts làm điểm khởi đầu sửa đổi (phổ biến trong hoàn thiện)
-//   - đều không có → báo lỗi, nhắc hãy dùng draft_chapter tạo bản nháp đầu
+// ensureDraft 保证 drafts/{ch}.draft.md 存在:
+//   - đã有草稿 → 直接trả về
+//   - không có草稿但有终稿 → 把终稿复制到 drafts 作为修改起点（常见于打磨cảnh）
+//   - 都没有 → 报错，gợi ý先用 draft_chapter tạo初稿
 func (t *EditChapterTool) ensureDraft(chapter int) error {
 	draft, err := t.store.Drafts.LoadDraft(chapter)
 	if err != nil {
@@ -145,7 +145,7 @@ func (t *EditChapterTool) ensureDraft(chapter int) error {
 		return fmt.Errorf("load chapter: %w: %w", errs.ErrStoreRead, err)
 	}
 	if text == "" {
-		return fmt.Errorf("Chương %d không có bản nháp cũng không có bản cuối, xin hãy gọi draft_chapter(mode=write, chapter=%d) tạo bản nháp đầu: %w", chapter, chapter, errs.ErrToolPrecondition)
+		return fmt.Errorf("第 %d 章không có草稿也không có终稿，请先调 draft_chapter(mode=write, chapter=%d) tạo初稿: %w", chapter, chapter, errs.ErrToolPrecondition)
 	}
 	if err := t.store.Drafts.SaveDraft(chapter, text); err != nil {
 		return fmt.Errorf("seed draft from chapter: %w: %w", errs.ErrStoreWrite, err)

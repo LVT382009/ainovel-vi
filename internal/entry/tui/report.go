@@ -9,13 +9,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/diag"
+	"github.com/voocel/ainovel-cli/internal/diag"
 )
 
 type reportState struct {
 	reqID      int
 	report     *diag.Report
-	exportPath string // duong dan file chan doan loai bo thong tin nhan dang, render o tren bao cao de dan vao issue
+	exportPath string // 脱敏诊断tệpđường dẫn，渲染在报告顶部供贴 issue
 	loading    bool
 	renderW    int
 	startedAt  time.Time
@@ -53,7 +53,7 @@ func (s *reportState) setContent(contentW int) {
 	case s.report != nil:
 		s.viewport.SetContent(renderReportText(*s.report, contentW, s.exportPath, s.startedAt, s.finishedAt))
 	default:
-		s.viewport.SetContent("Bao cao chan doan khong kha dung")
+		s.viewport.SetContent("诊断报告không可用")
 	}
 }
 
@@ -76,39 +76,39 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 	var b strings.Builder
 	st := report.Stats
 
-	// Tong quan
+	// 概览
 	titleStyle := lipgloss.NewStyle().Foreground(colorAccent).Bold(true)
 	dimStyle := lipgloss.NewStyle().Foreground(colorDim)
 	mutedStyle := lipgloss.NewStyle().Foreground(colorMuted)
 
-	// Chan doan loai bo thong tin nhan dang da xuat → huong dan nguoi dung dan vao issue
+	// 脱敏诊断đã导出 → 引导用户贴 issue
 	if exportPath != "" {
 		exportStyle := lipgloss.NewStyle().Foreground(colorAccent2)
-		b.WriteString(exportStyle.Render("Da xuat chan doan loai bo thong tin nhan dang (co the dan vao GitHub issue)"))
+		b.WriteString(exportStyle.Render("đã导出脱敏诊断（可贴到 GitHub issue）"))
 		b.WriteString("\n")
 		b.WriteString(dimStyle.Render(wrapText(exportPath, width)))
 		b.WriteString("\n\n")
 	}
 
-	b.WriteString(titleStyle.Render("Tong quan"))
+	b.WriteString(titleStyle.Render("概览"))
 	b.WriteString("\n\n")
-	b.WriteString(dimStyle.Render("Bat dau "))
+	b.WriteString(dimStyle.Render("bắt đầu "))
 	b.WriteString(formatReportTime(startedAt))
 	if !finishedAt.IsZero() {
-		b.WriteString(dimStyle.Render("  Hoan thanh "))
+		b.WriteString(dimStyle.Render("  hoàn thành "))
 		b.WriteString(formatReportTime(finishedAt))
 	}
 	b.WriteString("\n\n")
 
-	// Dong 1: chuong + so tu
-	b.WriteString(mutedStyle.Render("Chuong "))
+	// 第一行:chương + 字数
+	b.WriteString(mutedStyle.Render("chương "))
 	b.WriteString(fmt.Sprintf("%d/%d", st.CompletedChapters, st.TotalChapters))
-	b.WriteString(mutedStyle.Render(" So tu "))
+	b.WriteString(mutedStyle.Render("  字数 "))
 	b.WriteString(fmt.Sprintf("%d", st.TotalWords))
 	if st.AvgWordsPerCh > 0 {
 		b.WriteString(dimStyle.Render(fmt.Sprintf(" (%d/ch)", st.AvgWordsPerCh)))
 	}
-	b.WriteString(mutedStyle.Render(" Giai doan "))
+	b.WriteString(mutedStyle.Render("  阶段 "))
 	b.WriteString(st.Phase)
 	if st.Flow != "" && st.Flow != "writing" {
 		b.WriteString(mutedStyle.Render("/"))
@@ -116,45 +116,45 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 	}
 	b.WriteString("\n")
 
-	// Dong 2: xem xet + viet lai + diem trung binh
-	b.WriteString(mutedStyle.Render("Xem xet "))
-	b.WriteString(fmt.Sprintf("%d lan", st.ReviewCount))
+	// 第二行:评审 + 改写 + 均分
+	b.WriteString(mutedStyle.Render("评审 "))
+	b.WriteString(fmt.Sprintf("%d次", st.ReviewCount))
 	if st.RewriteCount > 0 {
-		b.WriteString(mutedStyle.Render(" Viet lai "))
-		b.WriteString(fmt.Sprintf("%d lan", st.RewriteCount))
+		b.WriteString(mutedStyle.Render("  改写 "))
+		b.WriteString(fmt.Sprintf("%d次", st.RewriteCount))
 	}
 	if st.AvgReviewScore > 0 {
-		b.WriteString(mutedStyle.Render(" Diem TB "))
+		b.WriteString(mutedStyle.Render("  均分 "))
 		b.WriteString(fmt.Sprintf("%.1f", st.AvgReviewScore))
 	}
 	b.WriteString("\n")
 
-	// Dong 3: tiem an + quy hoach
+	// 第三行:tiềm ẩn + 规划
 	if st.ForeshadowOpen > 0 || st.ForeshadowStale > 0 {
-		b.WriteString(mutedStyle.Render("Tiem an "))
-		b.WriteString(fmt.Sprintf("Mo %d", st.ForeshadowOpen))
+		b.WriteString(mutedStyle.Render("tiềm ẩn "))
+		b.WriteString(fmt.Sprintf("mở%d", st.ForeshadowOpen))
 		if st.ForeshadowStale > 0 {
-			b.WriteString(lipgloss.NewStyle().Foreground(colorReview).Render(fmt.Sprintf(" Dinh %d", st.ForeshadowStale)))
+			b.WriteString(lipgloss.NewStyle().Foreground(colorReview).Render(fmt.Sprintf(" 停滞%d", st.ForeshadowStale)))
 		}
 		b.WriteString("\n")
 	}
 	if st.PlanningTier != "" {
-		b.WriteString(mutedStyle.Render("Quy hoach "))
+		b.WriteString(mutedStyle.Render("规划 "))
 		b.WriteString(st.PlanningTier)
 		b.WriteString("\n")
 	}
 
-	// Phat hien
+	// 发现
 	b.WriteString("\n")
 	findings := report.Findings
 	if len(findings) == 0 {
-		b.WriteString(lipgloss.NewStyle().Foreground(colorSuccess).Render("Khong phat hien van de"))
+		b.WriteString(lipgloss.NewStyle().Foreground(colorSuccess).Render("chưa发现问题"))
 		b.WriteString("\n")
 		return b.String()
 	}
 
 	criticals, warnings, infos := countSeverities(findings)
-	b.WriteString(titleStyle.Render("Phat hien"))
+	b.WriteString(titleStyle.Render("发现"))
 	b.WriteString(" ")
 	b.WriteString(dimStyle.Render(formatSeverityCounts(criticals, warnings, infos)))
 	b.WriteString("\n")
@@ -166,7 +166,7 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 
 	if len(report.Actions) > 0 {
 		b.WriteString("\n")
-		b.WriteString(titleStyle.Render("Hanh dong co the thuc hien"))
+		b.WriteString(titleStyle.Render("可thực thi动作"))
 		b.WriteString(" ")
 		b.WriteString(dimStyle.Render(fmt.Sprintf("(%d)", len(report.Actions))))
 		b.WriteString("\n")
@@ -194,13 +194,13 @@ func renderReportLoadingText(width int, startedAt time.Time) string {
 	hintStyle := lipgloss.NewStyle().Foreground(colorDim)
 
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("Dang tao bao cao chan doan"))
+	b.WriteString(titleStyle.Render("正在生成诊断报告"))
 	b.WriteString("\n\n")
-	b.WriteString(hintStyle.Render("Thoi gian bat dau " + formatReportTime(startedAt)))
+	b.WriteString(hintStyle.Render("bắt đầu时间 " + formatReportTime(startedAt)))
 	b.WriteString("\n\n")
-	b.WriteString(bodyStyle.Render(wrapText("Dang doc san pham output cua tieu thuyet hien tai va phan tich cac van de ve quy trinh, chat luong, quy hoach va ngu canh. Neu du an lon co the can vai giay.", width)))
+	b.WriteString(bodyStyle.Render(wrapText("正在đọchiện tại小说 output 产物并分析流程,质量,规划和上下文问题.项目较大时可能cần几秒.", width)))
 	b.WriteString("\n\n")
-	b.WriteString(hintStyle.Render("Esc co the dong ban truoc, phan tich nen hoan thanh o nen sau lan mo tiep theo se tao lai."))
+	b.WriteString(hintStyle.Render("Esc 可先đóng面板，sau台分析hoàn thànhsau下次mở会重新生成."))
 	return b.String()
 }
 
@@ -294,7 +294,7 @@ func formatSeverityCounts(c, w, i int) string {
 	return "(" + strings.Join(parts, " / ") + ")"
 }
 
-// wrapText thuc hien ngat dong don cho van ban dai.
+// wrapText 对长văn bản做简单换行.
 func wrapText(s string, maxWidth int) string {
 	if maxWidth <= 0 || lipgloss.Width(s) <= maxWidth {
 		return s
@@ -323,7 +323,7 @@ func renderReportModal(width, height int, state *reportState) string {
 
 	contentW := paddedModalContentWidth(boxW)
 
-	// Neu kich thuoc viewport thay doi, cap nhat
+	// 如果 viewport 尺寸变化了，cập nhật
 	if state.viewport.Width != contentW {
 		state.viewport.Width = contentW
 		state.viewport.Height = boxH - 4
@@ -338,8 +338,8 @@ func renderReportModal(width, height int, state *reportState) string {
 	modal := renderPaddedModalFrame(
 		boxW,
 		boxH,
-		"Bao cao chan doan",
-		"  Len/Xuong Cuon · Esc Dong",
+		"诊断报告",
+		"  ↑↓ 滚动 · Esc đóng",
 		strings.Split(state.viewport.View(), "\n"),
 	)
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, modal)

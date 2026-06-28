@@ -1,6 +1,6 @@
 package domain
 
-// TimelineEvent sự kiện dòng thời gian.
+// TimelineEvent 时间线sự kiện.
 type TimelineEvent struct {
 	Chapter    int      `json:"chapter"`
 	Time       string   `json:"time"`
@@ -8,7 +8,7 @@ type TimelineEvent struct {
 	Characters []string `json:"characters,omitempty"`
 }
 
-// ForeshadowEntry mục tiền oán.
+// ForeshadowEntry tiềm ẩn条目.
 type ForeshadowEntry struct {
 	ID          string `json:"id"`
 	Description string `json:"description"`
@@ -17,14 +17,14 @@ type ForeshadowEntry struct {
 	ResolvedAt  int    `json:"resolved_at,omitempty"`
 }
 
-// ForeshadowUpdate thao tác gia tăng tiền oán.
+// ForeshadowUpdate tiềm ẩn增量操作.
 type ForeshadowUpdate struct {
 	ID          string `json:"id"`
 	Action      string `json:"action"` // plant / advance / resolve
 	Description string `json:"description,omitempty"`
 }
 
-// RelationshipEntry mục quan hệ nhân vật.
+// RelationshipEntry 人物quan hệ条目.
 type RelationshipEntry struct {
 	CharacterA string `json:"character_a"`
 	CharacterB string `json:"character_b"`
@@ -32,38 +32,38 @@ type RelationshipEntry struct {
 	Chapter    int    `json:"chapter"`
 }
 
-// ConsistencyIssue vấn đề nhất quán.
+// ConsistencyIssue 一致性问题.
 type ConsistencyIssue struct {
 	Type        string `json:"type"`     // consistency / character / pacing / continuity / foreshadow / hook / aesthetic
 	Severity    string `json:"severity"` // critical / error / warning
 	Description string `json:"description"`
-	Evidence    string `json:"evidence,omitempty"` // Chứng cứ: đoạn văn gốc, tình tiết cụ thể hoặc dữ liệu trạng thái
+	Evidence    string `json:"evidence,omitempty"` // 证据:原文片段,具体情节或trạng tháidữ liệu
 	Suggestion  string `json:"suggestion,omitempty"`
 }
 
-// DimensionScore điểm đánh giá theo từng chiều.
+// DimensionScore 单维度评审评分.
 type DimensionScore struct {
 	Dimension string `json:"dimension"`         // consistency / character / pacing / continuity / foreshadow / hook / aesthetic
 	Score     int    `json:"score"`             // 0-100
 	Verdict   string `json:"verdict"`           // pass / warning / fail
-	Comment   string `json:"comment,omitempty"` // Kết luận tóm tắt của chiều đó
+	Comment   string `json:"comment,omitempty"` // 该维度简要结论
 }
 
-// ReviewEntry mục đánh giá của Editor.
+// ReviewEntry Editor xem xét条目.
 type ReviewEntry struct {
 	Chapter          int                `json:"chapter"`
 	Scope            string             `json:"scope"` // chapter / global / arc
 	Issues           []ConsistencyIssue `json:"issues"`
-	Dimensions       []DimensionScore   `json:"dimensions,omitempty"`      // Điểm theo từng chiều
+	Dimensions       []DimensionScore   `json:"dimensions,omitempty"`      // 分维度评分
 	ContractStatus   string             `json:"contract_status,omitempty"` // met / partial / missed
-	ContractMisses   []string           `json:"contract_misses,omitempty"` // Mục contract chưa đạt
-	ContractNotes    string             `json:"contract_notes,omitempty"`  // Tóm tắt tình hình thực hiện contract
+	ContractMisses   []string           `json:"contract_misses,omitempty"` // chưa达成 contract 条目
+	ContractNotes    string             `json:"contract_notes,omitempty"`  // 对 contract 履行情况简述
 	Verdict          string             `json:"verdict"`                   // accept / polish / rewrite
 	Summary          string             `json:"summary"`
-	AffectedChapters []int              `json:"affected_chapters,omitempty"` // Số chương cần viết lại/trang điểm
+	AffectedChapters []int              `json:"affected_chapters,omitempty"` // cần重写/打磨chương号
 }
 
-// CriticalCount trả về số vấn đề cấp critical.
+// CriticalCount trả về critical 级别问题数量.
 func (r *ReviewEntry) CriticalCount() int {
 	n := 0
 	for _, issue := range r.Issues {
@@ -74,7 +74,7 @@ func (r *ReviewEntry) CriticalCount() int {
 	return n
 }
 
-// ErrorCount trả về số vấn đề cấp error.
+// ErrorCount trả về error 级别问题数量.
 func (r *ReviewEntry) ErrorCount() int {
 	n := 0
 	for _, issue := range r.Issues {
@@ -85,7 +85,7 @@ func (r *ReviewEntry) ErrorCount() int {
 	return n
 }
 
-// Dimension trả về điểm của chiều chỉ định; không tồn tại trả về nil.
+// Dimension trả về指定维度评分;không存在则trả về nil.
 func (r *ReviewEntry) Dimension(name string) *DimensionScore {
 	if r == nil {
 		return nil

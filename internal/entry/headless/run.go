@@ -6,14 +6,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/assets"
-	"github.com/ainovel-vi/ainovel-cli/internal/bootstrap"
-	"github.com/ainovel-vi/ainovel-cli/internal/diag"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/entry/startup"
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
-	"github.com/ainovel-vi/ainovel-cli/internal/logger"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/assets"
+	"github.com/voocel/ainovel-cli/internal/bootstrap"
+	"github.com/voocel/ainovel-cli/internal/diag"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/entry/startup"
+	"github.com/voocel/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/logger"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 type Options struct {
@@ -23,9 +23,9 @@ type Options struct {
 	Stderr io.Writer
 }
 
-// Run chạy nhân phiên ở chế độ không giao diện, trực tiếp tiêu thụ sự kiện Engine và xuất luồng.
-// Tương lai nếu thêm phương thức khởi động chia sẻ như “tiếp tục tiểu thuyết đã có”, không nên chất thẳng vào đây,
-// mà nên trước tiên đặt vào internal/entry/startup, rồi do đầu vào headless gọi.
+// Run 以không có界面模式运行会话内核，直接消费 Engine sự kiệnvới流式xuất.
+// chưa来若新增“续写đã有小说”等共享khởi động方式，không应直接堆到这里，
+// 而应先落到 internal/entry/startup，再由 headless 入口调用.
 func Run(cfg bootstrap.Config, bundle assets.Bundle, opts Options) error {
 	stdout := opts.Stdout
 	if stdout == nil {
@@ -48,8 +48,8 @@ func Run(cfg bootstrap.Config, bundle assets.Bundle, opts Options) error {
 	cleanup := logger.SetupFile(eng.Dir(), "headless.log", false)
 	defer cleanup()
 	defer eng.Close()
-	// Khi chạy kết thúc / lỗi trả về lưu một bản chẩn đoán ẩn danh, tiện cho người dùng headless dán vào issue.
-	// (Tiến trình treo do kill bên ngoài không qua defer, vẫn cần /diag thủ công trong TUI.)
+	// 运行kết thúc / 出错trả về时落一份脱敏诊断，方便 headless 用户贴 issue.
+	// （bên ngoài kill 挂死không走 defer，仍需在 TUI 里手动 /diag.）
 	defer func() { _, _ = diag.Export(store.NewStore(eng.Dir())) }()
 
 	prompt := strings.TrimSpace(opts.Prompt)
@@ -63,7 +63,7 @@ func Run(cfg bootstrap.Config, bundle assets.Bundle, opts Options) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(stderr, "headless khoi dong: %s\n", eng.Dir())
+		fmt.Fprintf(stderr, "headless khởi động: %s\n", eng.Dir())
 		if err := eng.StartPrepared(plan.StartPrompt); err != nil {
 			return err
 		}
@@ -81,9 +81,9 @@ func Run(cfg bootstrap.Config, bundle assets.Bundle, opts Options) error {
 			return err
 		}
 		if label == "" {
-			return fmt.Errorf("headless che do can --prompt, hoac thu muc dau ra %q da co phien khoi phuc", eng.Dir())
+			return fmt.Errorf("headless 模式cần --prompt，或xuấtthư mục %q 下đã有可khôi phục会话", eng.Dir())
 		}
-		fmt.Fprintf(stderr, "headless khoi phuc: %s (%s)\n", eng.Dir(), label)
+		fmt.Fprintf(stderr, "headless khôi phục: %s (%s)\n", eng.Dir(), label)
 		return consume(eng, stdout, stderr, roundHasContent)
 	}
 

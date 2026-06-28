@@ -4,18 +4,18 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// Ngưỡng phát hiện Runtime.
+// 运行时检测阈值.
 const (
-	repeatCritical = 8 // Trùng gần cuối đạt số lần này nâng lên critical
-	streamIdleWarn = 3 // Ngưỡng cảnh báo tích lũy stream_idle
+	repeatCritical = 8 // 近端lặp lại达到此次数升为 critical
+	streamIdleWarn = 3 // stream_idle 累计告警阈值
 )
 
-// RuntimeRuleFunc là chữ ký thống nhất của quy tắc chẩn đoán Runtime (tương ứng với RuleFunc phía sáng tác).
-// Tham số vào là RuntimeCapture sau khi ẩn danh tổng hợp, sinh Finding kiểu báo cáo——tất cả AutoNone,
-// chỉ chẩn đoán, không sinh Action (kỷ luật người quan sát, xem architecture.md §2.3).
+// RuntimeRuleFunc 是运行时诊断规则统一签名（对应创作侧 RuleFunc）.
+// 入参是脱敏聚合sau RuntimeCapture，产出报告型 Finding——全部 AutoNone，
+// 只诊断,không产 Action（观察者纪律，见 architecture.md §2.3）.
 type RuntimeRuleFunc func(rc *RuntimeCapture) []Finding
 
 var runtimeRules = []RuntimeRuleFunc{
@@ -24,7 +24,7 @@ var runtimeRules = []RuntimeRuleFunc{
 	streamIdleStorm,
 }
 
-// runtimeFindings chạy tất cả quy tắc Runtime.
+// runtimeFindings 跑全部运行时规则.
 func runtimeFindings(rc *RuntimeCapture) []Finding {
 	var out []Finding
 	for _, rule := range runtimeRules {
@@ -33,9 +33,9 @@ func runtimeFindings(rc *RuntimeCapture) []Finding {
 	return out
 }
 
-// Diagnose là đầu vào chẩn đoán hoàn chỉnh /diag: chẩn đoán sáng tác + tín hiệu Runtime + phát hiện Runtime,
-// trả về Report đã hợp nhất và RuntimeCapture gốc (dùng lại khi xuất, tránh chụp lại).
-// Finding Runtime chỉ đưa vào Findings để hiển thị, không đổi Actions——giữ thuần quan sát.
+// Diagnose 是 /diag 完整诊断入口:创作诊断 + 运行时tín hiệu + 运行时检测，
+// trả về合并sau Report với原始 RuntimeCapture（供导出复用，避免lặp lại抓取）.
+// 运行时 Finding 仅并入 Findings 供展示，không改 Actions——保持纯观察.
 func Diagnose(s *store.Store) (Report, RuntimeCapture) {
 	rep := Analyze(s)
 	rc := CaptureRuntime(s)
@@ -44,10 +44,9 @@ func Diagnose(s *store.Store) (Report, RuntimeCapture) {
 	return rep, rc
 }
 
-// repeatedErrors chỉ phán "lỗi/ tham số không hợp lệ xuất hiện lặp lại gần cuối" thành Finding.
-// Không đụng trùng công cụ bình thường——subagent/novel_context/read_chapter v.v. trong chạy dài
-// tự nhiên tần suất cao, số lần tích lũy không phải tín hiệu vòng lặp; "lặp lại mà không tiến" thật
-// do stuckStep bao trùm.
+// repeatedErrors 只把"近端反复出现lỗi / tham sốkhông có效"判成 Finding.
+// không碰普通công cụlặp lại——subagent/novel_context/read_chapter 等在长跑里天然
+// 高频，累计次数không是vòng lặptín hiệu;真正"反复而không推进"由 stuckStep 兜住.
 func repeatedErrors(rc *RuntimeCapture) []Finding {
 	var out []Finding
 	for _, r := range rc.Repeats {
@@ -55,14 +54,14 @@ func repeatedErrors(rc *RuntimeCapture) []Finding {
 		switch {
 		case strings.Contains(r.Sig, " · err: "):
 			rule = "RepeatedToolError"
-			title = "Công cụ lặp lại cùng lỗi"
-			sugg = "Cùng công cụ gần cuối lặp trả lại cùng lỗi, đa phần là tham số mô hình không hợp lệ hoặc contr công cụ không khớp; kiểm tra xác thực công cụ agentcore / quy ước tham số prompt (xem #34)."
+			title = "công cụ反复报同一lỗi"
+			sugg = "近端同一công cụ反复trả về同一lỗi，多为modeltham sốkhông合规或công cụ契约không符;查 agentcore công cụ校验 / prompt tham số约定（参见 #34）."
 		case strings.Contains(r.Sig, "(args invalid)"):
 			rule = "ArgsInvalidLoop"
-			title = "Tham số lặp lại không thể phân tích"
-			sugg = "Tham số mô hình gửi đến không thể phân tích lại tiếp tục thử lại; xem agentcore có chuyển đổi mạnh lỏng lẻo cho loại đó chưa (xem #34)."
+			title = "tham số反复không có法解析"
+			sugg = "model发来tham sốkhông có法解析却không断thử lại;看 agentcore 是否对该kiểu做了宽松强转（参见 #34）."
 		default:
-			continue // Trùng công cụ bình thường không sinh Finding
+			continue // 普通công cụlặp lạikhông产 Finding
 		}
 		sev := SevWarning
 		if r.Count >= repeatCritical {
@@ -83,7 +82,7 @@ func repeatedErrors(rc *RuntimeCapture) []Finding {
 	return out
 }
 
-// stuckStep phát hiện checkpoint liên tiếp dừng ở cùng step.
+// stuckStep 检测 checkpoint 连续停在同一 step.
 func stuckStep(rc *RuntimeCapture) []Finding {
 	if rc.StuckStep == "" {
 		return nil
@@ -99,13 +98,13 @@ func stuckStep(rc *RuntimeCapture) []Finding {
 		Confidence: ConfHigh,
 		AutoLevel:  AutoNone,
 		Target:     "runtime.flow",
-		Title:      "Checkpoint dừng đọng ở cùng step",
-		Evidence:   fmt.Sprintf("Liên tiếp dừng ở `%s` ×%d", rc.StuckStep, rc.StuckCount),
-		Suggestion: "Cùng step viết lại nhiều lần mà không thúc đẩy; kết hợp chữ ký trùng lặp phía trên để định vị tiểu tác tử nào bị kẹt.",
+		Title:      "checkpoint 停滞在同一 step",
+		Evidence:   fmt.Sprintf("连续停在 `%s` ×%d", rc.StuckStep, rc.StuckCount),
+		Suggestion: "同一 step 反复ghi而không推进;结合上面lặp lại签名定位是哪个子代理卡住.",
 	}}
 }
 
-// streamIdleStorm phát hiện gián đoạn streaming thường xuyên (#32).
+// streamIdleStorm 检测流式trong断频发（#32）.
 func streamIdleStorm(rc *RuntimeCapture) []Finding {
 	n := rc.LogKinds["stream_idle"]
 	if n < streamIdleWarn {
@@ -118,8 +117,8 @@ func streamIdleStorm(rc *RuntimeCapture) []Finding {
 		Confidence: ConfHigh,
 		AutoLevel:  AutoNone,
 		Target:     "runtime.provider",
-		Title:      "Gián đoạn streaming thường xuyên (stream_idle)",
+		Title:      "流式trong断频发（stream_idle）",
 		Evidence:   fmt.Sprintf("stream_idle ×%d", n),
-		Suggestion: "Thượng du lâu không trả lời token bị watchdog nhầm giết; mô hình suy nghĩ chậm tăng streamIdleTimeout, hoặc kiểm tra ổn định kết nối provider (xem #32).",
+		Suggestion: "上游长时间không吐 token được watchdog 误杀;慢思考model调大 streamIdleTimeout，或排查 provider 连接稳定性（参见 #32）.",
 	}}
 }

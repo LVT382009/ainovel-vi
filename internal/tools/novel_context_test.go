@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/rules"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/rules"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 func TestContextToolInjectsStyleStats(t *testing.T) {
@@ -21,7 +21,7 @@ func TestContextToolInjectsStyleStats(t *testing.T) {
 	}
 
 	progress := &domain.Progress{TotalChapters: 10}
-	body := "# Chuong N\nHắn khong phai do du, ma la so hai. Lang im vai nhịp. Nhu mot tia sáng. Man dem buong xuong.\nHan bo di."
+	body := "# 第N章\n他không是迟疑，而是恐惧.沉默了几息.像一道光.\n夜色落下.\n他走了."
 	for ch := 1; ch <= 6; ch++ {
 		if err := st.Drafts.SaveFinalChapter(ch, body); err != nil {
 			t.Fatalf("SaveFinalChapter: %v", err)
@@ -116,7 +116,7 @@ func TestContextToolReportsWarningsForCorruptedState(t *testing.T) {
 	if !containsWarning(payload.Warnings, "progress") {
 		t.Fatalf("expected progress warning, got %v", payload.Warnings)
 	}
-	if !strings.Contains(payload.Summary, "Canh bao:") {
+	if !strings.Contains(payload.Summary, "告警:") {
 		t.Fatalf("expected loading summary to contain warning count, got %q", payload.Summary)
 	}
 }
@@ -136,54 +136,54 @@ func TestContextToolChapterModeIncludesWorkingAndReferenceFields(t *testing.T) {
 	if err := s.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	if err := s.Outline.SavePremise(`## De tai va sac dieu
-Thieu nien truong thanh, thien ve căng thang ap buc.
+	if err := s.Outline.SavePremise(`## 题材和基调
+少年成长，偏紧张压迫。
 
-## Dinh vi de tai
-Thieu nien thang cap dong
+## 题材定位
+少年升级流
 
-## Xung dot cot loi
-Nhan vat chinh phai song sot trong canh tranh tong mon.
+## 核心冲突
+主角必须在宗门竞争中活下来。
 
-## Muc tieu nhan vat chinh
-Vao noi mon.
+## 主角目标
+进入内门。
 
-## Huong ket cuc
-Tro thanh nguoi choi co thuc su.
+## 终局方向
+成为真正的执棋者。
 
-## Khu vuc cam viet
-Khong tien lo su that ve su ton truoc han.
+## 写作禁区
+不提前揭露师尊真相。
 
-## Diem ban khac biet
-Ke yeu nghich tap.
+## 差异化卖点
+弱者逆袭。
 
-## Moc cau khac biet
-Moi giai doan deu phai doi truong thanh bang cai gia cao hon.
+## 差异化钩子
+每阶段都要用更高代价换成长。
 
-## Loi hua cot loi can thuc hien
-Lien tuc thuc hien nguy co va dot pha.
+## 核心兑现承诺
+持续兑现危机与突破。
 
-## Dong co cau chuyen
-Thu luyen, tranh gianh tai nguyen va thang cap than phan cung thuc day.
+## 故事引擎
+试炼、资源争夺与身份升级共同推进。
 
-## Buoc ngoat giua truyen
-Nhan vat chinh buoc phai chuyen sang mot lo trinh tu hanh khac.
+## 中段转折
+主角被迫转向另一条修行路线。
 `); err != nil {
 		t.Fatalf("SavePremise: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-{Chapter: 1, Title: "Nhap mon", CoreEvent: "Nhan vat chinh gia nhap tong mon", Scenes: []string{"Bai su", "Lap the"}},
-{Chapter: 2, Title: "Thu luyen", CoreEvent: "Tham gia thu luyen ngoai mon", Scenes: []string{"Tap hop", "Xuat phat"}},
+		{Chapter: 1, Title: "入门", CoreEvent: "主角进入宗门", Scenes: []string{"拜师", "立誓"}},
+		{Chapter: 2, Title: "试炼", CoreEvent: "参加外门试炼", Scenes: []string{"集合", "出发"}},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
 	if err := s.Characters.Save([]domain.Character{
-{Name: "Lam Nghien", Role: "Nhan vat chinh", Description: "Tu si thieu nien", Arc: "Truong thanh", Traits: []string{"Lanh lung"}},
+		{Name: "林砚", Role: "主角", Description: "少年修士", Arc: "成长", Traits: []string{"冷静"}},
 	}); err != nil {
 		t.Fatalf("SaveCharacters: %v", err)
 	}
 	if err := s.World.SaveWorldRules([]domain.WorldRule{
-{Category: "magic", Rule: "Linh khi co the luyen hoa", Boundary: "Pham nhan khong the truc tiep dieu khien"},
+		{Category: "magic", Rule: "灵气可以炼化", Boundary: "凡人không可直接驾驭"},
 	}); err != nil {
 		t.Fatalf("SaveWorldRules: %v", err)
 	}
@@ -192,24 +192,24 @@ Nhan vat chinh buoc phai chuyen sang mot lo trinh tu hanh khac.
 	}
 	if err := s.Summaries.SaveSummary(domain.ChapterSummary{
 		Chapter:    1,
-Summary:    "Nhan vat chinh bai nhap tong mon, xac lap muc tieu.",
-Characters: []string{"Lam Nghien"},
-KeyEvents:  []string{"Bai su"},
+		Summary:    "主角拜入宗门，确立目标.",
+		Characters: []string{"林砚"},
+		KeyEvents:  []string{"拜师"},
 	}); err != nil {
 		t.Fatalf("SaveSummary: %v", err)
 	}
-if err := s.Drafts.SaveFinalChapter(1, "Cuoi phan chinh chuong 1, de lai tiem an thu luyen."); err != nil {
+	if err := s.Drafts.SaveFinalChapter(1, "第一章正文结尾，留下试炼悬念."); err != nil {
 		t.Fatalf("SaveFinalChapter: %v", err)
 	}
 	if err := s.Drafts.SaveChapterPlan(domain.ChapterPlan{
 		Chapter: 2,
-Title:   "Thu luyen",
-Goal:    "Vuot qua cua dau tien",
+		Title:   "试炼",
+		Goal:    "通过第一关",
 		Contract: domain.ChapterContract{
-RequiredBeats:    []string{"Phai de nhan vat chinh vuot qua cua dau tien", "Phai gieo loi moi thu luyen noi mon"},
-ForbiddenMoves:   []string{"Khong duoc tiet lo than phan that cua su ton truoc han"},
-ContinuityChecks: []string{"Vet thuong cu canh tay trai nhan vat chinh van chua hoi phuc"},
-EvaluationFocus:  []string{"Kiem tra trong tam nhip thu luyen co bi keo dai khong"},
+			RequiredBeats:    []string{"phải让主角通过第一关", "phải埋下内门试炼邀请"},
+			ForbiddenMoves:   []string{"không能提trước揭露师尊真实身份"},
+			ContinuityChecks: []string{"主角左臂旧伤仍chưa痊愈"},
+			EvaluationFocus:  []string{"重点kiểm tra试炼节奏是否拖沓"},
 		},
 	}); err != nil {
 		t.Fatalf("SaveChapterPlan: %v", err)
@@ -217,7 +217,7 @@ EvaluationFocus:  []string{"Kiem tra trong tam nhip thu luyen co bi keo dai khon
 	if err := s.World.SaveStyleRules(domain.WritingStyleRules{
 		Volume: 1,
 		Arc:    1,
-Prose:  []string{"Ke chuyen giu kim che"},
+		Prose:  []string{"叙述保持克制"},
 	}); err != nil {
 		t.Fatalf("SaveStyleRules: %v", err)
 	}
@@ -226,9 +226,9 @@ Prose:  []string{"Ke chuyen giu kim che"},
 	}
 
 	tool := NewContextTool(s, References{
-Consistency:      "Kiem tra nhat quan",
-HookTechniques:   "Ky thuat moc cau",
-QualityChecklist: "Danh sach chat luong",
+		Consistency:      "一致性kiểm tra",
+		HookTechniques:   "钩子技巧",
+		QualityChecklist: "质量清单",
 	}, "default", rules.LoadOptions{})
 	args, err := json.Marshal(map[string]any{"chapter": 2})
 	if err != nil {
@@ -276,86 +276,86 @@ func TestContextToolArchitectModeIncludesPlanningAndFoundation(t *testing.T) {
 	if err := s.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	if err := s.Outline.SavePremise(`## De tai va sac dieu
-Quan tuong mau hiem, thien ve su thi lanh lung.
+	if err := s.Outline.SavePremise(`## 题材和基调
+群像冒险，偏冷峻史诗。
 
-## Dinh vi de tai
-Quan tuong truong thien mau hiem
+## 题材定位
+群像长篇冒险
 
-## Xung dot cot loi
-Moi nguoi phai tim trat tu moi trong trat tu cu khong ngung mat kiem soat.
+## 核心冲突
+众人必须在不断失控的旧秩序中寻找新秩序。
 
-## Muc tieu nhan vat chinh
-Den toi loi su that.
+## 主角目标
+抵达真相核心。
 
-## Huong ket cuoc
-Ven man su that co xua va tai thiet trat tu.
+## 终局方向
+揭开古老真相并重建秩序。
 
-## Khu vuc cam viet
-Khong dua vao thiet dinh tu troi roi xuong de ket thuc.
+## 写作禁区
+不靠天降设定收尾。
 
-## Diem ban khac biet
-Thuc day moi quan he quan tuong.
+## 差异化卖点
+群像关系推进。
 
-## Moc cau khac biet
-Moi tap deu thay doi cau truc quan he doi nhom.
+## 差异化钩子
+每卷都改变队伍关系结构。
 
-## Loi hua cot loi can thuc hien
-Lien tuc cung cap phat hien, hy sinh va lua chon.
+## 核心兑现承诺
+持续提供发现、牺牲与选择。
 
-## Dong co cau chuyen
-Hanh trinh thuc day, dieu tra su that va quan he doi nhom cung van hanh.
+## 故事引擎
+旅途推进、真相调查与队伍关系共同驱动。
 
-## Tru chinh quan he/truong thanh
-Doi ngu tu khong tin tuong di den chia re roi tai to hop.
+## 关系/成长主线
+队伍从互不信任走向分裂再重组。
 
-## Lo trinh thang cap
-Tu su kien dia phuong di toi nguy co cap the gioi.
+## 升级路径
+从地方事件走向世界级危机。
 
-## Chuyen huong giua ky
-Su that khong phai ke thu, ma chinh trat tu co van de.
+## 中期转向
+真相并非敌人，而是秩序本身有问题。
 
-## Menh de ket cuoc
-Trat tu nen do ai dinh nghia.
+## 终局命题
+秩序应由谁定义。
 `); err != nil {
 		t.Fatalf("SavePremise: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-{Chapter: 1, Title: "Diem xuat phat", CoreEvent: "Hanh trinh bat dau"},
+		{Chapter: 1, Title: "起点", CoreEvent: "旅途bắt đầu"},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
 	if err := s.Characters.Save([]domain.Character{
-{Name: "Tham Dieu", Role: "Nhan vat chinh", Description: "Kiem khach lang bat", Arc: "Tim kiem su that", Traits: []string{"Nhay ben"}},
+		{Name: "沈曜", Role: "主角", Description: "流浪剑客", Arc: "寻找真相", Traits: []string{"敏锐"}},
 	}); err != nil {
 		t.Fatalf("SaveCharacters: %v", err)
 	}
 	if err := s.World.SaveWorldRules([]domain.WorldRule{
-{Category: "society", Rule: "Thanh bang san sat", Boundary: "Hoang quyen khong the truc tiep quan ly vung bien"},
+		{Category: "society", Rule: "城邦林立", Boundary: "皇权không可直辖边地"},
 	}); err != nil {
 		t.Fatalf("SaveWorldRules: %v", err)
 	}
 	if err := s.Outline.SaveLayeredOutline([]domain.VolumeOutline{
 		{
-			Index: 1, Title: "Tap mot", Theme: "Buoc len hanh trinh",
+			Index: 1, Title: "第一卷", Theme: "踏上旅途",
 			Arcs: []domain.ArcOutline{
-		{Index: 1, Title: "Khoi hanh", Goal: "Thanh lap doi ngu", Chapters: []domain.OutlineEntry{{Chapter: 1, Title: "Diem xuat phat"}}},
-		{Index: 2, Title: "Suong mu", Goal: "Tien gan bi mat", EstimatedChapters: 5},
+				{Index: 1, Title: "启程", Goal: "建立队伍", Chapters: []domain.OutlineEntry{{Chapter: 1, Title: "起点"}}},
+				{Index: 2, Title: "迷雾", Goal: "逼近秘密", EstimatedChapters: 5},
 			},
 		},
 	}); err != nil {
 		t.Fatalf("SaveLayeredOutline: %v", err)
 	}
 	if err := s.Outline.SaveCompass(domain.StoryCompass{
-		EndingDirection: "Ven man su that co xua",
-		EstimatedScale:  "Du kien 3 tap",
+		EndingDirection: "揭开古老真相",
+		EstimatedScale:  "预计 3 卷",
 	}); err != nil {
 		t.Fatalf("SaveCompass: %v", err)
 	}
 	if err := s.World.SaveStyleRules(domain.WritingStyleRules{
 		Volume: 1,
 		Arc:    1,
-		Prose:  []string{"Giu ve lanh lung tiet che"},
+		Prose:  []string{"保持冷峻节制"},
 	}); err != nil {
 		t.Fatalf("SaveStyleRules: %v", err)
 	}
@@ -364,9 +364,9 @@ Trat tu nen do ai dinh nghia.
 	}
 
 	tool := NewContextTool(s, References{
-		OutlineTemplate:   "Mau dai cuong",
-		CharacterTemplate: "Mau nhan vat",
-		LongformPlanning:  "Quy hoach truong thien",
+		OutlineTemplate:   "đại cương模板",
+		CharacterTemplate: "nhân vật模板",
+		LongformPlanning:  "长篇规划",
 	}, "default", rules.LoadOptions{})
 	args, err := json.Marshal(map[string]any{})
 	if err != nil {
@@ -416,7 +416,7 @@ func TestTrimByBudgetRemovesMirroredMemoryKeys(t *testing.T) {
 				"a": strings.Repeat("x", 200),
 				"b": strings.Repeat("y", 200),
 			},
-			"style_rules": []string{"Kim che"},
+			"style_rules": []string{"克制"},
 		},
 	}
 
@@ -441,8 +441,8 @@ func TestContextToolSelectedMemoryRecallsStoryThreadsAndReviewLessons(t *testing
 		t.Fatalf("Init: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-{Chapter: 1, Title: "Loi moi", CoreEvent: "Truong lao ngam dua loi moi thu luyen noi mon", Scenes: []string{"Mat dam", "De lai lenh thu luyen"}},
-{Chapter: 2, Title: "Dem truoc thu luyen", CoreEvent: "Lam Nghien chuan bi hoi dap loi moi thu luyen noi mon", Hook: "Ai dang thuc day thu luyen nay tu phia sau", Scenes: []string{"Sap xep manh moi", "Quyet dinh giu hen"}},
+		{Chapter: 1, Title: "邀约", CoreEvent: "长老暗trong给出内门试炼邀请", Scenes: []string{"密谈", "留下试炼令"}},
+		{Chapter: 2, Title: "试炼trước夜", CoreEvent: "林砚准备回应内门试炼邀请", Hook: "谁在背sau推动这场试炼", Scenes: []string{"整理线索", "决定赴约"}},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
@@ -450,23 +450,23 @@ func TestContextToolSelectedMemoryRecallsStoryThreadsAndReviewLessons(t *testing
 		t.Fatalf("InitProgress: %v", err)
 	}
 	if err := s.World.SaveForeshadowLedger([]domain.ForeshadowEntry{
-{ID: "trial_invite", Description: "Muc dich that cua loi moi thu luyen noi mon", PlantedAt: 1, Status: "planted"},
-{ID: "trial_mastermind", Description: "Ai dang thuc day thu luyen nay tu phia sau", PlantedAt: 1, Status: "planted"},
-		{ID: "trial_rules", Description: "Tan quyển bia van quy tac thu luyen", PlantedAt: 1, Status: "planted"},
-		{ID: "outer_disciple", Description: "Tranh chap no cu cua de tu ngoai mon", PlantedAt: 1, Status: "planted"},
-		{ID: "elder_token", Description: "Nguon goc lenh bai trong tay truong lao", PlantedAt: 1, Status: "planted"},
-		{ID: "hidden_gate", Description: "Duong ngam phia sau son mon", PlantedAt: 1, Status: "planted"},
-		{ID: "trial_bet", Description: "Nguoi thao tung dang sau ban cuoc thu luyen", PlantedAt: 1, Status: "planted"},
+		{ID: "trial_invite", Description: "内门试炼邀请真实目", PlantedAt: 1, Status: "planted"},
+		{ID: "trial_mastermind", Description: "谁在背sau推动这场试炼", PlantedAt: 1, Status: "planted"},
+		{ID: "trial_rules", Description: "试炼规则碑文残卷", PlantedAt: 1, Status: "planted"},
+		{ID: "outer_disciple", Description: "外门弟子旧债纠纷", PlantedAt: 1, Status: "planted"},
+		{ID: "elder_token", Description: "长老手trong令牌来历", PlantedAt: 1, Status: "planted"},
+		{ID: "hidden_gate", Description: "山门背sau隐藏通道", PlantedAt: 1, Status: "planted"},
+		{ID: "trial_bet", Description: "试炼盘口幕sau操盘人", PlantedAt: 1, Status: "planted"},
 	}); err != nil {
 		t.Fatalf("SaveForeshadowLedger: %v", err)
 	}
 	if err := s.Drafts.SaveChapterPlan(domain.ChapterPlan{
 		Chapter: 2,
-Title:   "Dem truoc thu luyen",
-		Goal:    "Quyet dinh co hoi dap loi moi hay khong",
+		Title:   "试炼trước夜",
+		Goal:    "决定是否回应邀请",
 		Contract: domain.ChapterContract{
-PayoffPoints: []string{"Hoi dap loi moi thu luyen noi mon"},
-			HookGoal:     "Nem ra ai dang thuc day thu luyen tu phia sau",
+			PayoffPoints: []string{"回应内门试炼邀请"},
+			HookGoal:     "抛出谁在背sau推动试炼",
 		},
 	}); err != nil {
 		t.Fatalf("SaveChapterPlan: %v", err)
@@ -475,11 +475,11 @@ PayoffPoints: []string{"Hoi dap loi moi thu luyen noi mon"},
 		Chapter:        1,
 		Scope:          "chapter",
 		Verdict:        "polish",
-		Summary:        "Tuyen chinh khoi dong xong, nhung tiem an chua du ro rang.",
+		Summary:        "主线khởi độnghoàn thành，但tiềm ẩnkhông够明确.",
 		ContractStatus: "partial",
-		ContractMisses: []string{"Chua ro rang gieo loi moi thu luyen noi mon"},
+		ContractMisses: []string{"chưa明确埋下内门试炼邀请"},
 		Issues: []domain.ConsistencyIssue{
-			{Type: "hook", Severity: "warning", Description: "Moc neo cuoi chuong chua du cu the"},
+			{Type: "hook", Severity: "warning", Description: "章末钩子không够具体"},
 		},
 	}); err != nil {
 		t.Fatalf("SaveReview: %v", err)
@@ -512,52 +512,52 @@ PayoffPoints: []string{"Hoi dap loi moi thu luyen noi mon"},
 	if len(payload.Selected.ReviewLessons) == 0 {
 		t.Fatal("expected review lesson recall items")
 	}
-	if !containsRecallSummary(payload.Selected.StoryThreads, "Loi moi thu luyen noi mon") {
+	if !containsRecallSummary(payload.Selected.StoryThreads, "内门试炼邀请") {
 		t.Fatalf("expected story thread recall to mention invite, got %+v", payload.Selected.StoryThreads)
 	}
-	if !containsRecallSummary(payload.Selected.StoryThreads, "Thuc day thu luyen nay") {
+	if !containsRecallSummary(payload.Selected.StoryThreads, "推动这场试炼") {
 		t.Fatalf("expected story thread recall to mention trial mastermind, got %+v", payload.Selected.StoryThreads)
 	}
-	if containsRecallSummary(payload.Selected.StoryThreads, "Tan quyển bia van quy tac thu luyen") {
+	if containsRecallSummary(payload.Selected.StoryThreads, "试炼规则碑文残卷") {
 		t.Fatalf("expected weak-overlap foreshadow to stay out, got %+v", payload.Selected.StoryThreads)
 	}
-	if containsRecallSummary(payload.Selected.StoryThreads, "De nghi xem lai chuong") {
+	if containsRecallSummary(payload.Selected.StoryThreads, "建议回看第") {
 		t.Fatalf("expected related_chapters not to be duplicated into story_threads, got %+v", payload.Selected.StoryThreads)
 	}
-	if !containsRecallSummary(payload.Selected.ReviewLessons, "contract thieu muc") {
+	if !containsRecallSummary(payload.Selected.ReviewLessons, "contract 漏项") {
 		t.Fatalf("expected review lesson recall to mention contract miss, got %+v", payload.Selected.ReviewLessons)
 	}
-	if !strings.Contains(payload.Summary, "Day truyen thu hoi:") || !strings.Contains(payload.Summary, "Xem xet thu hoi:") {
+	if !strings.Contains(payload.Summary, "线索召回:") || !strings.Contains(payload.Summary, "评审召回:") {
 		t.Fatalf("expected loading summary to report selected memory, got %q", payload.Summary)
 	}
 }
 
-// tiem an lau chua thu hoi ngay ca khi khong tuong quan voi tu khoa chuong hien tai, cung nen duoc dien tai theo tuoi vao story_threads——
-// day chinh la diem mu cua viec thu hoi theo tuong quan (day truyen treo co don qua lau nhung khong gap tu khoa o chuong nay).
-// tiem an vua trong (tuoi duoi nguong) khong nen bi nhan nham la "chua thu hoi".
+// 久挂chưathu hồitiềm ẩn即使vớihiện tại章关键词không có关，也应được账龄回填进 story_threads——
+// 这正是相关性召回盲区（独自悬挂太久,却没在本章撞上关键词那根线）.
+// 近期埋下tiềm ẩn（账龄 < 阈值）không应được误标为"chưathu hồi".
 func TestContextToolSelectedMemorySurfacesAgingForeshadow(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
 	if err := s.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	// chu de chuong hien tai khong lien quan den bat ky tiem an nao, dam bao thu hoi theo tuong quan la rong, chi con dien tai theo tuoi co hieu luc.
+	// hiện tại章主题với所有tiềm ẩn都không沾边，确保相关性召回为空，只剩账龄回填生效.
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-		{Chapter: 50, Title: "Dich benh", CoreEvent: "Lam Nghien cuu chua benh nhan dich tai y quan thanh nam", Scenes: []string{"Sao thuoc", "Phong toa pho phuong"}},
+		{Chapter: 50, Title: "瘟疫", CoreEvent: "林砚在城南医馆救治瘟疫病患", Scenes: []string{"熬药", "封锁街巷"}},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
 	if err := s.Progress.Init("test", 60); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	// 6 tiem an dat nguong thu hoi; 2 tiem an truoc tuoi ≥30 (lau chua thu hoi), 4 tiem an sau tuoi <30 (gan day).
+	// 6 条满足召回阈值;trước两条账龄 ≥30（久挂），sau四条账龄 <30（近期）.
 	if err := s.World.SaveForeshadowLedger([]domain.ForeshadowEntry{
-		{ID: "ancient_seal", Description: "Khe nut phong an thuong co", PlantedAt: 3, Status: "planted"},
-		{ID: "lost_bloodline", Description: "Nguon goc huyet mach that lac cua nhan vat chinh", PlantedAt: 5, Status: "advanced"},
-		{ID: "market_feud", Description: "Cai va o cho dem qua", PlantedAt: 47, Status: "planted"},
-		{ID: "rumor_a", Description: "Tin van gan day A", PlantedAt: 48, Status: "planted"},
-		{ID: "rumor_b", Description: "Tin van gan day B", PlantedAt: 48, Status: "planted"},
-		{ID: "rumor_c", Description: "Tin van gan day C", PlantedAt: 49, Status: "planted"},
+		{ID: "ancient_seal", Description: "上古封印裂隙", PlantedAt: 3, Status: "planted"},
+		{ID: "lost_bloodline", Description: "主角失落血脉来历", PlantedAt: 5, Status: "advanced"},
+		{ID: "market_feud", Description: "昨夜集市口角", PlantedAt: 47, Status: "planted"},
+		{ID: "rumor_a", Description: "近日传闻甲", PlantedAt: 48, Status: "planted"},
+		{ID: "rumor_b", Description: "近日传闻乙", PlantedAt: 48, Status: "planted"},
+		{ID: "rumor_c", Description: "近日传闻丙", PlantedAt: 49, Status: "planted"},
 	}); err != nil {
 		t.Fatalf("SaveForeshadowLedger: %v", err)
 	}
@@ -581,18 +581,18 @@ func TestContextToolSelectedMemorySurfacesAgingForeshadow(t *testing.T) {
 		t.Fatalf("Unmarshal: %v", err)
 	}
 
-	// Hai tiem an treo lau nen duoc dien lai, kem danh dau tuoi "chua thu hoi".
-	if !containsRecallSummary(payload.Selected.StoryThreads, "Khe nut phong an thuong co") {
+	// 两条久挂tiềm ẩn应được回填，且带"chưathu hồi"账龄标注.
+	if !containsRecallSummary(payload.Selected.StoryThreads, "上古封印裂隙") {
 		t.Fatalf("expected aging foreshadow to surface despite no relevance, got %+v", payload.Selected.StoryThreads)
 	}
-	if !containsRecallSummary(payload.Selected.StoryThreads, "Huyet mach that lac") {
+	if !containsRecallSummary(payload.Selected.StoryThreads, "失落血脉") {
 		t.Fatalf("expected second aging foreshadow to surface, got %+v", payload.Selected.StoryThreads)
 	}
-	if !containsRecallSummary(payload.Selected.StoryThreads, "chua thu hoi") {
+	if !containsRecallSummary(payload.Selected.StoryThreads, "chưathu hồi") {
 		t.Fatalf("expected aging item to carry overdue annotation, got %+v", payload.Selected.StoryThreads)
 	}
-	// tiem an gan day (tuoi <30 va khong tuong quan) khong nen duoc dien lai.
-	if containsRecallSummary(payload.Selected.StoryThreads, "Cai va o cho dem qua") {
+	// 近期tiềm ẩn（账龄 <30 且không相关）không应được回填.
+	if containsRecallSummary(payload.Selected.StoryThreads, "昨夜集市口角") {
 		t.Fatalf("recent foreshadow must not be labeled overdue, got %+v", payload.Selected.StoryThreads)
 	}
 }
@@ -604,8 +604,8 @@ func TestContextToolSelectedMemoryIncludesGlobalReviewLessons(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-		{Chapter: 1, Title: "Khoi dau", CoreEvent: "Cau chuyen bat dau"},
-		{Chapter: 2, Title: "Thuc day", CoreEvent: "Tru chinh tiep tuc thuc day"},
+		{Chapter: 1, Title: "开端", CoreEvent: "nên事bắt đầu"},
+		{Chapter: 2, Title: "推进", CoreEvent: "主线继续推进"},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
@@ -616,9 +616,9 @@ func TestContextToolSelectedMemoryIncludesGlobalReviewLessons(t *testing.T) {
 		Chapter: 1,
 		Scope:   "global",
 		Verdict: "polish",
-		Summary: "Thuc day toan cuc dat chuan, nhung bieu dat muc tieu nhan vat van chua du on dinh.",
+		Summary: "全局推进合格，但nhân vật目标表达还không够稳定.",
 		Issues: []domain.ConsistencyIssue{
-			{Type: "character", Severity: "warning", Description: "bieu dat muc tieu nhan vat chinh chua du on dinh"},
+			{Type: "character", Severity: "warning", Description: "主角目标表达không够稳定"},
 		},
 	}); err != nil {
 		t.Fatalf("SaveReview(global): %v", err)
@@ -642,7 +642,7 @@ func TestContextToolSelectedMemoryIncludesGlobalReviewLessons(t *testing.T) {
 	if err := json.Unmarshal(result, &payload); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
-	if !containsRecallSummary(payload.Selected.ReviewLessons, "bieu dat muc tieu nhan vat chinh chua du on dinh") {
+	if !containsRecallSummary(payload.Selected.ReviewLessons, "主角目标表达không够稳定") {
 		t.Fatalf("expected global review lesson to be recalled, got %+v", payload.Selected.ReviewLessons)
 	}
 }
@@ -654,8 +654,8 @@ func TestContextToolKeepsFullForeshadowWhenRecallNotTriggered(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-		{Chapter: 1, Title: "Khoi the", CoreEvent: "Cau chuyen khoi the"},
-		{Chapter: 2, Title: "Thuc day", CoreEvent: "Tiep tuc thuc day"},
+		{Chapter: 1, Title: "起势", CoreEvent: "nên事起势"},
+		{Chapter: 2, Title: "推进", CoreEvent: "继续推进"},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
@@ -663,8 +663,8 @@ func TestContextToolKeepsFullForeshadowWhenRecallNotTriggered(t *testing.T) {
 		t.Fatalf("InitProgress: %v", err)
 	}
 	if err := s.World.SaveForeshadowLedger([]domain.ForeshadowEntry{
-		{ID: "small_1", Description: "tiem an nho thu nhat", PlantedAt: 1, Status: "planted"},
-		{ID: "small_2", Description: "tiem an nho thu hai", PlantedAt: 1, Status: "planted"},
+		{ID: "small_1", Description: "第一条小tiềm ẩn", PlantedAt: 1, Status: "planted"},
+		{ID: "small_2", Description: "第二条小tiềm ẩn", PlantedAt: 1, Status: "planted"},
 	}); err != nil {
 		t.Fatalf("SaveForeshadowLedger: %v", err)
 	}
@@ -698,8 +698,8 @@ func TestContextToolFallsBackToFullForeshadowWhenSelectionIsTooSparse(t *testing
 		t.Fatalf("Init: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-		{Chapter: 1, Title: "Loi moi", CoreEvent: "Truong lao ngam dua loi moi thu luyen noi mon"},
-		{Chapter: 2, Title: "Dem truoc thu luyen", CoreEvent: "Lam Nghien chuan bi hoi dap loi moi thu luyen noi mon", Scenes: []string{"Sap xep manh moi", "Quyet dinh giu hen"}},
+		{Chapter: 1, Title: "邀约", CoreEvent: "长老暗trong给出内门试炼邀请"},
+		{Chapter: 2, Title: "试炼trước夜", CoreEvent: "林砚准备回应内门试炼邀请", Scenes: []string{"整理线索", "决定赴约"}},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
@@ -707,12 +707,12 @@ func TestContextToolFallsBackToFullForeshadowWhenSelectionIsTooSparse(t *testing
 		t.Fatalf("InitProgress: %v", err)
 	}
 	if err := s.World.SaveForeshadowLedger([]domain.ForeshadowEntry{
-{ID: "trial_invite", Description: "Muc dich that cua loi moi thu luyen noi mon", PlantedAt: 1, Status: "planted"},
-		{ID: "trial_rules", Description: "Tan quyển bia van quy tac thu luyen", PlantedAt: 1, Status: "planted"},
-		{ID: "outer_disciple", Description: "Tranh chap no cu cua de tu ngoai mon", PlantedAt: 1, Status: "planted"},
-		{ID: "elder_token", Description: "Nguon goc lenh bai trong tay truong lao", PlantedAt: 1, Status: "planted"},
-		{ID: "hidden_gate", Description: "Duong ngam phia sau son mon", PlantedAt: 1, Status: "planted"},
-		{ID: "trial_bet", Description: "Nguoi thao tung dang sau ban cuoc thu luyen", PlantedAt: 1, Status: "planted"},
+		{ID: "trial_invite", Description: "内门试炼邀请真实目", PlantedAt: 1, Status: "planted"},
+		{ID: "trial_rules", Description: "试炼规则碑文残卷", PlantedAt: 1, Status: "planted"},
+		{ID: "outer_disciple", Description: "外门弟子旧债纠纷", PlantedAt: 1, Status: "planted"},
+		{ID: "elder_token", Description: "长老手trong令牌来历", PlantedAt: 1, Status: "planted"},
+		{ID: "hidden_gate", Description: "山门背sau隐藏通道", PlantedAt: 1, Status: "planted"},
+		{ID: "trial_bet", Description: "试炼盘口幕sau操盘人", PlantedAt: 1, Status: "planted"},
 	}); err != nil {
 		t.Fatalf("SaveForeshadowLedger: %v", err)
 	}
@@ -762,18 +762,18 @@ func TestContextToolInjectsRewriteBriefForPendingRewriteChapter(t *testing.T) {
 	if err := s.Progress.MarkChapterComplete(2, 3000, "", ""); err != nil {
 		t.Fatalf("MarkChapterComplete: %v", err)
 	}
-	if err := s.Progress.SetPendingRewrites([]int{2}, "Nhip dieu keo dai le the, can nen nua dau"); err != nil {
+	if err := s.Progress.SetPendingRewrites([]int{2}, "节奏拖沓，cần压缩trước半段"); err != nil {
 		t.Fatalf("SetPendingRewrites: %v", err)
 	}
 	if err := s.World.SaveReview(domain.ReviewEntry{
 		Chapter: 2,
 		Scope:   "chapter",
 		Verdict: "rewrite",
-		Summary: "Nua dau tao nen qua dai, xung dot mai khong xuat hien.",
+		Summary: "trước半段铺垫过长，冲突迟迟không出现.",
 		Issues: []domain.ConsistencyIssue{
-			{Type: "pacing", Severity: "error", Description: "2000 chu dau khong co thuc day"},
+			{Type: "pacing", Severity: "error", Description: "trước 2000 字không có推进"},
 		},
-		ContractMisses: []string{"Chua thuc hien khai mac thu luyen"},
+		ContractMisses: []string{"chưa兑现试炼开场"},
 	}); err != nil {
 		t.Fatalf("SaveReview: %v", err)
 	}
@@ -796,10 +796,10 @@ func TestContextToolInjectsRewriteBriefForPendingRewriteChapter(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected rewrite_brief in chapter context, got %T", payload["rewrite_brief"])
 	}
-	if got := brief["reason"]; got != "Nhip dieu keo dai le the, can nen nua dau" {
+	if got := brief["reason"]; got != "节奏拖沓，cần压缩trước半段" {
 		t.Fatalf("expected rewrite reason, got %v", got)
 	}
-	if got, _ := brief["review_summary"].(string); !strings.Contains(got, "tao nen qua dai") {
+	if got, _ := brief["review_summary"].(string); !strings.Contains(got, "铺垫过长") {
 		t.Fatalf("expected review summary from chapter review, got %v", brief["review_summary"])
 	}
 	if issues, _ := brief["issues"].([]any); len(issues) == 0 {
@@ -848,7 +848,7 @@ func TestContextToolInjectsUserDirectivesOnBothPaths(t *testing.T) {
 	if err := s.Progress.Init("test", 3); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	if _, err := s.Directives.Add(domain.UserDirective{Text: "Ty le doi thoai tang len", Chapter: 2, TotalChapters: 3}); err != nil {
+	if _, err := s.Directives.Add(domain.UserDirective{Text: "hội thoại占比提高", Chapter: 2, TotalChapters: 3}); err != nil {
 		t.Fatalf("AddDirective: %v", err)
 	}
 
@@ -872,11 +872,11 @@ func TestContextToolInjectsUserDirectivesOnBothPaths(t *testing.T) {
 			t.Fatalf("[%s] expected 1 directive, got %v", name, working["user_directives"])
 		}
 		entry, _ := directives[0].(map[string]any)
-		if entry["text"] != "Ty le doi thoai tang len" || entry["at_chapter"] != float64(2) || entry["at_total_chapters"] != float64(3) {
+		if entry["text"] != "hội thoại占比提高" || entry["at_chapter"] != float64(2) || entry["at_total_chapters"] != float64(3) {
 			t.Errorf("[%s] unexpected directive entry: %v", name, entry)
 		}
 		if _, hasCreatedAt := entry["created_at"]; hasCreatedAt {
-			t.Errorf("[%s] created_at la thong tin kiem tra, khong nen dua vao LLM", name)
+			t.Errorf("[%s] created_at 是审计信息，không应进 LLM", name)
 		}
 	}
 }
@@ -905,7 +905,7 @@ func TestContextToolInjectsEmptyUserDirectives(t *testing.T) {
 	if !ok {
 		t.Fatal("missing working_memory")
 	}
-	// danh sach trong cung dua vao [] (truong on dinh, theo tien le user_rules), khong the la null/thieu
+	// 空列表也注入 []（字段稳定，同 user_rules 先例），không能是 null/缺失
 	directives, ok := working["user_directives"].([]any)
 	if !ok {
 		t.Fatalf("expected stable empty array, got %T", working["user_directives"])

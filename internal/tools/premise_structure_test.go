@@ -3,73 +3,73 @@ package tools
 import (
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func TestParsePremiseSections(t *testing.T) {
 	premise := `# Premise
 
-## Thể loại và Câu điệu
-Huyền hiệp phương Đông, trưởng thành lạnh lùng.
+## 题材和基调
+东方玄幻，冷硬成长。
 
-## Định vị thể loại
-Huyền hiệp phương Đông nâng cấp, dành cho độc giả tìm kiếm điểm mạnh và đẩy tiến quan hệ.
+## 题材定位
+东方玄幻升级流，面向追求爽点和关系推进的读者。
 
-## Xung đột cốt lõi
-Nhân vật chính phải lựa chọn giữa quy tắc tông môn và lương tri cá nhân.
+## 核心冲突
+主角必须在宗门规则与个人良知之间做选择。
 
-## Chuyển hướng giai đoạn giữa
-Lộ truyền tu luyện cũ đã hỏng, phải chuyển sang hệ thống cấm thuật.
+## 中期转向
+旧有修炼路线失效，必须转向禁术体系。
 `
 
 	sections := parsePremiseSections(premise)
-	if sections["Thể loại và Câu điệu"] == "" {
-		t.Fatalf("expected Thể loại và Câu điệu section, got %+v", sections)
+	if sections["题材和基调"] == "" {
+		t.Fatalf("expected 题材和基调 section, got %+v", sections)
 	}
-	if sections["Định vị thể loại"] == "" {
-		t.Fatalf("expected Định vị thể loại section, got %+v", sections)
+	if sections["题材定位"] == "" {
+		t.Fatalf("expected 题材定位 section, got %+v", sections)
 	}
-	if sections["Xung đột cốt lõi"] == "" {
-		t.Fatalf("expected Xung đột cốt lõi section, got %+v", sections)
+	if sections["核心冲突"] == "" {
+		t.Fatalf("expected 核心冲突 section, got %+v", sections)
 	}
-	if sections["Chuyển hướng giữa đoạn"] == "" {
-		t.Fatalf("expected Chuyển hướng giai đoạn giữa alias normalized to Chuyển hướng giữa đoạn, got %+v", sections)
+	if sections["trong段转折"] == "" {
+		t.Fatalf("expected trong期转向 alias normalized to trong段转折, got %+v", sections)
 	}
 }
 
 func TestPremiseStructure(t *testing.T) {
-	premise := `## Thể loại và Câu điệu
-Nâng cấp, thiên lạnh cứng.
+	premise := `## 题材和基调
+升级流，偏冷硬。
 
-## Định vị thể loại
-Nâng cấp
+## 题材定位
+升级流
 
-## Xung đột cốt lõi
-Xung đột
+## 核心冲突
+冲突
 
-## Mục tiêu nhân vật chính
-Mục tiêu
+## 主角目标
+目标
 
-## Hướng kết thúc
-Kết thúc
+## 终局方向
+终局
 
-## Cấm kỵ viết
-Cấm kỵ
+## 写作禁区
+禁区
 
-## Điểm bán hàng khác biệt
-Điểm bán
+## 差异化卖点
+卖点
 
-## Móc khác biệt
-Móc
+## 差异化钩子
+钩子
 
-## Lời hứa cốt lõi
-Hứa hẹn
+## 核心兑现承诺
+兑现
 
-## Động cơ truyện
-Động cơ
+## 故事引擎
+引擎
 
-## Chuyển hướng giữa đoạn
-Chuyển hướng
+## 中段转折
+转折
 `
 
 	structure := premiseStructure(premise, domain.PlanningTierMid)
@@ -83,35 +83,35 @@ Chuyển hướng
 }
 
 func TestPremiseStructureShortAcceptsLegacyHeadingAlias(t *testing.T) {
-	premise := `## Thể loại và Câu điệu
-Đơn tập cao áp cứu nan.
+	premise := `## 题材和基调
+单卷高压营救。
 
-## Định vị thể loại
-Phiêu lưu mật độ cao ngắn.
+## 题材定位
+短篇高密度冒险。
 
-## Xung đột cốt lõi
-Nhân vật chính phải cứu con vật trong một đêm.
+## 核心冲突
+主角必须在一夜内救出人质。
 
-## Mục tiêu nhân vật chính
-Cứu con vật và rời đi sống sót.
+## 主角目标
+救出人质并活着离开。
 
-## Hướng kết
-Hoàn thành nhiệm vụ nhưng phải trả giá.
+## 结局方向
+完成任务但付出代价。
 
-## Cấm kỵ viết
-Không mở rộng thành truyện dài kỳ.
+## 写作禁区
+不扩展成长期连载。
 
-## Điểm bán hàng khác biệt
-Áp lực thời hạn và đảo liên tục.
+## 差异化卖点
+时限压力与连续反转。
 
-## Móc khác biệt
-Mỗi lựa chọn đều rút ngắn thời gian cứu hộ.
+## 差异化钩子
+每次选择都缩短救援时间。
 
-## Lời hứa cốt lõi
-Cảm giác cấp bách, lựa chọn và đảo ngược.
+## 核心兑现承诺
+紧迫感、抉择与反转。
 
-## Vì sao tác phẩm này phù hợp ngắn/đơn tập kết thúc
-Mâu thuẫn cốt lõi và cung nhân vật đều có thể hoàn thành trong một nhiệm vụ.
+## 本作为什么适合短篇/单卷收束
+核心矛盾和人物弧线都能在单次任务中完成。
 `
 
 	structure := premiseStructure(premise, domain.PlanningTierShort)

@@ -1,10 +1,8 @@
-// Package stylestat thuc hien thong ke phong cach toan cu cho van ban da viet, xuat su thuan tuy.
+// Package stylestat 对đã写正文做全书级风格统计，产出纯事实.
 //
-// Dong co: cua so danh gia arc (khoang 10 chuong) tu nhin mu voi viec co dinh loai van phan cung
-// toan cu——cau truc tic chuong trung binh hang chuclan lan, cuoi chuong dong cau, truong chuong
-// nhac lai, moi chuong nhin moi cho deu "binh thuong", chi co thong ke toan cu moi phoi lo. Thong ke
-// thuoc ve code (xac dinh, khong bi mat thong), xem xet thuoc ve LLM (editor cham theo so lieu,
-// writer dua vao tu tranh).
+// 动机:弧内评审窗口（~10 章）对全书级模式固化天然失明——句式 tic 章均几十次,
+// 章末形态同构,跨章复读，单章看每处都"正常"，只有全书统计能暴露.统计归代码
+//（确定性,零幻觉），裁定归 LLM（editor 按数字判维度分，writer 据此自避免）.
 package stylestat
 
 import (
@@ -13,21 +11,21 @@ import (
 	"strings"
 )
 
-// minChapters it hon so chuong nay khong xuat thong ke——mau qua nho, tan so khong co y nghia.
+// minChapters 少于此章数không出统计——样本太小，频率没有意义.
 const minChapters = 5
 
-// phraseWindow khai phat dong tu chi nhin toi gan N chuong: writer can tranh la "cau khau hien tai".
+// phraseWindow 动态短语挖掘只看最近 N 章:writer cần避免是"现在口头禅".
 const phraseWindow = 20
 
-// Input thong ke dau vao. Chapters theo thu tu chuong tang; Stopwords la ten nhan vat v.v. danh tu rieng,
-// khi khai phat dong tu thi bo qua (ten nhan vat xuat hien tu nhien tan cao, khong phai van phong).
+// Input 统计nhập.Chapters 按章号升序;Stopwords 为nhân vật名等专有名词，
+// 动态短语挖掘时跳过（xuất hiện人名天然高频，không是文风问题）.
 type Input struct {
 	Chapters  []string
 	Titles    []string
 	Stopwords []string
 }
 
-// Stats ket qua thong ke phong cach toan cu. Tat ca cac truong deu la so lieu su thuc, khong chua bat ky xem xet hay chi dan.
+// Stats 全书风格统计kết quả.所有字段都是事实计数，không含任何裁定或指令.
 type Stats struct {
 	Chapters          int            `json:"chapters"`
 	Patterns          []PatternStat  `json:"patterns,omitempty"`
@@ -38,60 +36,60 @@ type Stats struct {
 	TitleFormats      *TitleStat     `json:"title_formats,omitempty"`
 }
 
-// PatternStat so lieu toan cu cua lop mau cau truc co dinh (van phong AI thong thuong tic).
+// PatternStat 固定句式模式类全书计数（通用 AI 文风 tic）.
 type PatternStat struct {
 	Name       string  `json:"name"`
 	Total      int     `json:"total"`
 	PerChapter float64 `json:"per_chapter"`
 }
 
-// PhraseStat cum tu tan cao khai phat trong moi phraseWindow chuong.
+// PhraseStat 最近 phraseWindow 章内挖掘出高频短语.
 type PhraseStat struct {
 	Text  string `json:"text"`
 	Count int    `json:"count"`
 }
 
-// SentenceStat cau dai trung lap giua cac chuong (bang chung truc tiep cua viec nhac lai).
+// SentenceStat 跨章逐字lặp lại长句（复读交代直接证据）.
 type SentenceStat struct {
 	Text     string `json:"text"`
 	Chapters int    `json:"chapters"`
 	Count    int    `json:"count"`
 }
 
-// EndingStat phan bo hinh thai dong cuoi chuong. Cuoi ngan tu hop phap, cau truc dong moi toan cu moi la van de.
+// EndingStat 章末行形态分布.短结尾本身合法，全书同构才是问题.
 type EndingStat struct {
 	ShortRatio  float64 `json:"short_ratio"`
 	MedianRunes int     `json:"median_runes"`
 }
 
-// TitleStat so lieu hon dung tien to "Chuong N" trong tieu de chuong (hon dung = dau vet co che lo ra trong san pham).
+// TitleStat chương标题「第N章」trước缀混用计数（混用=机制痕迹暴露在产物里）.
 type TitleStat struct {
 	WithPrefix    int `json:"with_prefix"`
 	WithoutPrefix int `json:"without_prefix"`
 }
 
-// patternDefs dinh nghia mau cau truc van phong AI thong thuong. Dem la xap xi (chinh quy khong phan tich ngu phap),
-// muc dich la so sanh co so doc theo chieu doc cua chinh sach, do chinh xac tuyet doi khong quan trong.
+// patternDefs 通用 AI 文风句式模式.计数是近似（正则không做语法分析），
+// 用途是本书自身纵向基线对比，绝对精度không重要.
 var patternDefs = []struct {
 	name string
 	re   *regexp.Regexp
 }{
-	{"Cau hoi chinh 'khong...ma la...'", regexp.MustCompile(`khong phai[^。！？\n]{1,24}?[，、]?(?:ma)?la`)},
-	{"Luong tu thoi gian 'Xcho/Xphut'", regexp.MustCompile(`[motainhaibabonnamsaubaytamchinmuoimaydemban][chophut]`)},
-	{"Minh du 'nhu mot/nhu la/tuong nhu/giong nhu'", regexp.MustCompile(`nhu mot|nhu la|tuong nhu|giong nhu`)},
-	{"Nhip im lang 'im lang/lam mat/ru reo'", regexp.MustCompile(`im lang|lam mat|ru reo`)},
+	{"矫正句『không是…(而)是…』", regexp.MustCompile(`不是[^。！？\n]{1,24}?[，、]?(?:而)?是`)},
+	{"计时量词『X息/X瞬』", regexp.MustCompile(`[一两二三四五六七八九十几数半][息瞬]`)},
+	{"明喻『像一/仿佛/如同/宛如』", regexp.MustCompile(`像一|仿佛|如同|宛如`)},
+	{"沉默节拍『沉默了/没有说话/没有回头』", regexp.MustCompile(`沉默了|没有说话|没有回头`)},
 }
 
 var (
-	sentenceSplit  = regexp.MustCompile(`[。！？\n]+`)
-	openingTimeRe  = regexp.MustCompile(`dem|nah dem|binh minh|bong sang|thuc giac|ang sang|nguyen dem`)
-	titlePrefixRe  = regexp.MustCompile(`^#{0,2}\s*Chuong\s*(?:\d+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|nhat|nhi|tu|ngu|luc|that|bat|cuu|thap|bach|thien|van|linh)`)
+	sentenceSplit = regexp.MustCompile(`[。！？\n]+`)
+	openingTimeRe = regexp.MustCompile(`夜|清晨|黎明|天亮|醒来|晨光|一整夜`)
+	titlePrefixRe = regexp.MustCompile(`^#{0,2}\s*第[零〇一二三四五六七八九十百千万\d]+章`)
 )
 
-// shortEndingRunes dong cuoi khong vuot qua so tu nay tinh la "cuoi ngan".
+// shortEndingRunes 末行không超过此字数计为"短结尾".
 const shortEndingRunes = 30
 
-// Compute tinh thong ke phong cach toan cu; chuong khong du thi tra ve nil.
+// Compute 计算全书风格统计;章数không足时trả về nil.
 func Compute(in Input) *Stats {
 	n := len(in.Chapters)
 	if n < minChapters {
@@ -126,8 +124,8 @@ func recentWindow(chapters []string) []string {
 	return chapters[len(chapters)-phraseWindow:]
 }
 
-// minePhrases khai phat cum tu tan cao 3-6 tu trong cua so.
-// Loc: chua dau cau/khoang trang, dau cuoi tu don, trung ten rieng; loc trung: cum tu la chuoi con cua cum da chon thi loai.
+// minePhrases 在窗口内挖掘 3-6 字高频短语.
+// lọc:含标点/空白,首尾虚词,命trong专有名词;loại trùng lặp:vớiđã选短语互为子串丢弃.
 func minePhrases(chapters []string, stopwords []string) []PhraseStat {
 	text := strings.Join(chapters, "\n")
 	runes := []rune(text)
@@ -160,7 +158,7 @@ func minePhrases(chapters []string, stopwords []string) []PhraseStat {
 		if cands[i].count != cands[j].count {
 			return cands[i].count > cands[j].count
 		}
-		// Cung tan so lay dai hon (luong thong tin lon hon), roi theo tu dien on dinh thu tu
+		// 同频取更长（信息量更大），再按字典序稳定sắp xếp
 		if len(cands[i].text) != len(cands[j].text) {
 			return len(cands[i].text) > len(cands[j].text)
 		}
@@ -186,12 +184,12 @@ func minePhrases(chapters []string, stopwords []string) []PhraseStat {
 	return out
 }
 
-// gramEdgeStop n-gram co dau cuoi la nhung tu don/dai tu nay khong phai cum tu van phong, bo qua.
-const gramEdgeStop = "cualamonchovoiroilainhayylaicungvavanduoccuadi"
+// gramEdgeStop 首尾为这些虚词/代词 n-gram không是文风短语，跳过.
+const gramEdgeStop = "了着是在和với就也都还又把được他她它我你这那"
 
 func validGram(gram []rune) bool {
 	for _, r := range gram {
-		if r < 0x4E00 || r > 0x9FFF { // Chi doan ky tu Han thuan
+		if r < 0x4E00 || r > 0x9FFF { // 仅纯汉字片段
 			return false
 		}
 	}
@@ -201,9 +199,9 @@ func validGram(gram []rune) bool {
 	return true
 }
 
-// stopwordBigrams tach ten rieng thanh doan 2 tu: ten nhan vat thuong duoi dang bo phuc vao van ban
-// ("Cuu Uyen lac tay" chua "Cuu Uyen"), khop theo ten day du se bi lo. Tha loc chat chat——thieu
-// mot su thuat cum tu khong anh huong, ten nhan vat lan vao danh sach cau khau hien moi la nhieu.
+// stopwordBigrams 把专有名词拆成 2 字片段:人名常以部分形式入文
+//（"九渊负手"含"九渊"），按整名khớp会漏网.宁可lọc偏严——短语事实少一条
+// không có碍，人名混进口头禅清单才是噪声.
 func stopwordBigrams(stopwords []string) []string {
 	var grams []string
 	for _, w := range stopwords {
@@ -227,7 +225,7 @@ func hitStopword(gram string, stopGrams []string) bool {
 	return false
 }
 
-// repeatedSentences tim cau dai trung lap giua >=3 chuong, >=12 tu, lay top 5 theo so lan.
+// repeatedSentences 找跨 ≥3 章逐字lặp lại ≥12 字句子，按次数取 top 5.
 func repeatedSentences(chapters []string) []SentenceStat {
 	type rec struct {
 		count    int
@@ -236,8 +234,8 @@ func repeatedSentences(chapters []string) []SentenceStat {
 	seen := make(map[string]*rec)
 	for ci, text := range chapters {
 		for _, sent := range sentenceSplit.Split(text, -1) {
-			// Loai bo ngoac kep boc: cung mot loi thoai co/khong co ngoac kep truoc khong nen tinh thanh hai cau
-			sent = strings.Trim(strings.TrimSpace(sent), `"„""''«»''`)
+			// 剥掉包裹引号再归并:同一句台词带/không带trước引号không应算成两条
+			sent = strings.Trim(strings.TrimSpace(sent), `"“”‘’「」『』`)
 			if len([]rune(sent)) < 12 {
 				continue
 			}
@@ -319,7 +317,7 @@ func titleFormats(titles []string) *TitleStat {
 			t.WithoutPrefix++
 		}
 	}
-	// Chi hon dung moi dang bao cao; dinh dang thong nhat khong phai van de theo y nghia su thuc
+	// 只有混用才值得上报;统一格式không是事实意义上问题
 	if t.WithPrefix == 0 || t.WithoutPrefix == 0 {
 		return nil
 	}
@@ -336,7 +334,7 @@ func lastNonEmptyLine(text string) string {
 	return ""
 }
 
-// firstParagraph lay dong khong rong dau tien va khong phai tieu de Markdown (dong dau tep chuong thuong la # tieu de).
+// firstParagraph 取第一个非空且非 Markdown 标题行（章tệp首行常是 # 标题）.
 func firstParagraph(text string) string {
 	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimSpace(line)

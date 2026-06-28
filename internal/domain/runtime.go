@@ -2,7 +2,7 @@ package domain
 
 import "strings"
 
-// Phase biểu thị giai đoạn sáng tác tiểu thuyết.
+// Phase 表示小说创作阶段.
 type Phase string
 
 const (
@@ -13,7 +13,7 @@ const (
 	PhaseComplete Phase = "complete"
 )
 
-// FlowState loại quy trình đang hoạt động, dùng để khôi phục checkpoint.
+// FlowState hiện tại活动流程kiểu，用于 checkpoint khôi phục.
 type FlowState string
 
 const (
@@ -24,7 +24,7 @@ const (
 	FlowSteering  FlowState = "steering"
 )
 
-// PlanningTier biểu thị cấp độ độ dài quy hoạch tác phẩm.
+// PlanningTier 表示作品规划长度级别.
 type PlanningTier string
 
 const (
@@ -33,7 +33,7 @@ const (
 	PlanningTierLong  PlanningTier = "long"
 )
 
-// Progress theo dõi tiến độ, lưu trữ vào meta/progress.json.
+// Progress 进度追踪，持久化到 meta/progress.json.
 type Progress struct {
 	NovelName         string      `json:"novel_name"`
 	Phase             Phase       `json:"phase"`
@@ -41,37 +41,35 @@ type Progress struct {
 	TotalChapters     int         `json:"total_chapters"`
 	CompletedChapters []int       `json:"completed_chapters"`
 	TotalWordCount    int         `json:"total_word_count"`
-	ChapterWordCounts map[int]int `json:"chapter_word_counts,omitempty"` // Số từ mỗi chương, hỗ trợ sửa tổng từ khi viết lại
-	InProgressChapter int         `json:"in_progress_chapter,omitempty"` // Chương đang viết (khôi phục cấp cảnh)
-	CompletedScenes   []int       `json:"completed_scenes,omitempty"`    // Số cảnh đã hoàn thành của chương hiện tại
-	Flow              FlowState   `json:"flow,omitempty"`                // Quy trình hiện tại
-	PendingRewrites   []int       `json:"pending_rewrites,omitempty"`    // Hàng đợi chương cần viết lại
-	RewriteReason     string      `json:"rewrite_reason,omitempty"`      // Lý do viết lại
-	StrandHistory     []string    `json:"strand_history,omitempty"`      // Ghi lại dominant_strand theo thứ tự chương
-	HookHistory       []string    `json:"hook_history,omitempty"`        // Ghi lại hook_type theo thứ tự chương
-	// Theo dõi phân tầng truyện dài (chỉ dùng chế độ truyện dài, truyện ngắn/trung bình là giá trị 0)
+	ChapterWordCounts map[int]int `json:"chapter_word_counts,omitempty"` // 每章字数，支持重写时修正总字数
+	InProgressChapter int         `json:"in_progress_chapter,omitempty"` // 正在写作chương（cảnh级khôi phục）
+	CompletedScenes   []int       `json:"completed_scenes,omitempty"`    // hiện tạichươngđãhoàn thànhcảnh编号
+	Flow              FlowState   `json:"flow,omitempty"`                // hiện tại流程
+	PendingRewrites   []int       `json:"pending_rewrites,omitempty"`    // 待重写chươnghàng đợi
+	RewriteReason     string      `json:"rewrite_reason,omitempty"`      // 重写原因
+	StrandHistory     []string    `json:"strand_history,omitempty"`      // 按chương顺序ghi chép dominant_strand
+	HookHistory       []string    `json:"hook_history,omitempty"`        // 按chương顺序ghi chép hook_type
+	// 长篇分层追踪（仅长篇模式使用，短篇/trong篇为零值）
 	CurrentVolume int  `json:"current_volume,omitempty"`
 	CurrentArc    int  `json:"current_arc,omitempty"`
 	Layered       bool `json:"layered,omitempty"`
-	// ReopenedFromComplete đánh dấu cuốn sách này đã được reopen từ trạng thái hoàn kết để vào lại làm lại.
-	// Làm lại chỉ sửa chương hiện có, không thêm bớt cấu trúc, nên sau khi rỗng hàng đợi
-	// nên theo "cấu trúc hoàn chỉnh tức hoàn kết lại" thông qua (tránh tiền oán cuối quyển bị
-	// làm lại quấy rối rồi kẹt trong writing → vòng lặp viết tiếp vượt giới hạn);
-	// viết xuôi không đặt cờ này, xác định hoàn kết giữ ngữ nghĩa thận trọng của thu gom manh mối.
+	// ReopenedFromComplete 标记本书是经 reopen từ完结态重开进入返工.返工只改đã有章,
+	// không增减cấu trúc，nên排空sau应按"cấu trúc完整即重新完结"放行（避免终卷末tiềm ẩnđược返工扰动sau卡在
+	// writing → 越界续写死vòng lặp）;正向写作không置此标记，完结判定保持线索收束保守语义.
 	ReopenedFromComplete bool `json:"reopened_from_complete,omitempty"`
 }
 
-// IsResumable xác định có thể khôi phục từ điểm gián đoạn không.
+// IsResumable 判断是否可以từ断点khôi phục.
 func (p *Progress) IsResumable() bool {
 	return p.Phase == PhaseWriting && p.CurrentChapter > 0
 }
 
-// NextChapter trả về số chương tiếp theo cần viết.
+// NextChapter trả về下一个要写chương号.
 func (p *Progress) NextChapter() int {
 	return p.LatestCompleted() + 1
 }
 
-// LatestCompleted trả về số chương hoàn thành lớn nhất; trả về 0 nếu chưa có chương hoàn thành.
+// LatestCompleted trả về最大đãhoàn thànhchương号;không cóđãhoàn thànhchương时trả về 0.
 func (p *Progress) LatestCompleted() int {
 	max := 0
 	for _, ch := range p.CompletedChapters {
@@ -82,9 +80,9 @@ func (p *Progress) LatestCompleted() int {
 	return max
 }
 
-// ExtractNovelNameFromPremise từ dòng đầu tiên premise `# Tên sách` (có thể bọc trong 《》) trích tên sách.
-// Đôi khi mô hình sao chép giữ chỗ trong prompt thay vì tạo tên thật, các giá trị này được xem như chưa trích trả về rỗng,
-// giao cho tầng trên xử lý dự phòng (UI hiển thị "Chưa định tên sách"), tránh giao diện trực tiếp hiển thị chữ "Tên sách".
+// ExtractNovelNameFromPremise từ premise 第一行 `# 书名`（可带包裹）提取书名.
+// model偶尔会照抄gợi ý词里占位符而非生成真名，这些值视同chưa提取trả về空，
+// 交由上层phòng hờ（UI 显示"chưa定书名"），避免界面直接显示"书名"二字.
 func ExtractNovelNameFromPremise(premise string) string {
 	for raw := range strings.SplitSeq(strings.ReplaceAll(premise, "\r\n", "\n"), "\n") {
 		line := strings.TrimSpace(raw)
@@ -94,25 +92,25 @@ func ExtractNovelNameFromPremise(premise string) string {
 		if !strings.HasPrefix(line, "# ") {
 			return ""
 		}
-		name := strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "# ")), "《》«»\"")
+		name := strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "# ")), "\"")
 		switch name {
-		case "Tên sách", "Tên sách thật", "Tên sách mẫu":
-			return "" // Giữ chỗ prompt, không phải tên sách thật
+		case "书名", "实际书名", "示例书名":
+			return "" // gợi ý词占位符，非真实书名
 		}
 		return name
 	}
 	return ""
 }
 
-// ContextProfile chiến lược tải ngữ cảnh, tự thích ứng theo tổng số chương.
+// ContextProfile 上下文tải策略，根据总chương数自适应.
 type ContextProfile struct {
-	SummaryWindow  int  // Tải tóm tắt N chương gần nhất
-	TimelineWindow int  // Tải dòng thời gian N chương gần nhất
-	Layered        bool // true = bật tải tóm tắt phân tầng (tóm tắt quyển + tóm tắt arc + tóm tắt chương)
+	SummaryWindow  int  // tải最近 N 章tóm tắt
+	TimelineWindow int  // tải最近 N 章时间线
+	Layered        bool // true = 启用分层tóm tắttải（卷tóm tắt+弧tóm tắt+章tóm tắt）
 }
 
-// MemoryPolicy biểu thị chiến lược sử dụng trí nhớ chia sẻ lúc chạy.
-// Nó vừa dùng cho xuất ngữ cảnh, vừa dùng cho quyết định handoff / reminder ở tầng host.
+// MemoryPolicy 表示运行时共享记忆使用策略.
+// 它既用于上下文xuất，也用于宿主层 handoff / reminder 决策.
 type MemoryPolicy struct {
 	Mode                string `json:"mode,omitempty"`
 	SummaryWindow       int    `json:"summary_window,omitempty"`
@@ -134,7 +132,7 @@ type MemoryPolicy struct {
 	ReadOnlyThreshold   int    `json:"read_only_threshold,omitempty"`
 }
 
-// NewContextProfile tính chiến lược ngữ cảnh theo tổng số chương.
+// NewContextProfile 根据总chương数计算上下文策略.
 func NewContextProfile(totalChapters int) ContextProfile {
 	switch {
 	case totalChapters <= 15:
@@ -146,24 +144,24 @@ func NewContextProfile(totalChapters int) ContextProfile {
 	}
 }
 
-// NewChapterMemoryPolicy sinh chiến lược trí nhớ chạy chương theo tiến độ và chiến lược ngữ cảnh.
+// NewChapterMemoryPolicy 根据进度với上下文策略生成chương运行时记忆策略.
 func NewChapterMemoryPolicy(progress *Progress, profile ContextProfile, currentOutlineBound bool) MemoryPolicy {
 	policy := MemoryPolicy{
 		Mode:                "chapter",
 		SummaryWindow:       profile.SummaryWindow,
 		TimelineWindow:      profile.TimelineWindow,
 		LayeredSummaries:    profile.Layered,
-		WorkingRefresh:      "Làm mới mỗi lần tải theo chương",
-		EpisodicRefresh:     "Làm mới khi cam kết chương, đánh giá và thay đổi trạng thái truyện dài",
+		WorkingRefresh:      "每次按chươngtải时刷新",
+		EpisodicRefresh:     "随chươngnộp,评审和长篇trạng thái变更刷新",
 		PreviousTailChars:   800,
 		ChapterPlanEnabled:  true,
 		CurrentOutlineBound: currentOutlineBound,
 		ReadOnlyThreshold:   5,
 	}
 	if profile.Layered {
-		policy.SummaryStrategy = "Tóm tắt quyển+tóm tắt arc+tóm tắt chương gần nhất"
+		policy.SummaryStrategy = "卷tóm tắt+弧tóm tắt+最近chươngtóm tắt"
 	} else {
-		policy.SummaryStrategy = "Tóm tắt chương gần nhất"
+		policy.SummaryStrategy = "最近chươngtóm tắt"
 	}
 	if progress != nil {
 		policy.TotalChapters = progress.TotalChapters
@@ -189,21 +187,21 @@ func NewChapterMemoryPolicy(progress *Progress, profile ContextProfile, currentO
 	return policy
 }
 
-// NewArchitectMemoryPolicy trả về chiến lược trí nhớ dùng ở giai đoạn quy hoạch.
+// NewArchitectMemoryPolicy trả về规划阶段使用记忆策略.
 func NewArchitectMemoryPolicy() MemoryPolicy {
 	return MemoryPolicy{
 		Mode:               "architect",
-		PlanningRefresh:    "Làm mới khi cấu trúc quyển/arc, la bàn hoặc tóm tắt cập nhật",
-		FoundationRefresh:  "Làm mới khi nhân vật, tiền oán, cài đặt thay đổi",
-		PlanningFocus:      "Dàn ý phân tầng, la bàn, tóm tắt quyển",
-		FoundationFocus:    "Cài đặt nhân vật, ảnh chụp nhân vật, sổ tiền oán",
+		PlanningRefresh:    "卷弧cấu trúc,指南针或tóm tắtcập nhật时刷新",
+		FoundationRefresh:  "nhân vật,tiềm ẩn,设定变更时刷新",
+		PlanningFocus:      "分层đại cương,指南针,卷tóm tắt",
+		FoundationFocus:    "nhân vật设定,nhân vật快照,tiềm ẩn台账",
 		HandoffPreferred:   true,
 		ChapterPlanEnabled: false,
 		ReadOnlyThreshold:  4,
 	}
 }
 
-// RunMeta thông tin meta chạy, lưu trữ vào meta/run.json.
+// RunMeta 运行元信息，持久化到 meta/run.json.
 type RunMeta struct {
 	StartedAt    string       `json:"started_at"`
 	Provider     string       `json:"provider,omitempty"`
@@ -211,25 +209,25 @@ type RunMeta struct {
 	Model        string       `json:"model"`
 	PlanningTier PlanningTier `json:"planning_tier,omitempty"`
 	SteerHistory []SteerEntry `json:"steer_history,omitempty"`
-	PendingSteer string       `json:"pending_steer,omitempty"` // Lệnh Steer chưa hoàn thành, tiêm lại khi khôi phục gián đoạn
+	PendingSteer string       `json:"pending_steer,omitempty"` // chưahoàn thành Steer 指令，trong断khôi phục时重新注入
 }
 
-// SteerEntry bản ghi can thiệp của người dùng.
+// SteerEntry 用户干预ghi chép.
 type SteerEntry struct {
 	Input     string `json:"input"`
 	Timestamp string `json:"timestamp"`
 }
 
-// UserDirective yêu cầu sáng tác dài hạn do người dùng ban hành, có hiệu lực xuyên các chương.
-// Lưu trữ vào meta/user_directives.json, do novel_context tiêm vào
-// working_memory.user_directives để tất cả tiểu tác tử tuân thủ.
+// UserDirective 用户下达长效创作要求，跨chương持续生效.
+// 持久化到 meta/user_directives.json，由 novel_context 注入
+// working_memory.user_directives 供所有子代理遵守.
 //
-// Chapter/TotalChapters là ảnh chụp tiến độ lúc ban hành: giúp chỉ lệnh có điểm bắt đầu hiệu lực rõ ràng
-// (không hồi tố chương trước), cũng giúp chỉ lệnh tương đối lưu nhầm (như "tăng 10 chương")
-// có thể bị phía đọc xác định là đã đáp ứng, thay vì mỗi lần đọc lại lại thực thi thêm lần.
+// Chapter/TotalChapters 是下达时进度快照:让指令有明确生效起点（không追溯
+// 之trướcchương），也让误存相对式指令（如"增加10章"）可đượcđọc方判定为đã满足，
+// 而không是每次重读都再thực thi一次.
 type UserDirective struct {
 	Text          string `json:"text"`
-	Chapter       int    `json:"chapter"`        // Tiến độ viết lúc ban hành
-	TotalChapters int    `json:"total_chapters"` // Tổng số chương quy hoạch lúc ban hành
+	Chapter       int    `json:"chapter"`        // 下达时写作进度
+	TotalChapters int    `json:"total_chapters"` // 下达时规划总章数
 	CreatedAt     string `json:"created_at"`     // RFC3339
 }

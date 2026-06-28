@@ -50,12 +50,12 @@ func TestExtractNovelNameFromPremise_Placeholder(t *testing.T) {
 		premise string
 		want    string
 	}{
-		{"Tên thật", "# Đêm dài sắp sáng\n\n## Thể loại", "Đêm dài sắp sáng"},
-		{"Bọc ký hiệu sách", "# 《Bờ bên kia thiên hà》\n## Thể loại", "Bờ bên kia thiên hà"},
-		{"Giữ chỗ-Tên sách", "# Tên sách\n## Thể loại", ""},
-		{"Giữ chỗ-Tên mẫu", "# «Tên sách mẫu»\n## Thể loại", ""},
-		{"Giữ chỗ-Tên thật", "# Tên sách thật\n## Thể loại", ""},
-		{"Dòng đầu không phải tiêu đề", "Văn bản thuần dòng đầu\n# Tên sách", ""},
+		{"真实书名", "# 长夜sẽ明\n\n## 题材", "长夜sẽ明"},
+		{"带书名号", "# 星河彼岸\n## 题材", "星河彼岸"},
+		{"占位-书名", "# 书名\n## 题材", ""},
+		{"占位-示例书名", "# 示例书名\n## 题材", ""},
+		{"占位-实际书名", "# 实际书名\n## 题材", ""},
+		{"首行非标题", "纯văn bản第一行\n# 书名", ""},
 	}
 	for _, c := range cases {
 		if got := ExtractNovelNameFromPremise(c.premise); got != c.want {

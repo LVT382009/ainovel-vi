@@ -3,7 +3,7 @@ package diag
 import (
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func TestPlanActionsOnlyHighConfSafe(t *testing.T) {
@@ -120,7 +120,7 @@ func TestOutlineExhaustedMeta(t *testing.T) {
 func TestOrphanedSteerMeta(t *testing.T) {
 	snap := &Snapshot{
 		RunMeta: &domain.RunMeta{
-			PendingSteer: "Sửa đổi tính cách nhân vật chính một chút",
+			PendingSteer: "把主角性格改一下",
 		},
 		Progress: &domain.Progress{
 			Flow: domain.FlowWriting,

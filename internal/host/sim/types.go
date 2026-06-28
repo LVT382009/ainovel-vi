@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 type LLMChat interface {

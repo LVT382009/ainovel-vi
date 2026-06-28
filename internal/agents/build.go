@@ -5,40 +5,43 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/voocel/agentcore"
 	corecontext "github.com/voocel/agentcore/context"
+	"github.com/voocel/agentcore/llm"
 	"github.com/voocel/agentcore/subagent"
-	"github.com/ainovel-vi/ainovel-cli/assets"
-	"github.com/ainovel-vi/ainovel-cli/internal/agents/ctxpack"
-	"github.com/ainovel-vi/ainovel-cli/internal/bootstrap"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/host/reminder"
-	"github.com/ainovel-vi/ainovel-cli/internal/rules"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
-	"github.com/ainovel-vi/ainovel-cli/internal/tools"
+	"github.com/voocel/ainovel-cli/assets"
+	"github.com/voocel/ainovel-cli/internal/agents/ctxpack"
+	"github.com/voocel/ainovel-cli/internal/bootstrap"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/host/reminder"
+	"github.com/voocel/ainovel-cli/internal/rules"
+	"github.com/voocel/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/tools"
 )
 
-// logRulesLoaded in ra trạng thái tải quy tắc trong giai đoạn lắp ráp: thư mục quy tắc sách, nguồn thực tế đã đọc, giá trị kiểm tra số chữ đang hiệu lực.
-// Tệp quy tắc đặt sai đường dẫn sẽ bị loader bỏ qua im lặng, nguồn lại không đi vào LLM (chỉ nhìn thấy qua bảng /diag), đặt sai mà không phản hồi là
-// trở ngại lớn nhất khi người dùng khắc phục. Dòng log khởi động này giúp "sai đường dẫn / số chữ không ghi vào front matter" nhìn thấy ngay.
+// logRulesLoaded 在装配期打印规则tải实况:本书规则thư mục,实际读到来源,字数kiểm tra生效值.
+// 规则tệp放错đường dẫn会được loader 静默跳过,来源又không进 LLM（仅 /diag 面板可见），放错零反馈是
+// 用户排查最大障碍.这一行khởi độngnhật ký让"đường dẫn错 / 字数没写进 front matter"一眼可见.
 func logRulesLoaded(opts rules.LoadOptions) {
 	b := rules.Merge(rules.Load(opts))
-	words := "Chưa cài đặt (không kiểm tra số chữ)"
+	words := "chưa设置（không做字数kiểm tra）"
 	if w := b.Structured.ChapterWords; w != nil {
 		words = fmt.Sprintf("%d-%d", w.Min, w.Max)
 	}
-	slog.Info("Tải quy tắc",
-		"Thư mục quy tắc sách", opts.ProjectRulesDir,
-		"Nguồn đã tải", b.Sources,
-		"Số chữ mỗi chương", words)
+	slog.Info("规则tải",
+		"本书规则thư mục", opts.ProjectRulesDir,
+		"đãtải来源", b.Sources,
+		"chương字数", words)
 }
 
-// agentToRole chuẩn hóa subagent name thành role name mà ModelSet nhận biết.
-// architect_short / architect_long đều dùng chung cấu hình architect role.
-// Đồng nghĩa với host.agentRoleName, vì build và host không phụ thuộc lẫn nhau nên mỗi bên giữ một bản.
+// agentToRole 把 subagent name 归一为 ModelSet 认得 role 名.
+// architect_short / architect_long 都共用同一个 architect role cấu hình.
+// 跟 host.agentRoleName 同义，因为 build với host 互không依赖nên各持一份.
 func agentToRole(name string) string {
 	if strings.HasPrefix(name, "architect_") {
 		return "architect"
@@ -46,60 +49,80 @@ func agentToRole(name string) string {
 	return name
 }
 
-// subagentMaxRetries đặt giới hạn retry LLM thống nhất cho tất cả SubAgentConfig và Coordinator.
-// Chiến lược lùi: lũy thừa 1s/2s/4s/8s/16s (bị giới hạn bởi maxDelay), ưu tiên tuân theo Retry-After của server.
-// Kết hợp ToolsAreIdempotent=true cho phép các lỗi retryable như stream-idle / 503 / nhiễu mạng ngắn
-// được thử lại tại lớp subagent thay vì đẩy toàn bộ subagent về coordinator để phân phát lại.
-// Quy tắc sắt dự án đảm bảo công cụ ghi dùng checkpoint+digest lũy đẳng, thử lại là an toàn.
+// subagentMaxRetries 给所有 SubAgentConfig với Coordinator 统一 LLM retry 上限.
+// 退避策略:指数 1s/2s/4s/8s/16s（受 maxDelay 上限约束），优先服từ server Retry-After.
+// 配合 ToolsAreIdempotent=true 让 stream-idle / 503 / 短暂网络抖动这类 retryable
+// lỗi能在 subagent 层就近thử lại，而không是把整个 subagent 抛回 coordinator 重派发.
+// 项目铁律一保证写类công cụ走 checkpoint+digest 幂等，thử lại是an toàn.
 const subagentMaxRetries = 5
 
-// UsageRecorder là callback tùy chọn của BuildCoordinator; chữ ký giống OnMessage,
-// mỗi tin nhắn agent sẽ gọi một lần, do lớp Host chịu trách nhiệm tổng hợp. nil nghĩa là không theo dõi.
+// UsageRecorder 是 BuildCoordinator 可选用量回调;签名với OnMessage 一致，
+// 每条 agent 消息都会调一次，由 Host 层负责聚合.nil 表示không追踪.
 type UsageRecorder func(agentName string, msg agentcore.AgentMessage)
 
-// ApplyThinking áp dụng cường độ suy nghĩ của một vai cụ thể lên agent đang chạy (dùng khi điều chỉnh /model lúc chạy).
-// coordinator → Agent.SetThinkingLevel; architect → hai subagent architect_*;
-// writer/editor → subagent tương ứng. level rỗng = dùng mặc định của model/provider. Các role khác bị bỏ qua.
+// FlowBoundaryHook runs synchronously after a Coordinator tool that advances
+// the durable story state succeeds. Host uses it to queue the next flow
+// instruction before the Coordinator gets another LLM turn.
+type FlowBoundaryHook func(toolName string)
+
+// ApplyThinking 把某具体nhân vật思考强度应用到 live agent（运行时 /model 调整用）.
+// coordinator → Agent.SetThinkingLevel;architect → 两个 architect_* 子代理;
+// writer/editor → 对应子代理.空 level = 沿用model/provider mặc định.其它 role 名忽略.
 type ApplyThinking func(role string, level agentcore.ThinkingLevel)
 
-// ParseThinkingLevel chuyển chuỗi cấu hình thành agentcore.ThinkingLevel.
-// "" hợp lệ (= không ghi đè/thừa kế); các giá trị khác phải là một trong off/minimal/low/medium/high/xhigh,
-// ngược lại trả về error (lúc khởi động hạ cấp thành rỗng và warn, lúc chạy phản hồi error cho người dùng).
+// ParseThinkingLevel 把cấu hình字符串转 agentcore.ThinkingLevel.
+// "" 合法（= không覆盖/继承）;còn lại须是 off/minimal/low/medium/high/xhigh/max 之一，
+// 否则trả về error（khởi động时降级当空并 warn，运行时把 error 回显给用户）.
 func ParseThinkingLevel(s string) (agentcore.ThinkingLevel, error) {
-	lv := agentcore.ThinkingLevel(strings.ToLower(strings.TrimSpace(s)))
+	lv := agentcore.NormalizeThinkingLevel(agentcore.ThinkingLevel(s))
 	switch lv {
 	case "", agentcore.ThinkingOff, agentcore.ThinkingMinimal, agentcore.ThinkingLow,
-		agentcore.ThinkingMedium, agentcore.ThinkingHigh, agentcore.ThinkingXHigh:
+		agentcore.ThinkingMedium, agentcore.ThinkingHigh, agentcore.ThinkingXHigh,
+		agentcore.ThinkingMax:
 		return lv, nil
 	default:
-		return "", fmt.Errorf("cường độ suy nghĩ không hợp lệ %q (tùy chọn: off/minimal/low/medium/high/xhigh)", s)
+		return "", fmt.Errorf("không có效思考强度 %q（可选:off/minimal/low/medium/high/xhigh/max）", s)
 	}
 }
 
-// roleThinking phân tích cường độ suy nghĩ hiệu lực của một vai; giá trị không hợp lệ hạ cấp thành rỗng (không ghi đè) và warn.
+func ResolveThinkingForModel(model agentcore.ChatModel, level agentcore.ThinkingLevel) (agentcore.ThinkingLevel, bool) {
+	return llm.ThinkingPolicyFor(model).Resolve(level)
+}
+
+func AvailableThinkingForModel(model agentcore.ChatModel) []agentcore.ThinkingLevel {
+	return llm.ThinkingPolicyFor(model).Available
+}
+
+// roleThinking 解析某nhân vật生效思考强度;非法值降级为空（không覆盖）并 warn.
 func roleThinking(cfg bootstrap.Config, role string) agentcore.ThinkingLevel {
 	lv, err := ParseThinkingLevel(cfg.ResolveThinking(role))
 	if err != nil {
-		slog.Warn("Bỏ qua cấu hình cường độ suy nghĩ không hợp lệ", "module", "agent", "role", role, "err", err)
+		slog.Warn("忽略không có效思考强度cấu hình", "module", "agent", "role", role, "err", err)
 		return ""
 	}
 	return lv
 }
 
-// BuildCoordinator lắp ráp Coordinator Agent và các SubAgent của nó.
-// Trả về Agent, AskUserTool, WriterRestorePack, tham chiếu ContextEngine của Coordinator,
-// và closure ApplyThinking — lớp Host cần gọi trực tiếp SetContextWindow +
-// SetReserveTokens khi chuyển /model để liên động cửa sổ model mới (writer/architect/editor
-// đi qua ContextManagerFactory tự xây lại, không cần ref; chỉ coordinator thường trú cần),
-// và qua ApplyThinking liên động cường độ suy nghĩ từng vai. Lớp Host lấy luồng sự kiện qua Agent.Subscribe, không cần callback emit nữa.
+func resolvedRoleThinking(model agentcore.ChatModel, cfg bootstrap.Config, role string) agentcore.ThinkingLevel {
+	resolved, _ := ResolveThinkingForModel(model, roleThinking(cfg, role))
+	return resolved
+}
+
+// BuildCoordinator 组装 Coordinator Agent 及其 SubAgent.
+// trả về Agent,AskUserTool,WriterRestorePack,Coordinator  ContextEngine 引用，
+// 以及 ApplyThinking 闭包——Host 层 /model 切换时cần直接调 SetContextWindow +
+// SetReserveTokens 联动新model窗口（writer/architect/editor 走 ContextManagerFactory
+// 自动重建，khôngcần ref;只有常驻 coordinator cần），并通过 ApplyThinking 联动各nhân vật
+// 思考强度.Host 层通过 Agent.Subscribe 获取sự kiện流,không再cần emit 回调.
 func BuildCoordinator(
 	cfg bootstrap.Config,
 	store *store.Store,
 	models *bootstrap.ModelSet,
 	bundle assets.Bundle,
 	recordUsage UsageRecorder,
+	onFlowBoundary FlowBoundaryHook,
 ) (*agentcore.Agent, *tools.AskUserTool, *ctxpack.WriterRestorePack, *corecontext.ContextEngine, ApplyThinking) {
-	// Công cụ dùng chung
+	// 共享công cụ
 	rulesOpts := rules.DefaultOptions(bundle.RulesFS)
 	logRulesLoaded(rulesOpts)
 	contextTool := tools.NewContextTool(store, bundle.References, cfg.Style, rulesOpts)
@@ -127,9 +150,9 @@ func BuildCoordinator(
 		tools.NewSaveVolumeSummaryTool(store),
 	}
 
-	// Provider failover chỉ ghi log, không thông báo cho host
+	// Provider failover 只记nhật ký,không通知宿主
 	reportFailover := func(ev bootstrap.FailoverEvent) {
-		slog.Warn("provider chuyển",
+		slog.Warn("provider 切换",
 			"module", "agent",
 			"role", ev.Role,
 			"reason", ev.Reason,
@@ -144,18 +167,18 @@ func BuildCoordinator(
 	editorModel := models.ForRoleWithFailover("editor", reportFailover)
 	coordinatorModel := models.ForRoleWithFailover("coordinator", reportFailover)
 
-	// ContextManager của Coordinator tạo một lần khi xây Agent, phân tích theo model khởi động.
-	// Khi /model chuyển sang model có cửa sổ nhỏ hơn lúc chạy, đề xuất người dùng cấu hình context_window rõ ràng để phòng hờ.
+	// Coordinator  ContextManager 在 Agent 构造时一次性生成，按khởi độngmodel解析.
+	// 运行trong /model 切换到更小窗口model时，建议用户显式cấu hình context_window phòng hờ.
 	_, coordinatorModelName, _ := models.CurrentSelection("coordinator")
 	coordinatorContextWindow, coordinatorSource := cfg.ResolveContextWindow(coordinatorModelName)
-	// ContextManager của Writer do factory xây lại mỗi lần gọi, cửa sổ theo model swap động (xem factory bên dưới).
+	// Writer  ContextManager 由工厂每次调用重建，窗口随model swap 动态跟随（见下方工厂）.
 	_, writerModelName, _ := models.CurrentSelection("writer")
 	writerContextWindow, writerSource := cfg.ResolveContextWindow(writerModelName)
 	bootstrap.LogContextWindowChoice("coordinator", coordinatorModelName, coordinatorContextWindow, coordinatorSource)
 	bootstrap.LogContextWindowChoice("writer", writerModelName, writerContextWindow, writerSource)
 
-	// modelLookup khi ghi vào session đính kèm _meta:{provider,model} cho mỗi tin nhắn assistant,
-	// giúp replay không còn phụ thuộc "ModelSet hiện tại" để suy ngược cost lịch sử, chuyển model lúc chạy cũng tính chính xác.
+	// modelLookup ghi session 时给每条 assistant 消息附 _meta:{provider,model}，
+	// 让 replay không再依赖"hiện tại ModelSet"来反推历史 cost，运行trong切换model也能精确算.
 	modelLookup := func(agentName string) (string, string) {
 		role := agentToRole(agentName)
 		provider, name, _ := models.CurrentSelection(role)
@@ -179,10 +202,10 @@ func BuildCoordinator(
 	architectStopGuardFactory := func(_, _ string) agentcore.StopGuard {
 		return reminder.NewArchitectStopGuard(store)
 	}
-	architectThinking := roleThinking(cfg, "architect")
+	architectThinking, _ := ResolveThinkingForModel(architectModel, roleThinking(cfg, "architect"))
 	architectShort := subagent.Config{
 		Name:               "architect_short",
-		Description:        "Nhà quy hoạch truyện ngắn: tạo cài đặt gọn và dàn ý phẳng cho truyện một tập, một xung đột, mật độ cao",
+		Description:        "短篇规划师:为单卷,单冲突,高密度nên事生成紧凑设定với扁平đại cương",
 		Model:              architectModel,
 		SystemPrompt:       bundle.Prompts.ArchitectShort,
 		Tools:              architectTools,
@@ -198,26 +221,18 @@ func BuildCoordinator(
 		StopGuardFactory: architectStopGuardFactory,
 	}
 	architectLong := subagent.Config{
-		Name:               "architect_long",
-		Description:        "Nhà quy hoạch truyện dài: tạo cài đặt phân tầng và dàn ý cung truyện cho truyện loại xuất bản liên tục, có thể nâng cấp liên tục",
-		Model:              architectModel,
-		SystemPrompt:       bundle.Prompts.ArchitectLong,
-		Tools:              architectTools,
-		MaxTurns:           20,
-		MaxRetries:         subagentMaxRetries,
-		ThinkingLevel:      architectThinking,
-		ToolsAreIdempotent: true,
-		OnMessage:          onMsg,
-		StopAfterToolResult: func(toolName string, result json.RawMessage) bool {
-			r := decodeSaveFoundationResult(toolName, result)
-			switch r.Type {
-			case "update_compass", "expand_arc", "complete_book":
-				return true
-			default:
-				return false
-			}
-		},
-		StopGuardFactory: architectStopGuardFactory,
+		Name:                "architect_long",
+		Description:         "长篇规划师:为连载型,可持续nâng cấpnên事生成分层设定với卷弧đại cương",
+		Model:               architectModel,
+		SystemPrompt:        bundle.Prompts.ArchitectLong,
+		Tools:               architectTools,
+		MaxTurns:            20,
+		MaxRetries:          subagentMaxRetries,
+		ThinkingLevel:       architectThinking,
+		ToolsAreIdempotent:  true,
+		OnMessage:           onMsg,
+		StopAfterToolResult: architectLongShouldStopAfterToolResult,
+		StopGuardFactory:    architectStopGuardFactory,
 	}
 
 	writerPrompt := bundle.Prompts.Writer
@@ -230,13 +245,13 @@ func BuildCoordinator(
 
 	writer := subagent.Config{
 		Name:               "writer",
-		Description:        "Người sáng tác: tự hoàn thành ý tưởng, viết, tự duyệt và nộp một chương",
+		Description:        "创作者:自主hoàn thành一章构思,写作,自审和nộp",
 		Model:              writerModel,
 		SystemPrompt:       writerPrompt,
 		Tools:              writerTools,
 		MaxTurns:           30,
 		MaxRetries:         subagentMaxRetries,
-		ThinkingLevel:      roleThinking(cfg, "writer"),
+		ThinkingLevel:      resolvedRoleThinking(writerModel, cfg, "writer"),
 		ToolsAreIdempotent: true,
 		StopAfterTools:     []string{"commit_chapter"},
 		OnMessage:          onMsg,
@@ -244,8 +259,8 @@ func BuildCoordinator(
 			return reminder.NewWriterStopGuard(store)
 		},
 		ContextManagerFactory: func(model agentcore.ChatModel) agentcore.ContextManager {
-			// Mỗi lần gọi subagent(writer) sẽ xây lại, đọc tên model mới nhất từ runModel hiện tại.
-			// /model chuyển writer thì chương tiếp theo tự động dùng cửa sổ mới.
+			// 每次 subagent(writer) 调用都会重建，từhiện tại runModel đọc最新model名.
+			// /model 切换 writer sau下一章自动用新窗口.
 			window, _ := cfg.ResolveContextWindow(bootstrap.ModelName(model))
 			return newContextManager(contextManagerConfig{
 				Model:            model,
@@ -275,19 +290,19 @@ func BuildCoordinator(
 
 	editor := subagent.Config{
 		Name:               "editor",
-		Description:        "Người duyệt: đọc bản gốc, phát hiện vấn đề từ cả hai góc độ cấu trúc và thẩm mỹ",
+		Description:        "xem xét者:阅读原文，từcấu trúc和审美两个层面发现问题",
 		Model:              editorModel,
 		SystemPrompt:       bundle.Prompts.Editor,
 		Tools:              editorTools,
 		MaxTurns:           20,
 		MaxRetries:         subagentMaxRetries,
-		ThinkingLevel:      roleThinking(cfg, "editor"),
+		ThinkingLevel:      resolvedRoleThinking(editorModel, cfg, "editor"),
 		ToolsAreIdempotent: true,
 		OnMessage:          onMsg,
-		// Chỉ sản phẩm cuối dạng tóm tắt trúng sẽ dừng; save_review không dừng cứng nữa — StopAfterTool thoát sẽ vòng qua
-		// StopGuard (agentcore loop.go), nếu save_review dừng cứng, editor "được phân phát tạo tóm tắt cung nhưng lại duyệt trước"
-		// sẽ bị cắt đứt tại save_review, không tới được save_arc_summary. Việc thu dọn nhiệm vụ duyệt/tóm tắt
-		// do NewEditorStopGuard nhận thức nhiệm vụ quản lý.
+		// 仅tóm tắt类终态产物命trong即停;save_review không再硬停——StopAfterTool 退出会绕过
+		// StopGuard（agentcore loop.go），若 save_review 硬停，"được派生成弧tóm tắt却先复核"
+		//  editor 会在 save_review 处được砍断,够không到 save_arc_summary.评审/tóm tắt任务
+		// 收尾改由任务感知 NewEditorStopGuard 把关.
 		StopAfterToolResult: func(toolName string, _ json.RawMessage) bool {
 			return toolName == "save_arc_summary" || toolName == "save_volume_summary"
 		},
@@ -314,28 +329,36 @@ func BuildCoordinator(
 		agentcore.WithMaxTurns(100_000),
 		agentcore.WithOnMessage(coordinatorOnMessage),
 		agentcore.WithToolsAreIdempotent(true),
-		// subagent là kênh chính của quy trình; lỗi thực tế nên trả về rõ ràng cho Host, thay vì vô hiệu hóa công cụ vĩnh viễn trong một lần run.
+		// subagent 是流程主通道;真实lỗi应显式trả về给 Host，而không是在单次 run 内永久禁用công cụ.
 		agentcore.WithMaxToolErrors(0),
 		agentcore.WithMaxRetries(subagentMaxRetries),
 		agentcore.WithContextManager(coordinatorEngine),
 		agentcore.WithStopGuard(reminder.NewStopGuard(store, nil)),
-		// Khi phase=complete chặn cứng việc phân phát subagent, ngăn Writer lặp vô hạn.
-		agentcore.WithToolGate(completePhaseGate(store)),
+		agentcore.WithMiddlewares(flowBoundaryMiddleware(onFlowBoundary)),
+		// phase=complete 时硬chặn subagent 派发，防止 Writer 死vòng lặp.
+		agentcore.WithToolGate(combineToolGates(
+			completePhaseGate(store),
+			writerExpandedChapterGate(store),
+		)),
 	)
-	// Cường độ suy nghĩ Coordinator: áp dụng kết quả phân tích vô điều kiện. Khi chưa cấu hình thì rỗng (không gửi thinking, dùng mặc định
-	// của provider), nhất quán với các subagent (Config.ThinkingLevel mặc định rỗng) — tránh ghi đè mặc định ThinkingLow
-	// của agentcore mà ép gửi low cho tất cả provider (kể cả GLM/Ollama bị ép bật suy nghĩ).
-	agent.SetThinkingLevel(roleThinking(cfg, "coordinator"))
+	// Coordinator 思考强度:không cóđiều kiện应用解析kết quả.chưacấu hình时为空（không发 thinking，用 provider
+	// mặc định），với各子代理（Config.ThinkingLevel mặc định空）一致——避免覆盖 agentcore mặc định
+	// ThinkingLow 而对所有 provider 强制发 low（含会được强制开思考 GLM/Ollama）.
+	coordinatorThinking, _ := ResolveThinkingForModel(models.ForRole("coordinator"), roleThinking(cfg, "coordinator"))
+	agent.SetThinkingLevel(coordinatorThinking)
 
-	// Liên động cường độ suy nghĩ từng vai lúc chạy: coordinator qua Agent, subagent qua subagentTool override.
+	// 运行时联动各nhân vật思考强度:coordinator 走 Agent，子代理走 subagentTool override.
 	applyThinking := func(role string, level agentcore.ThinkingLevel) {
 		switch role {
 		case "coordinator":
+			level, _ = ResolveThinkingForModel(models.ForRole("coordinator"), level)
 			agent.SetThinkingLevel(level)
 		case "architect":
+			level, _ = ResolveThinkingForModel(models.ForRole("architect"), level)
 			subagentTool.SetThinkingLevel("architect_short", level)
 			subagentTool.SetThinkingLevel("architect_long", level)
 		case "writer", "editor":
+			level, _ = ResolveThinkingForModel(models.ForRole(role), level)
 			subagentTool.SetThinkingLevel(role, level)
 		}
 	}
@@ -343,24 +366,110 @@ func BuildCoordinator(
 	return agent, askUser, restore, coordinatorEngine, applyThinking
 }
 
-// completePhaseGate trả về một ToolGate: khi phase=complete từ chối tất cả phân phát subagent.
-// Ngăn Coordinator LLM vẫn gọi Writer/Architect sau khi sách hoàn thành, gây lặp vô hạn.
+func flowBoundaryMiddleware(onBoundary FlowBoundaryHook) agentcore.ToolMiddleware {
+	return func(ctx context.Context, call agentcore.ToolCall, next agentcore.ToolExecuteFunc) (json.RawMessage, error) {
+		out, err := next(ctx, call.Args)
+		if err == nil && onBoundary != nil && isFlowBoundaryTool(call.Name) {
+			onBoundary(call.Name)
+		}
+		return out, err
+	}
+}
+
+func isFlowBoundaryTool(name string) bool {
+	return name == "subagent" || name == "reopen_book"
+}
+
+// completePhaseGate trả về一个 ToolGate:phase=complete 时拒绝所有 subagent 派发.
+// 防止 Coordinator LLM 在书hoàn thànhsau仍调用 Writer/Architect 导致死vòng lặp.
 func completePhaseGate(st *store.Store) agentcore.ToolGate {
 	return func(_ context.Context, req agentcore.GateRequest) (*agentcore.GateDecision, error) {
 		if req.Call.Name != "subagent" {
 			return nil, nil
 		}
-		// fail-open: khi Load lỗi hoặc progress rỗng thì đều cho qua, không kẹt phân phát bình thường vì lỗi đọc nhất thời.
-		// Chi phí duy nhất là khi đọc lỗi đúng lúc complete thì khoá chết có thể tái diễn (xác suất rất thấp, chấp nhận được).
+		// fail-open:Load 出错或 progress 为空时一律放行，không因瞬时读lỗi卡死正常派发.
+		// 唯一代价是 complete 期恰逢读失败时死锁可能复现（概率极低，可接受）.
 		progress, _ := st.Progress.Load()
 		if progress != nil && progress.Phase == domain.PhaseComplete {
 			return &agentcore.GateDecision{
 				Allowed: false,
-				Reason:  "Sách đã hoàn thành (phase=complete), không thể phân phát subagent trực tiếp. Nếu người dùng muốn sửa lại chương đã viết, hãy gọi reopen_book(chapters=[...]) mở lại sách vào trạng thái sửa (sau đó tự động phân phát writer viết lại); nếu người dùng muốn thêm cốt truyện, thông báo cần tạo dự án mới.",
+				Reason:  "全书đãhoàn thành（phase=complete），không能直接派子代理.若用户要返工đã写chương，请先调用 reopen_book(chapters=[...]) 把书重新mở进入返工态（之sau会自动派 writer 重写）;若用户要新增剧情，告知需新建项目.",
 			}, nil
 		}
 		return nil, nil
 	}
+}
+
+func combineToolGates(gates ...agentcore.ToolGate) agentcore.ToolGate {
+	return func(ctx context.Context, req agentcore.GateRequest) (*agentcore.GateDecision, error) {
+		for _, gate := range gates {
+			if gate == nil {
+				continue
+			}
+			decision, err := gate(ctx, req)
+			if err != nil {
+				return nil, err
+			}
+			if decision != nil && !decision.Allowed {
+				return decision, nil
+			}
+		}
+		return nil, nil
+	}
+}
+
+func writerExpandedChapterGate(st *store.Store) agentcore.ToolGate {
+	return func(_ context.Context, req agentcore.GateRequest) (*agentcore.GateDecision, error) {
+		if req.Call.Name != "subagent" {
+			return nil, nil
+		}
+		var args struct {
+			Agent string `json:"agent"`
+			Task  string `json:"task"`
+		}
+		if err := json.Unmarshal(req.Call.Args, &args); err != nil || args.Agent != "writer" {
+			return nil, nil
+		}
+		chapter := chapterFromTask(args.Task)
+		if chapter <= 0 {
+			chapter = writerFallbackChapter(st)
+		}
+		if chapter <= 0 {
+			return nil, nil
+		}
+		if err := tools.EnsureChapterExpanded(st, chapter); err != nil {
+			return &agentcore.GateDecision{
+				Allowed: false,
+				Reason:  err.Error() + ".请改派 architect_long，调用 save_foundation(type=expand_arc) 展开下一弧，或 type=append_volume 追加并展开下一卷sau再派 writer.",
+			}, nil
+		}
+		return nil, nil
+	}
+}
+
+func writerFallbackChapter(st *store.Store) int {
+	if st == nil {
+		return 0
+	}
+	progress, err := st.Progress.Load()
+	if err != nil || progress == nil {
+		return 0
+	}
+	if len(progress.PendingRewrites) > 0 {
+		return progress.PendingRewrites[0]
+	}
+	return progress.NextChapter()
+}
+
+var chapterTaskRe = regexp.MustCompile(`第\s*(\d+)\s*章`)
+
+func chapterFromTask(task string) int {
+	m := chapterTaskRe.FindStringSubmatch(task)
+	if len(m) < 2 {
+		return 0
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
 }
 
 type saveFoundationResult struct {
@@ -375,4 +484,14 @@ func decodeSaveFoundationResult(toolName string, result json.RawMessage) saveFou
 	var r saveFoundationResult
 	_ = json.Unmarshal(result, &r)
 	return r
+}
+
+func architectLongShouldStopAfterToolResult(toolName string, result json.RawMessage) bool {
+	r := decodeSaveFoundationResult(toolName, result)
+	switch r.Type {
+	case "expand_arc", "complete_book":
+		return true
+	default:
+		return false
+	}
 }

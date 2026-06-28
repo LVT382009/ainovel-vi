@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/host/imp"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/host/imp"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// newFlagTestHost tạo một Host tối thiểu, chỉ đủ điều khiển state machine cờ cocreating và guard độc quyền.
-// emitEvent dùng recover + select non-blocking, channel events có buffer là đủ, không cần coordinator/observer.
-// Nhánh running của PauseForCoCreate sẽ gọi coordinator.Abort (tái dùng đường tạm dừng Esc đã xác minh),
-// không nằm trong unit test này; đây chỉ bao phủ logic non-running và flag/guard không phụ thuộc coordinator.
+// newFlagTestHost 造一个最小 Host，只够驱动 cocreating 标记trạng thái机vớiđồng thời守卫.
+// emitEvent 用 recover + 非chặn select，缓冲 events 通道即可，không có需 coordinator/observer.
+// PauseForCoCreate 运行态分支会调 coordinator.Abort（复用đãxác minh Esc tạm dừngđường dẫn），
+// không在此单测;这里只覆盖không依赖 coordinator 非运行态với标记/守卫logic.
 func newFlagTestHost(lc lifecycle, cocreating bool) *Host {
 	return &Host{
 		lifecycle:  lc,
@@ -25,30 +25,30 @@ func newFlagTestHost(lc lifecycle, cocreating bool) *Host {
 func TestPauseForCoCreate_NonRunningSetsFlag(t *testing.T) {
 	h := newFlagTestHost(lifecycleIdle, false)
 	if !h.PauseForCoCreate() {
-		t.Fatal("trạng thái idle phải cho phép vào co-create giai đoạn")
+		t.Fatal("idle 态应允许进入阶段共创")
 	}
 	if !h.cocreating {
-		t.Error("sau khi vào, cocreating phải true")
+		t.Error("进入sau cocreating 应为 true")
 	}
 	if h.lifecycle != lifecycleIdle {
-		t.Errorf("vào ở non-running không nên đổi lifecycle, được %s", h.lifecycle)
+		t.Errorf("非运行态进入không应改 lifecycle，得 %s", h.lifecycle)
 	}
 }
 
 func TestPauseForCoCreate_RejectsCompleted(t *testing.T) {
 	h := newFlagTestHost(lifecycleCompleted, false)
 	if h.PauseForCoCreate() {
-		t.Error("sau khi toàn bộ hoàn thành không nên cho phép vào co-create giai đoạn")
+		t.Error("全书hoàn thànhsaukhông应允许进入阶段共创")
 	}
 	if h.cocreating {
-		t.Error("sau khi từ chối không nên set cờ cocreating")
+		t.Error("拒绝saukhông应置位 cocreating")
 	}
 }
 
 func TestPauseForCoCreate_RejectsReentrant(t *testing.T) {
 	h := newFlagTestHost(lifecyclePaused, true)
 	if h.PauseForCoCreate() {
-		t.Error("đang trong co-create phải từ chối nhập lại")
+		t.Error("đã在共创trong应拒绝重入")
 	}
 }
 
@@ -56,36 +56,36 @@ func TestCancelCoCreate_ClearsFlag(t *testing.T) {
 	h := newFlagTestHost(lifecyclePaused, true)
 	h.CancelCoCreate()
 	if h.cocreating {
-		t.Error("sau khi hủy, cocreating phải được xóa")
+		t.Error("取消sau cocreating 应清空")
 	}
 	if h.lifecycle != lifecyclePaused {
-		t.Errorf("hủy không nên đổi lifecycle, được %s", h.lifecycle)
+		t.Errorf("取消không应改 lifecycle，得 %s", h.lifecycle)
 	}
 }
 
 func TestCancelCoCreate_NoopWhenNotCocreating(t *testing.T) {
 	h := newFlagTestHost(lifecycleRunning, false)
-	h.CancelCoCreate() // không nên panic, không nên đổi trạng thái
+	h.CancelCoCreate() // không应 panic，không应改trạng thái
 	if h.cocreating || h.lifecycle != lifecycleRunning {
-		t.Error("CancelCoCreate ở trạng thái không co-create phải là no-op")
+		t.Error("非共创态 CancelCoCreate 应为 no-op")
 	}
 }
 
 func TestResumeFromCoCreate_RejectsEmptyDraft(t *testing.T) {
 	h := newFlagTestHost(lifecyclePaused, true)
 	if err := h.ResumeFromCoCreate("   "); err == nil {
-		t.Fatal("draft rỗng phải báo lỗi")
+		t.Fatal("空 draft 应报错")
 	}
 	if !h.cocreating {
-		t.Error("draft rỗng trả về trước khi xóa cờ, cocreating phải giữ true")
+		t.Error("空 draft 在清标记trướctrả về，cocreating 应保持 true")
 	}
 }
 
 func TestResumeFromCoCreate_RejectsWhenNotCocreating(t *testing.T) {
 	h := newFlagTestHost(lifecyclePaused, false)
-	err := h.ResumeFromCoCreate("## Hướng tiếp theo\n- Vào tập thứ hai")
+	err := h.ResumeFromCoCreate("## tiếp theo走向\n- 进入第二卷")
 	if err == nil || !strings.Contains(err.Error(), "not in co-create") {
-		t.Fatalf("trạng thái không co-create phải báo not in co-create, được %v", err)
+		t.Fatalf("非共创态应报 not in co-create，得 %v", err)
 	}
 }
 
@@ -94,64 +94,64 @@ func TestGuardExclusive(t *testing.T) {
 		name       string
 		lc         lifecycle
 		cocreating bool
-		wantErr    string // rỗng=mong đợi được đi qua
+		wantErr    string // 空=期望放行
 	}{
-		{"running", lifecycleRunning, false, "đang chạy"},
-		{"cocreating", lifecyclePaused, true, "co-create giai đoạn"},
+		{"running", lifecycleRunning, false, "运行trong"},
+		{"cocreating", lifecyclePaused, true, "阶段共创"},
 		{"idle free", lifecycleIdle, false, ""},
 		{"paused free", lifecyclePaused, false, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			h := newFlagTestHost(c.lc, c.cocreating)
-			err := h.guardExclusive("nhập")
+			err := h.guardExclusive("导入")
 			if c.wantErr == "" {
 				if err != nil {
-					t.Fatalf("phải cho đi qua, được %v", err)
+					t.Fatalf("应放行，得 %v", err)
 				}
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
-				t.Fatalf("phải chứa %q, được %v", c.wantErr, err)
+				t.Fatalf("应含 %q，得 %v", c.wantErr, err)
 			}
-			if !strings.Contains(err.Error(), "nhập") {
-				t.Errorf("thông báo lỗi phải mang action %q, được %v", "nhập", err)
+			if !strings.Contains(err.Error(), "导入") {
+				t.Errorf("lỗi文案应带 action %q，得 %v", "导入", err)
 			}
 		})
 	}
 }
 
-// TestStageCoCreate_OccupancyBlocksConcurrentEntries xác minh tất cả cổng độc quyền trong cửa sổ co-create bị chặn:
-// import/start/resume/continue trong thời gian cocreating đều phải bị từ chối, bổ sung khoảng paused chỉ kiểm tra khoảng trống ==running.
+// TestStageCoCreate_OccupancyBlocksConcurrentEntries xác minh共创窗口内独占性入口全部được堵:
+// import/start/resume/continue 在 cocreating 期间都应được拒，补上 paused 期只查 ==running 缺口.
 func TestStageCoCreate_OccupancyBlocksConcurrentEntries(t *testing.T) {
 	h := newFlagTestHost(lifecycleIdle, false)
 	if !h.PauseForCoCreate() {
-		t.Fatal("vào co-create giai đoạn thất bại")
+		t.Fatal("进入阶段共创失败")
 	}
 
 	if _, err := h.ImportFrom(context.Background(), imp.Options{}); err == nil {
-		t.Error("ImportFrom trong cửa sổ co-create phải bị từ chối")
+		t.Error("共创窗口内 ImportFrom 应được拒")
 	}
-	if err := h.StartPrepared("viết truyện mới"); err == nil {
-		t.Error("StartPrepared trong cửa sổ co-create phải bị từ chối")
+	if err := h.StartPrepared("写个新nên事"); err == nil {
+		t.Error("共创窗口内 StartPrepared 应được拒")
 	}
 	if _, err := h.Resume(); err == nil {
-		t.Error("Resume trong cửa sổ co-create phải bị từ chối")
+		t.Error("共创窗口内 Resume 应được拒")
 	}
-	if err := h.Continue("tiếp tục viết"); err == nil {
-		t.Error("Continue trong cửa sổ co-create phải bị từ chối")
+	if err := h.Continue("继续写"); err == nil {
+		t.Error("共创窗口内 Continue 应được拒")
 	}
 
-	// Thoát co-create thì chiếm dụng được giải tỏi (đây dùng Cancel; đường inject Resume cần coordinator, thuộc kiểm chứng tích hợp)
+	// 退出共创sau占用解除（这里走 Cancel;Resume 注入đường dẫn需 coordinator，归集成xác minh）
 	h.CancelCoCreate()
 	if h.cocreating {
-		t.Fatal("sau khi thoát, cờ chiếm dụng phải được giải tỏi")
+		t.Fatal("退出sau占用标记应解除")
 	}
 }
 
 func TestBuildStoryStateSummary_NilStore(t *testing.T) {
 	if got := buildStoryStateSummary(nil); got != "" {
-		t.Errorf("nil store phải trả về chuỗi rỗng, được %q", got)
+		t.Errorf("nil store 应trả về空串，得 %q", got)
 	}
 }
 
@@ -161,7 +161,7 @@ func TestBuildStoryStateSummary_Populated(t *testing.T) {
 	if err := st.Init(); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Progress.Init("Bài Thơ Bóng Tối", 100); err != nil {
+	if err := st.Progress.Init("影之诗", 100); err != nil {
 		t.Fatal(err)
 	}
 	p, _ := st.Progress.Load()
@@ -171,17 +171,17 @@ func TestBuildStoryStateSummary_Populated(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := st.Outline.SaveCompass(domain.StoryCompass{
-		EndingDirection: "nhân vật chính đăng lâm tuyệt đỉnh",
-		OpenThreads:     []string{"thù môn phái chưa báo"},
-		EstimatedScale:  "dự kiến 4-6 tập",
+		EndingDirection: "主角登临绝巅",
+		OpenThreads:     []string{"师门血仇chưa报"},
+		EstimatedScale:  "预计 4-6 卷",
 	}); err != nil {
 		t.Fatal(err)
 	}
 
 	got := buildStoryStateSummary(st)
-	for _, want := range []string{"Bài Thơ Bóng Tối", "đã hoàn thành 3 chuong", "chuong tiếp theo là chuong 4", "nhân vật chính đăng lâm tuyệt đỉnh", "thù môn phái chưa báo", "dự kiến 4-6 tập"} {
+	for _, want := range []string{"影之诗", "đãhoàn thành 3 章", "下一章为第 4 章", "主角登临绝巅", "师门血仇chưa报", "预计 4-6 卷"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("tóm tắt phải chứa %q, thực tế:\n%s", want, got)
+			t.Errorf("tóm tắt应含 %q，实际:\n%s", want, got)
 		}
 	}
 }

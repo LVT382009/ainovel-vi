@@ -1,9 +1,8 @@
-// Package notify cung cap kenh canh bao khong nguoi truc.
+// Package notify 提供không có人值守告警通道.
 //
-// Dinh vi hop hien (architecture.md 2.3): hanh dong tang quan sat thuan -- canh bao khong bao gio can thap
-// dong luong dieu khien (khong thu lai, khong chuyen tiep, khong dung may), chi "keu" su kien
-// da co trong TUI ra ngoai man hinh.
-// Send thuc hien bat dong bo, khong bao gio chan Host, that bai chi ghi slog.
+// 合宪定位（architecture.md §2.3）:纯观察层动作——告警永không介入控制流
+// （khôngthử lại,không改派,không停机），只是把 TUI 内đã有sự kiện"喊"到屏幕之外.
+// Send bất đồng bộthực thi,永khôngchặn Host,失败只记 slog.
 package notify
 
 import (
@@ -17,7 +16,7 @@ import (
 	"time"
 )
 
-// Notification toan bo su that cua mot canh bao.
+// Notification 一条告警全部事实.
 type Notification struct {
 	Kind  string `json:"kind"`  // run_end / repeat / budget
 	Level string `json:"level"` // info / warn / error
@@ -25,15 +24,15 @@ type Notification struct {
 	Body  string `json:"body"`
 }
 
-// Notifier phan phat thong bao theo cau hinh. Gia tri 0 khong dung duoc, phai tao qua New; nil an toan (Send noop).
+// Notifier 按cấu hình分发通知.零值không可用，phải经 New tạo;nil an toàn（Send noop）.
 type Notifier struct {
-	command string          // Khong rong thi thay the kenh system (day dien thoai di qua day)
-	events  map[string]bool // nil = tat ca kind duoc chap nhan
+	command string          // 非空时替代 system 通道（手机推送走这里）
+	events  map[string]bool // nil = 全部 kind 放行
 	timeout time.Duration
 }
 
-// New tao Notifier. command rong thi dung kenh system noi bo (macOS osascript /
-// Linux notify-send, khong tim thay lenh thi ha cap lang le chi ghi slog); events khac rong thi chi chap nhan cac kind da liet ke.
+// New tạo Notifier.command 为空走内置 system 通道（macOS osascript /
+// Linux notify-send，找không到命令静默降级为仅 slog）;events 非空时只放行列出 kind.
 func New(command string, events []string) *Notifier {
 	n := &Notifier{command: strings.TrimSpace(command), timeout: 10 * time.Second}
 	if len(events) > 0 {
@@ -45,7 +44,7 @@ func New(command string, events []string) *Notifier {
 	return n
 }
 
-// Send gui bat dong bo mot thong bao. Loc, thuc thi, xu ly that bai toan bo khong anh huong ben goi.
+// Send bất đồng bộgửi一条通知.lọc,thực thi,失败xử lý全部không影响调用方.
 func (n *Notifier) Send(nt Notification) {
 	if !n.allows(nt.Kind) {
 		return
@@ -53,7 +52,7 @@ func (n *Notifier) Send(nt Notification) {
 	go n.deliver(nt)
 }
 
-// allows tra ve kind do co duoc chap nhan khong (nil Notifier / khong nam trong events thi chan).
+// allows trả về该 kind 是否放行（nil Notifier / chưa列入 events 时chặn）.
 func (n *Notifier) allows(kind string) bool {
 	if n == nil {
 		return false
@@ -61,7 +60,7 @@ func (n *Notifier) allows(kind string) bool {
 	return n.events == nil || n.events[kind]
 }
 
-// deliver thuc hien dong bo mot lan gui (chay trong goroutine; test co the goi truc tiepDe de khang dinh dong bo).
+// deliver đồng bộthực thi一次gửi（goroutine 内运行;测试可直接调用以đồng bộ断言）.
 func (n *Notifier) deliver(nt Notification) {
 	defer func() { recover() }()
 	ctx, cancel := context.WithTimeout(context.Background(), n.timeout)
@@ -74,13 +73,12 @@ func (n *Notifier) deliver(nt Notification) {
 		err = runSystem(ctx, nt)
 	}
 	if err != nil {
-		slog.Warn("Gui thong bao that bai", "module", "notify", "kind", nt.Kind, "err", err)
+		slog.Warn("通知gửi失败", "module", "notify", "kind", nt.Kind, "err", err)
 	}
 }
 
-// runCommand thuc hien lenh do nguoi dung cau hinh: truong truyen qua bien moi truong (mot dong curl
-// khong phu thuoc, khong rui ro tiem), dong thoi JSON hoan chinh ghi vao stdin (phuong an phan phat
-// phuc tap tu phan tich). Thoi gian cho do ctx giet manh.
+// runCommand thực thi用户cấu hình命令:字段经环境biến传入（一行 curl 零依赖,không có注入
+// 风险），完整 JSON 同时写 stdin（复杂分发cảnh自行解析）.hết giờ由 ctx 强杀.
 func runCommand(ctx context.Context, command string, nt Notification) error {
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Env = append(os.Environ(),
@@ -94,8 +92,7 @@ func runCommand(ctx context.Context, command string, nt Notification) error {
 	return cmd.Run()
 }
 
-// runSystem thong bao desktop noi bo: chi phu phap truong hop "nguoi dang o gan may tinh",
-// khong tim thay lenh thi ha cap lang le.
+// runSystem 内置桌面通知:只覆盖"人在电脑旁"cảnh，找không到命令静默降级.
 func runSystem(ctx context.Context, nt Notification) error {
 	switch runtime.GOOS {
 	case "darwin":
@@ -103,17 +100,17 @@ func runSystem(ctx context.Context, nt Notification) error {
 		return exec.CommandContext(ctx, "osascript", "-e", script).Run()
 	case "linux":
 		if _, err := exec.LookPath("notify-send"); err != nil {
-			slog.Info("Thong bao ha cap thanh nhat ky (khong co notify-send)", "module", "notify", "title", nt.Title, "body", nt.Body)
+			slog.Info("通知降级为nhật ký（không có notify-send）", "module", "notify", "title", nt.Title, "body", nt.Body)
 			return nil
 		}
 		return exec.CommandContext(ctx, "notify-send", nt.Title, nt.Body).Run()
 	default:
-		slog.Info("Thong bao ha cap thanh nhat ky (nen tang khong co kenh system)", "module", "notify", "title", nt.Title, "body", nt.Body)
+		slog.Info("通知降级为nhật ký（平台không có system 通道）", "module", "notify", "title", nt.Title, "body", nt.Body)
 		return nil
 	}
 }
 
-// appleScriptString boc van ban tuy y thanh chuoi ki tu chuoi AppleScript.
+// appleScriptString 把任意văn bản包装为 AppleScript 字符串字面量.
 func appleScriptString(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	s = strings.ReplaceAll(s, `"`, `\"`)

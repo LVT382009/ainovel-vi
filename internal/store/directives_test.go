@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func TestDirectivesLoadEmpty(t *testing.T) {
@@ -21,11 +21,11 @@ func TestDirectivesLoadEmpty(t *testing.T) {
 func TestDirectivesAddAndLoad(t *testing.T) {
 	store := NewStore(t.TempDir())
 
-	list, err := store.Directives.Add(domain.UserDirective{Text: "Tăng tỷ lệ đối thoại", Chapter: 3, CreatedAt: "2026-06-11T10:00:00+08:00"})
+	list, err := store.Directives.Add(domain.UserDirective{Text: "hội thoại占比提高", Chapter: 3, CreatedAt: "2026-06-11T10:00:00+08:00"})
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if len(list) != 1 || list[0].Text != "Tăng tỷ lệ đối thoại" {
+	if len(list) != 1 || list[0].Text != "hội thoại占比提高" {
 		t.Fatalf("unexpected list after add: %+v", list)
 	}
 
@@ -41,10 +41,10 @@ func TestDirectivesAddAndLoad(t *testing.T) {
 func TestDirectivesAddDeduplicates(t *testing.T) {
 	store := NewStore(t.TempDir())
 
-	if _, err := store.Directives.Add(domain.UserDirective{Text: "Tiêu đề chỉ dùng chữ Hán"}); err != nil {
+	if _, err := store.Directives.Add(domain.UserDirective{Text: "标题只用trong文"}); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	list, err := store.Directives.Add(domain.UserDirective{Text: "Tiêu đề chỉ dùng chữ Hán"})
+	list, err := store.Directives.Add(domain.UserDirective{Text: "标题只用trong文"})
 	if err != nil {
 		t.Fatalf("Add duplicate: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestDirectivesRemove(t *testing.T) {
 	store := NewStore(t.TempDir())
 
 	for i := 1; i <= 3; i++ {
-		if _, err := store.Directives.Add(domain.UserDirective{Text: fmt.Sprintf("Chỉ thị %d", i)}); err != nil {
+		if _, err := store.Directives.Add(domain.UserDirective{Text: fmt.Sprintf("要求%d", i)}); err != nil {
 			t.Fatalf("Add %d: %v", i, err)
 		}
 	}
@@ -66,7 +66,7 @@ func TestDirectivesRemove(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	if len(list) != 2 || list[0].Text != "Chỉ thị 1" || list[1].Text != "Chỉ thị 3" {
+	if len(list) != 2 || list[0].Text != "要求1" || list[1].Text != "要求3" {
 		t.Errorf("unexpected list after remove: %+v", list)
 	}
 
@@ -82,19 +82,19 @@ func TestDirectivesAddCapacityLimit(t *testing.T) {
 	store := NewStore(t.TempDir())
 
 	for i := 1; i <= maxDirectives; i++ {
-		if _, err := store.Directives.Add(domain.UserDirective{Text: fmt.Sprintf("Chỉ thị %d", i)}); err != nil {
+		if _, err := store.Directives.Add(domain.UserDirective{Text: fmt.Sprintf("要求%d", i)}); err != nil {
 			t.Fatalf("Add %d: %v", i, err)
 		}
 	}
-	if _, err := store.Directives.Add(domain.UserDirective{Text: "Chỉ thị vượt hạn mức"}); err == nil {
+	if _, err := store.Directives.Add(domain.UserDirective{Text: "超限要求"}); err == nil {
 		t.Error("expected error when exceeding capacity")
 	}
 
-	// Sau khi xóa một chỉ thị, phải thêm được nữa
+	// 删一条sau应能再加
 	if _, err := store.Directives.Remove(1); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	if _, err := store.Directives.Add(domain.UserDirective{Text: "Chỉ thị sau khi nhường hạn mức"}); err != nil {
+	if _, err := store.Directives.Add(domain.UserDirective{Text: "腾出名额sau要求"}); err != nil {
 		t.Errorf("Add after remove should succeed: %v", err)
 	}
 }

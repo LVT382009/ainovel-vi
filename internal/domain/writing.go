@@ -1,7 +1,7 @@
 package domain
 
-// ChapterPlan dàn ý viết chương, do Writer tự tạo.
-// Không còn bắt buộc tách cảnh, Agent tự quyết định cách tổ chức nội dung.
+// ChapterPlan chương写作构思，Writer 自主生成.
+// không再强制cảnh拆分，Agent 自己决定如何组织内容.
 type ChapterPlan struct {
 	Chapter    int             `json:"chapter"`
 	Title      string          `json:"title"`
@@ -9,23 +9,23 @@ type ChapterPlan struct {
 	Conflict   string          `json:"conflict"`
 	Hook       string          `json:"hook"`
 	EmotionArc string          `json:"emotion_arc,omitempty"`
-	Notes      string          `json:"notes,omitempty"` // Ghi nhớ tự do của Agent
+	Notes      string          `json:"notes,omitempty"` // Agent 自由备忘
 	Contract   ChapterContract `json:"contract,omitempty"`
 }
 
-// ChapterContract là hợp đồng nghiệm thu chương do Writer và Editor chia sẻ.
-// Nó định nghĩa các mục phải hoàn thành, các mục cấm vượt ranh và điểm chú ý đánh giá.
+// ChapterContract 是 Writer 和 Editor 共享chương验收契约.
+// 它定义本章phảihoàn thành推进项,禁止越界项以及xem xét关注点.
 type ChapterContract struct {
-	RequiredBeats    []string `json:"required_beats,omitempty"`    // Mục phải triển khai trong chương này
-	ForbiddenMoves   []string `json:"forbidden_moves,omitempty"`   // Mục không được phép xảy ra trong chương này
-	ContinuityChecks []string `json:"continuity_checks,omitempty"` // Điểm liên tục cần kiểm tra đặc biệt trong chương này
-	EvaluationFocus  []string `json:"evaluation_focus,omitempty"`  // Điểm Editor cần kiểm tra trọng tâm
-	EmotionTarget    string   `json:"emotion_target,omitempty"`    // Tùy chọn: cảm xúc chính muốn độc giả cảm nhận trong chương này
-	PayoffPoints     []string `json:"payoff_points,omitempty"`     // Tùy chọn: điểm tình tiết/diễn biến muốn đáp ứng trong chương trọng điểm
-	HookGoal         string   `json:"hook_goal,omitempty"`         // Tùy chọn: ham muốn đọc tiếp mà móc cuối chương muốn thúc đẩy
+	RequiredBeats    []string `json:"required_beats,omitempty"`    // 本章phải落地推进项
+	ForbiddenMoves   []string `json:"forbidden_moves,omitempty"`   // 本章明确không能发生推进
+	ContinuityChecks []string `json:"continuity_checks,omitempty"` // 本章需特别核对连续性点
+	EvaluationFocus  []string `json:"evaluation_focus,omitempty"`  // Editor cần重点kiểm tra点
+	EmotionTarget    string   `json:"emotion_target,omitempty"`    // 可选:本章希望读者主要感受到情绪
+	PayoffPoints     []string `json:"payoff_points,omitempty"`     // 可选:关键章希望回应情节点/兑现点
+	HookGoal         string   `json:"hook_goal,omitempty"`         // 可选:章末钩子希望驱动追读欲望
 }
 
-// ChapterSummary tóm tắt chương, dùng cho cửa sổ ngữ cảnh các chương sau.
+// ChapterSummary chươngtóm tắt，供tiếp theochương上下文窗口使用.
 type ChapterSummary struct {
 	Chapter    int      `json:"chapter"`
 	Summary    string   `json:"summary"`
@@ -33,7 +33,7 @@ type ChapterSummary struct {
 	KeyEvents  []string `json:"key_events"`
 }
 
-// ArcSummary tóm tắt cấp arc, do Editor tạo khi arc kết thúc.
+// ArcSummary 弧级tóm tắt，弧kết thúc时由 Editor 生成.
 type ArcSummary struct {
 	Volume    int      `json:"volume"`
 	Arc       int      `json:"arc"`
@@ -42,7 +42,7 @@ type ArcSummary struct {
 	KeyEvents []string `json:"key_events"`
 }
 
-// VolumeSummary tóm tắt cấp quyển, tạo khi quyển kết thúc.
+// VolumeSummary 卷级tóm tắt，卷kết thúc时生成.
 type VolumeSummary struct {
 	Volume    int      `json:"volume"`
 	Title     string   `json:"title"`
@@ -50,7 +50,7 @@ type VolumeSummary struct {
 	KeyEvents []string `json:"key_events"`
 }
 
-// CharacterSnapshot ảnh chụp trạng thái nhân vật, ghi lại ở ranh giới arc.
+// CharacterSnapshot nhân vậttrạng thái快照，弧边界时ghi chép.
 type CharacterSnapshot struct {
 	Volume     int    `json:"volume"`
 	Arc        int    `json:"arc"`
@@ -61,37 +61,37 @@ type CharacterSnapshot struct {
 	Relations  string `json:"relations,omitempty"`
 }
 
-// OutlineFeedback phản hồi của Writer về dàn ý, tùy chọn khi cam kết chương.
+// OutlineFeedback Writer 对đại cương反馈，nộpchương时可选.
 type OutlineFeedback struct {
-	Deviation  string `json:"deviation"`  // Mô tả sai lệch
-	Suggestion string `json:"suggestion"` // Gợi ý điều chỉnh
+	Deviation  string `json:"deviation"`  // 偏离mô tả
+	Suggestion string `json:"suggestion"` // 调整建议
 }
 
-// WritingStyleRules quy tắc viết trích từ các chương đã viết, do Editor tạo ở ranh giới arc.
-// Thay thế đoạn văn gốc (style_anchors / voice_samples), dùng quy tắc thay vì chép nguyên văn.
+// WritingStyleRules từđã写chươngtrong提炼写作规则，弧边界时由 Editor 生成.
+// 取代原文片段（style_anchors / voice_samples），用规则替代搬运原文.
 type WritingStyleRules struct {
 	Volume    int              `json:"volume"`
 	Arc       int              `json:"arc"`
-	Prose     []string         `json:"prose"`      // 3-5 quy tắc phong cách tường thuật, mỗi quy tắc ≤50 ký tự
-	Dialogue  []CharacterVoice `json:"dialogue"`   // Quy tắc phong cách đối thoại nhân vật
-	Taboos    []string         `json:"taboos"`     // Danh sách cấm kỵ
-	UpdatedAt string           `json:"updated_at"` // Dấu thời gian ISO8601
+	Prose     []string         `json:"prose"`      // 3-5 条叙述风格规则，每条 ≤50 字
+	Dialogue  []CharacterVoice `json:"dialogue"`   // nhân vậthội thoại风格规则
+	Taboos    []string         `json:"taboos"`     // 禁忌清单
+	UpdatedAt string           `json:"updated_at"` // ISO8601 时间戳
 }
 
-// CharacterVoice quy tắc phong cách đối thoại của một nhân vật.
+// CharacterVoice 单个nhân vậthội thoại风格规则.
 type CharacterVoice struct {
 	Name  string   `json:"name"`
-	Rules []string `json:"rules"` // 2-3 quy tắc đặc trưng ngôn ngữ, mỗi quy tắc ≤30 ký tự
+	Rules []string `json:"rules"` // 2-3 条语言特征规则，每条 ≤30 字
 }
 
-// RelatedChapter chương liên quan được gợi ý đọc lại.
+// RelatedChapter đề xuất回读相关chương.
 type RelatedChapter struct {
 	Chapter int    `json:"chapter"`
 	Reason  string `json:"reason"`
 }
 
-// RecallItem là thông tin dài hạn được gọi lại theo nhiệm vụ hiện tại.
-// Nó không thay thế sản phẩm chính thức, chỉ phụ trách gọi lại một lượng nhỏ thông tin lịch sử thực sự liên quan đến vòng hiện tại để tiêm lại cho mô hình.
+// RecallItem 是按hiện tại任务选择性召回长期信息.
+// 它không替代正式工件，只负责把hiện tại轮真正相关少量历史信息回注给model.
 type RecallItem struct {
 	Kind    string `json:"kind"`
 	Key     string `json:"key,omitempty"`
@@ -100,8 +100,8 @@ type RecallItem struct {
 	Summary string `json:"summary,omitempty"`
 }
 
-// CommitResult là giá trị trả về có cấu trúc của công cụ commit_chapter.
-// Chỉ chứa trường sự thật; "bước tiếp theo làm gì" do kênh Reminder tự sinh dựa trên Progress hiện tại.
+// CommitResult 是 commit_chapter công cụcấu trúc化trả về值.
+// 只chứa事实字段;"下一步做什么"由 Reminder 通道基于hiện tại Progress 自行生成.
 type CommitResult struct {
 	Chapter        int              `json:"chapter"`
 	Committed      bool             `json:"committed"`
@@ -112,17 +112,17 @@ type CommitResult struct {
 	HookType       string           `json:"hook_type,omitempty"`
 	DominantStrand string           `json:"dominant_strand,omitempty"`
 	Feedback       *OutlineFeedback `json:"feedback,omitempty"`
-	// Tín hiệu phân tầng truyện dài
+	// 长篇分层tín hiệu
 	ArcEnd         bool `json:"arc_end,omitempty"`
 	VolumeEnd      bool `json:"volume_end,omitempty"`
 	Volume         int  `json:"volume,omitempty"`
 	Arc            int  `json:"arc,omitempty"`
-	NeedsExpansion bool `json:"needs_expansion,omitempty"`  // Arc tiếp theo là khung, cần triển khai chương
-	NeedsNewVolume bool `json:"needs_new_volume,omitempty"` // Cần Architect tạo quyển tiếp theo
-	NextVolume     int  `json:"next_volume,omitempty"`      // Số thứ tự arc/quyển tiếp theo
-	NextArc        int  `json:"next_arc,omitempty"`         // Số thứ tự arc tiếp theo
-	// Sự thật trạng thái hoàn thành: sau lần commit này cuốn sách đã hoàn thành chưa
+	NeedsExpansion bool `json:"needs_expansion,omitempty"`  // 下一弧是骨架，cần展开chương
+	NeedsNewVolume bool `json:"needs_new_volume,omitempty"` // cần Architect tạo下一卷
+	NextVolume     int  `json:"next_volume,omitempty"`      // 下一弧/卷序号
+	NextArc        int  `json:"next_arc,omitempty"`         // 下一弧序号
+	// hoàn thành态事实:本次 commit sau是否整本书đãhoàn thành
 	BookComplete bool `json:"book_complete,omitempty"`
-	// Ảnh chụp Progress.Flow hiện tại (writing / reviewing / rewriting / polishing)
+	// hiện tại Progress.Flow 快照（writing / reviewing / rewriting / polishing）
 	Flow string `json:"flow,omitempty"`
 }

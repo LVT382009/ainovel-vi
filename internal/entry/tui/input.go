@@ -6,26 +6,26 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/host"
 )
 
-// renderInputBox render vùng nhập liệu phía dưới.
-// Ô nhập liệu riêng chịu trách nhiệm nhập và gợi ý, không chứa thanh chế độ khởi động.
+// renderInputBox 渲染底部nhập区.
+// nhập框单独负责nhậpvớigợi ý，không承载khởi động模式栏.
 func renderInputBox(inputView, hints string, snap host.UISnapshot, outputDir string, width int) string {
 	innerW := width - 4 // border + padding
 	if innerW < 12 {
 		innerW = 12
 	}
 
-	// Dòng nhập: dấu nhắc + ô nhập
+	// nhập行:gợi ý符 + nhập框
 	prompt := lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Render("❯ ")
 	inputLine := prompt + inputView
 
-	// Dòng gợi ý: bên trái phím tắt, bên phải tiến độ
+	// gợi ý行:左快捷键，右进度
 	info := buildRightInfo(snap, outputDir)
 	line2 := joinInlineSides(hints, info, innerW)
 
-	// Vùng nhập (hộp đơn, tránh hiển thị hai ô nhập trên giao diện)
+	// nhập区（单一盒子，避免视觉上出现双nhập框）
 	inputStyle := lipgloss.NewStyle().
 		Width(width).
 		Border(baseBorder, true, false, true, false).
@@ -33,7 +33,7 @@ func renderInputBox(inputView, hints string, snap host.UISnapshot, outputDir str
 		Padding(0, 1)
 	inputBlock := inputStyle.Render(inputLine)
 
-	// Dòng gợi ý (không viền, nằm sát dưới đường kẻ ngang dưới)
+	// gợi ý行（không có边框，紧贴下横线下方）
 	hintStyle := lipgloss.NewStyle().
 		Width(width).
 		Padding(0, 2)
@@ -42,8 +42,8 @@ func renderInputBox(inputView, hints string, snap host.UISnapshot, outputDir str
 	return inputBlock + "\n" + hintBlock + "\n"
 }
 
-// buildRightInfo xây thông tin bên phải: provider · model(window) · chi phí · thư mục.
-// Thông tin tiến độ như chương/số chữ do bảng "tổng quan" bên trái chịu, không lặp lại ở đây.
+// buildRightInfo 构建右侧信息:provider · model(window) · 花费 · thư mục.
+// chương/字数等进度信息由左侧"概览"面板承载，这里không再lặp lại.
 func buildRightInfo(snap host.UISnapshot, outputDir string) string {
 	var parts []string
 

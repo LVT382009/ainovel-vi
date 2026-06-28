@@ -10,19 +10,17 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
-	"github.com/ainovel-vi/ainovel-cli/internal/tools"
-	"github.com/ainovel-vi/ainovel-cli/internal/utils"
+	"github.com/voocel/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/tools"
+	"github.com/voocel/ainovel-cli/internal/utils"
 )
 
 const maxEvents = 500
 
-// maxStreamRounds giới hạn số vòng giữ lại ở bảng dòng chảy. Mỗi call LLM kết thúc
-//trigger streamClear mở vòng mới, một chương writer khoảng 3~5 vòng
-// (agent header / suy nghĩ / draft / commit), 32 vòng tương đương
-// xem lại đầu ra dòng chảy của 6~10 chương gần nhất. Chương đã commit lưu vào store/drafts,
-// vượt quá sẽ loại bỏ để tránh mỗi token delta kích hoạt O(toàn văn) tái render.
-// Dung lượng bộ nhớ ổn định khoảng 512KB, thấp hơn ngưỡng giật lag nhiều.
+// maxStreamRounds 限制流式面板保留轮次数.每个 LLM call kết thúckích hoạt一次 streamClear
+// 开新轮，单章 writer 约 3~5 轮（agent header / 思考 / draft / commit），32 轮约等于
+// 回看最近 6~10 章流式xuất.đã commit chương正文ghi xuống在 store/drafts，超出即丢以免
+// 每个 token delta kích hoạt O(全文) 重渲染.稳态内存上限约 512KB，远低于卡顿阈值.
 const maxStreamRounds = 32
 
 type focusPane int
@@ -31,29 +29,28 @@ const (
 	focusEvents focusPane = iota
 	focusStream
 	focusDetail
-	focusState // thanh trạng thái bên trái (cuộn được)
+	focusState // 左侧trạng thái侧栏（可滚动）
 
-	focusPaneCount // tổng số tiêu điểm, dùng cho Tab xoay vòng
+	focusPaneCount // 焦点总数，Tab 轮转用
 )
 
 type appMode int
 
 const (
-	modeNew     appMode = iota // chờ người dùng nhập yêu cầu tiểu thuyết
-	modeRunning                // đang sáng tác (bao gồm dừng do lỗi, nhập để tiếp tục)
-	modeDone                   // sáng tác hoàn thành
+	modeNew     appMode = iota // chờ用户nhập小说需求
+	modeRunning                // 正在创作（包括出错dừng，nhập可khôi phục）
+	modeDone                   // 创作hoàn thành
 )
 
-// Khung hình spinner dùng chung cho thanh phía trên / dòng chảy hoạt động (bubbles.Spinner.MiniDot).
+// 顶栏 / 流式活动共用 spinner 帧序列（bubbles.Spinner.MiniDot）.
 var spinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
-// Khung hình spinner riêng cho dòng "đang thực hiện" của dòng sự kiện (bubbles.Spinner.Dot).
-// 7 chấm + 1 khoảng trống xoay theo chiều kim đồng hồ trên lưới 3×3,
-// trông giống vòng tròn tải hoàn chỉnh. Dùng chỉ số khung hình riêng + tick nhanh hơn,
-// không ảnh hưởng nhịp thanh trên và hoạt ảnh sao.
+// sự kiện流"进行trong"行专用 spinner 帧序列（bubbles.Spinner.Dot）.
+// 7 个点 + 1 个缺口沿 3×3 格子顺时针旋转，视觉上像完整tải圆圈.
+// 用独立帧索引 + 更快 tick，không影响顶栏和星星动画节奏.
 var toolSpinnerFrames = []string{"⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"}
 
-// Model là trạng thái tầng cao nhất của TUI.
+// Model 是 TUI 顶层trạng thái.
 type Model struct {
 	runtime        *host.Host
 	askBridge      *askUserBridge
@@ -72,23 +69,23 @@ type Model struct {
 	compActive     bool
 	snapshot       host.UISnapshot
 	events         []host.Event
-	eventIndex     map[string]int   // event.ID → chỉ số trong m.events; sự kiện loại gọi đến thì cập nhật tại chỗ
-	viewport       viewport.Model   // viewport dòng sự kiện
-	streamVP       viewport.Model   // viewport đầu ra dòng chảy
-	detailVP       viewport.Model   // viewport chi tiết bên phải
-	stateVP        viewport.Model   // viewport thanh trạng thái bên trái (cuộn được)
-	streamBuf      *strings.Builder // bộ đệm tích lũy văn bản dòng chảy
+	eventIndex     map[string]int   // event.ID → m.events 下标;调用类sự kiện到达时原地cập nhật
+	viewport       viewport.Model   // sự kiện流 viewport
+	streamVP       viewport.Model   // 流式xuất viewport
+	detailVP       viewport.Model   // 右侧详情 viewport
+	stateVP        viewport.Model   // 左侧trạng thái侧栏 viewport（可滚动）
+	streamBuf      *strings.Builder // 流式văn bản累积缓冲
 	streamRounds   []string
 	textarea       textarea.Model
 	width          int
 	height         int
 	autoScroll     bool
-	streamScroll   bool      // tự động theo bảng dòng chảy
-	streamDirty    bool      // streamRounds có delta chưa làm mới; do streamFlushTick 60fps gộp lại
-	lastKeyAt      time.Time // thời gian phím không Enter gần nhất; KeyEnter điều tiết chống \n dán rò rỉ kích hoạt gửi
-	inputHistory   []string  // lịch sử đầu vào đã gửi (loại trùng: liền kề không lặp)
-	historyIdx     int       // chỉ số duyệt hiện tại; == len(inputHistory) nghĩa là "chưa duyệt, đang soạn thảo"
-	historyDraft   string    // bản nháp lưu trước khi vào duyệt lịch sử, khi trở về cuối sẽ khôi phục
+	streamScroll   bool      // 流式面板自动跟随
+	streamDirty    bool      // streamRounds 有chưa刷新 delta;由 streamFlushTick 60fps 合并
+	lastKeyAt      time.Time // 上次非 Enter 按键时间;KeyEnter 节流防粘贴 \n 流误kích hoạtnộp
+	inputHistory   []string  // đãnộpnhập历史（loại trùng lặp:相邻khônglặp lại）
+	historyIdx     int       // hiện tại浏览索引;== len(inputHistory) 表示"chưa浏览，正在编辑草稿"
+	historyDraft   string    // 进入历史浏览trướclưu草稿，回到末端时khôi phục
 	focusPane      focusPane
 	hoverPane      focusPane
 	hoverActive    bool
@@ -98,12 +95,12 @@ type Model struct {
 	reportSeq      int
 	err            error
 	spinnerIdx     int
-	toolSpinnerIdx int  // chỉ số khung hình riêng cho dòng "đang thực hiện" của dòng sự kiện (tick 150ms, không ảnh hưởng thanh trên/sao)
-	cursorIdx      int  // chỉ số khung hình con trỏ dòng chảy (tick riêng)
-	streamRound    int  // đếm vòng đầu ra dòng chảy
-	quitPending    bool // xác nhận thoát bằng Ctrl+C hai lần
-	abortPending   bool // chờ Done trả về thì tạm dừng thủ công
-	mouseOff       bool // true thì đã vô hiệu báo chuột, để người dùng kéo chọn sao chép gốc; chuyển lại thì khôi phục
+	toolSpinnerIdx int  // sự kiện流进行trong行独立帧索引（150ms tick，không影响顶栏/星星）
+	cursorIdx      int  // 流式光标帧索引（独立 tick）
+	streamRound    int  // 流式xuất轮次计数
+	quitPending    bool // 双次 Ctrl+C 退出确认
+	abortPending   bool // chờ Done 回来手动tạm dừng
+	mouseOff       bool // true 时đã禁用鼠标上报，让用户原生拖拽选trong复制;再次切换khôi phục
 }
 
 // NewModel tạo TUI Model.
@@ -112,14 +109,14 @@ func NewModel(rt *host.Host, bridge *askUserBridge, version string) Model {
 	ta.Placeholder = placeholderForNewMode(startupModeQuick)
 	ta.CharLimit = 2000
 	ta.SetHeight(1)
-	// MaxHeight=6 cho đầu vào siêu dài tự động wrap hiển thị nhiều dòng (tối đa 6 dòng).
+	// MaxHeight=6 让超长nhập按宽度自动 wrap 显示成多行（视觉上限 6 行）.
 	ta.MaxHeight = 6
 	ta.ShowLineNumbers = false
 	ta.Focus()
 
-	// Mặc định Enter không xuống dòng (gửi bởi handleEnterKey);
-	// xuống dòng chủ động gán lại ctrl+j (unix \n) và alt+enter (thói quen GUI).
-	// Giao thức terminal không phân biệt Shift+Enter với Enter, nên không hỗ trợ Shift+Enter.
+	// mặc định Enter không换行（由 handleEnterKey nộp）;
+	// 主动换行重绑到 ctrl+j（unix \n）和 alt+enter（GUI 习惯）.
+	// 终端协议层không có法区分 Shift+Enter với Enter，所以không支持 Shift+Enter.
 	ta.KeyMap.InsertNewline.SetKeys("ctrl+j", "alt+enter")
 
 	vp := viewport.New(80, 20)
@@ -210,9 +207,9 @@ func (m *Model) paneHighlighted(pane focusPane) bool {
 	return m.hoverActive && m.hoverPane == pane
 }
 
-// hasRunningEvent kiểm tra có sự kiện loại gọi chưa hoàn thành (spinner vẫn đang xoay) hay không.
-// toolSpinnerTick dùng để xác định có đáng render lại không: khi không có sự kiện running,
-// khung hình spinner không ảnh hưởng đầu ra, cả refreshEventViewport là công việc vô hiệu xác định.
+// hasRunningEvent 是否存在chưahoàn thành（spinner 仍在转）调用类sự kiện.
+// toolSpinnerTick 用此判断是否值得重渲:没有 running sự kiện时 spinner 帧không影响xuất，
+// 整个 refreshEventViewport 是确定không có效工作.
 func (m *Model) hasRunningEvent() bool {
 	for i := range m.events {
 		if m.events[i].Running() {
@@ -222,8 +219,8 @@ func (m *Model) hasRunningEvent() bool {
 	return false
 }
 
-// flushStreamIfDirty render streamRounds đã tích lũy vào viewport; đánh dấu đã làm mới.
-// Trả về có thực sự làm mới hay không, để bên gọi quyết định có cần GotoBottom.
+// flushStreamIfDirty sẽ累积 streamRounds 渲染到 viewport;mark 为đã刷.
+// trả về是否真正刷了，便于调用方决定要không要 GotoBottom.
 func (m *Model) flushStreamIfDirty() bool {
 	if !m.streamDirty {
 		return false
@@ -233,7 +230,7 @@ func (m *Model) flushStreamIfDirty() bool {
 	return true
 }
 
-// refreshEventViewport render lại nội dung dòng sự kiện và đặt viewport.
+// refreshEventViewport 重新渲染sự kiện流内容并设置 viewport.
 func (m *Model) refreshEventViewport() {
 	centerW := m.eventFlowWidth()
 	content := renderEventContent(m.events, centerW, m.toolSpinnerIdx)
@@ -266,8 +263,8 @@ func (m *Model) refreshDetailViewport() {
 	m.detailVP.SetContent(renderDetailContent(m.snapshot, rightW-4))
 }
 
-// refreshStateViewport làm mới nội dung thanh trạng thái bên trái vào viewport.
-// Nội dung thanh bên hoàn toàn do snapshot sinh ra, nên khi snapshot hoặc kích thước thay đổi đều cần làm mới.
+// refreshStateViewport 把左侧trạng thái侧栏内容刷进 viewport.
+// 侧栏内容纯由 snapshot 派生，nên快照或尺寸变化时都要重刷.
 func (m *Model) refreshStateViewport() {
 	leftW := m.sidebarWidth()
 	if leftW <= 4 {
@@ -276,30 +273,30 @@ func (m *Model) refreshStateViewport() {
 	m.stateVP.SetContent(renderStateContent(m.snapshot, leftW-4))
 }
 
-// updateViewportSize cập nhật kích thước viewport theo cửa sổ hiện tại.
+// updateViewportSize 根据hiện tại窗口尺寸cập nhật viewport 大小.
 func (m *Model) updateViewportSize() {
 	centerW := m.eventFlowWidth()
 	rightW := m.detailWidth()
 	bodyH := m.bodyHeight()
 	eventH, streamH := m.splitHeights(bodyH)
 	m.viewport.Width = centerW - 2
-	m.viewport.Height = eventH - 1 // -1 cho dòng header bảng sự kiện
+	m.viewport.Height = eventH - 1 // -1 为 event panel header 行
 	m.streamVP.Width = centerW - 2
-	m.streamVP.Height = streamH - 1 // -1 cho dòng header bảng dòng chảy
+	m.streamVP.Height = streamH - 1 // -1 为 stream panel header 行
 	m.detailVP.Width = rightW - 2
 	m.detailVP.Height = bodyH
 	leftW := m.sidebarWidth()
 	m.stateVP.Width = max(1, leftW-2)
-	m.stateVP.Height = max(1, bodyH-2) // -2 cho padding (1,1) trên dưới thanh trạng thái
+	m.stateVP.Height = max(1, bodyH-2) // -2 为trạng thái栏 Padding(1,1) 上下留白
 }
 
-// splitHeights tính phân bổ chiều cao giữa dòng sự kiện và đầu ra dòng chảy.
+// splitHeights 计算sự kiện流和流式xuất高度分配.
 func (m *Model) splitHeights(bodyH int) (eventH, streamH int) {
 	eventH = bodyH * 40 / 100
 	if eventH < 3 {
 		eventH = 3
 	}
-	streamH = bodyH - eventH - 1 // -1 cho dòng phân cách
+	streamH = bodyH - eventH - 1 // -1 为分隔线
 	if streamH < 3 {
 		streamH = 3
 	}
@@ -310,7 +307,7 @@ func (m *Model) inputWidth() int {
 	if m.width == 0 {
 		return 60
 	}
-	return m.width - 6 // border + padding + ký tự nhắc "❯ "
+	return m.width - 6 // border + padding + gợi ý符 "❯ "
 }
 
 func (m *Model) currentInputWidth() int {
@@ -320,18 +317,17 @@ func (m *Model) currentInputWidth() int {
 	return m.inputWidth()
 }
 
-// refitTextareaHeight ước tính số dòng hiển thị theo nội dung hiện tại, SetHeight động.
-// Dòng hiển thị = dòng logic (cắt theo \n) mỗi đoạn wrap theo chiều rộng rồi tổng lại. Kết hợp MaxHeight=6
-// thực hiện "nội dung siêu dài/chủ động xuống dòng tự động hiển thị nhiều dòng, tối đa 6 dòng".
+// refitTextareaHeight 按hiện tại内容估算视觉行数，动态 SetHeight.
+// 视觉行 = logic行（\n 切分）每段按宽度 wrap sau总和.配合 MaxHeight=6
+// 实现"超长内容/主动换行自动多行展示，最多 6 行".
 func (m *Model) refitTextareaHeight() {
 	w := m.textarea.Width()
 	if w <= 0 {
 		return
 	}
-	// Chế độ sáng tác chung input cố định 1 dòng: nội dung nhiều dòng của textarea
-	// sẽ được textarea cuộn hiển thị theo con trỏ. Nếu không, hộp inputBox chiều cao
-	// theo nội dung thay đổi, sẽ làm thanh hội thoại bên trái thu nhỏ,
-	// input trôi dạt theo chiều dọc, phá vỡ ổn định bố cục.
+	// 共创模式下 input 固定 1 行:textarea 多行内容会được textarea 自身按光标
+	// 滚动展示.否则 inputBox 高度跟着内容变，会让左栏 conversation 收缩,
+	// input 在垂直方向trôi dạt，破坏布局稳定性.
 	if m.cocreate != nil {
 		m.textarea.SetHeight(1)
 		return
@@ -341,7 +337,7 @@ func (m *Model) refitTextareaHeight() {
 		m.textarea.SetHeight(1)
 		return
 	}
-	// Trừ 2 cột dư thừa (textarea bên trong prompt symbol + con trỏ), thêm 1 dòng có thể chấp nhận.
+	// 扣 2 列冗余（textarea nội bộ prompt symbol + cursor），偏多 1 行可接受.
 	contentW := w - 2
 	if contentW < 1 {
 		contentW = 1
@@ -358,20 +354,20 @@ func (m *Model) refitTextareaHeight() {
 	if total < 1 {
 		total = 1
 	}
-	m.textarea.SetHeight(total) // SetHeight bên trong clamp theo MaxHeight
+	m.textarea.SetHeight(total) // SetHeight nội bộ按 MaxHeight clamp
 }
 
-// resizeTextarea đồng bộ đặt chiều rộng và chiều cao dựa trên nội dung.
-// Thay thế các lệnh SetWidth(currentInputWidth()) rải rác, đảm bảo khi chiều rộng thay đổi thì chiều cao theo kịp.
+// resizeTextarea đồng bộ设置宽度với基于内容高度.
+// 替代散落各处 SetWidth(currentInputWidth()) 调用，保证宽度变化时高度跟随.
 func (m *Model) resizeTextarea() {
 	m.textarea.SetWidth(m.currentInputWidth())
 	m.refitTextareaHeight()
 }
 
-// maxInputHistory giới hạn chiều dài lịch sử, tránh tăng trưởng bộ nhớ phiên dài.
+// maxInputHistory 限制历史长度，避免长会话内存增长.
 const maxInputHistory = 200
 
-// pushInputHistory thêm nội dung đã gửi thành công vào lịch sử, loại trùng liền kề. Đồng bộ đặt lại chỉ số duyệt.
+// pushInputHistory 把成功nộp内容追加到历史，相邻loại trùng lặp.đồng bộ重置浏览索引.
 func (m *Model) pushInputHistory(text string) {
 	if text == "" {
 		return
@@ -386,9 +382,9 @@ func (m *Model) pushInputHistory(text string) {
 	m.historyDraft = ""
 }
 
-// tryHistoryUp đi về lịch sử cũ hơn; trả về có xử lý phím hay không.
-// Lần đầu vào duyệt lịch sử lưu nội dung textarea hiện tại thành draft, khi về cuối sẽ khôi phục.
-// Bên gọi cần tự xác định trường hợp nhiều dòng có nên bỏ qua (để textarea xử lý di chuyển con trỏ trong dòng).
+// tryHistoryUp 向更早一条历史走;trả về是否xử lý了按键.
+// 首次进入历史浏览时把hiện tại textarea 内容存为 draft，回到末端时khôi phục.
+// 调用方需自行判断多行cảnh下是否nên绕开（让 textarea xử lý光标行内移动）.
 func (m *Model) tryHistoryUp() bool {
 	if len(m.inputHistory) == 0 || m.historyIdx <= 0 {
 		return false
@@ -403,7 +399,7 @@ func (m *Model) tryHistoryUp() bool {
 	return true
 }
 
-// tryHistoryDown đi về lịch sử mới hơn; đến cuối khôi phục draft.
+// tryHistoryDown 向cập nhật一条历史走;走到末端khôi phục draft.
 func (m *Model) tryHistoryDown() bool {
 	if m.historyIdx >= len(m.inputHistory) {
 		return false
@@ -420,61 +416,61 @@ func (m *Model) tryHistoryDown() bool {
 	return true
 }
 
-// textareaIsMultiline kiểm tra nội dung textarea hiện tại có xuống dòng chủ động hay không; dùng quyết định ↑↓ là đi lịch sử hay di chuyển trong dòng.
+// textareaIsMultiline hiện tại textarea 内容是否含主动换行;用于决定 ↑↓ 是走历史还是行内移动.
 func (m *Model) textareaIsMultiline() bool {
 	return strings.Contains(m.textarea.Value(), "\n")
 }
 
-// inputHints sinh văn bản gợi ý phần dưới theo trạng thái hiện tại.
-// Cuối cùng thống nhất thêm copySuffix, để người dùng ở bất kỳ trạng thái không khẩn cấp nào cũng thấy cách chọn sao chép;
-// khi chuột đã tắt hiển thị chữ đỏ nổi bật, nhắc nhở nhấn phím lần nữa để khôi phục tương tác chuột.
+// inputHints 根据hiện tạitrạng thái生成底部gợi ývăn bản.
+// 末尾统一追加 copySuffix，让用户在任何非紧急trạng thái都能看到选trong复制phương thức;
+// 鼠标đã关时显示醒目红字gợi ý，提醒再次按键khôi phục鼠标交互.
 func (m *Model) inputHints() string {
 	dimStyle := lipgloss.NewStyle().Foreground(colorDim)
 	if m.quitPending {
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("243")).Bold(true).Render("Press Ctrl+C again to exit")
 	}
-	// Trang chào(modeNew) không bật báo chuột, terminal gốc kéo chọn có thể sao chép, không cần Ctrl+R nhắc;
-	//trạm làm việc mới bật báo, sao chép cần Ctrl+R tạm thời tắt.
-	suffix := " · Ctrl+R chuyển chế độ chọn sao chép"
+	// 欢迎页(modeNew)không开鼠标上报，终端原生拖拽即可复制，không có需 Ctrl+R gợi ý;
+	// 工作台才开上报，复制需 Ctrl+R 临时đóng.
+	suffix := " · Ctrl+R 切到选trong复制模式"
 	if m.mode == modeNew {
 		suffix = ""
 	}
 	if m.mouseOff && m.mode != modeNew {
-		//trạm làm việc thủ công chuyển sang chọn sao chép: dùng màu nhấn mạnh nhắc trạng thái "kéo tự do chọn" hiện tại, nhấn Ctrl+R khôi phục
+		// 工作台手动切到选trong复制:用强调色gợi ýhiện tại处于"自由拖拽选trong"trạng thái，按 Ctrl+R khôi phục
 		return lipgloss.NewStyle().Foreground(colorAccent).Bold(true).
-			Render("✂ Chế độ chọn sao chép: có thể kéo chọn văn bản sao chép · Ctrl+R thoát khôi phục tương tác chuột")
+			Render("✂ 选trong复制模式:可拖拽选trongvăn bản复制 · Ctrl+R 退出khôi phục鼠标交互")
 	}
 	if m.cocreate != nil {
-		scrollHint := " · Tab cuộn: hội thoại"
+		scrollHint := " · Tab 滚动:hội thoại"
 		if m.cocreate.focusPrompt {
-			scrollHint = " · Tab cuộn: lệnh sáng tác"
+			scrollHint = " · Tab 滚动:创作指令"
 		}
 		switch {
 		case m.cocreate.awaiting:
-			return dimStyle.Render("Đang chờ AI trả lời · Esc thoát sáng tác chung" + scrollHint + suffix)
+			return dimStyle.Render("chờ AI 回复 · Esc 退出共创" + scrollHint + suffix)
 		case m.cocreate.canStart():
-			startLabel := "Ctrl+S bắt đầu sáng tác"
+			startLabel := "Ctrl+S bắt đầu创作"
 			if m.cocreate.stage {
-				startLabel = "Ctrl+S áp dụng và tiếp tục"
+				startLabel = "Ctrl+S 应用并继续"
 			}
-			return dimStyle.Render("Enter gửi · " + startLabel + " · Esc thoát sáng tác chung" + scrollHint + suffix)
+			return dimStyle.Render("Enter gửi · " + startLabel + " · Esc 退出共创" + scrollHint + suffix)
 		default:
-			return dimStyle.Render("Enter gửi · Esc thoát sáng tác chung" + scrollHint + suffix)
+			return dimStyle.Render("Enter gửi · Esc 退出共创" + scrollHint + suffix)
 		}
 	}
 	if m.mode == modeNew {
 		if m.startupMode == startupModeQuick {
-			return dimStyle.Render("Tab chuyển chế độ khởi động · Nhập / tìm lệnh · Enter bắt đầu sáng tác ngay · Esc xóa đầu vào" + suffix)
+			return dimStyle.Render("Tab 切换khởi động模式 · nhập / tìm kiếm命令 · Enter 直接bắt đầu创作 · Esc 清空nhập" + suffix)
 		}
-		return dimStyle.Render("Tab chuyển chế độ khởi động · Nhập / tìm lệnh · Enter bắt đầu đối thoại sáng tác chung · Esc xóa đầu vào" + suffix)
+		return dimStyle.Render("Tab 切换khởi động模式 · nhập / tìm kiếm命令 · Enter bắt đầu共创hội thoại · Esc 清空nhập" + suffix)
 	}
 	switch m.snapshot.RuntimeState {
 	case "pausing":
-		return dimStyle.Render("Đang tạm dừng sáng tác · Vui lòng đợi vòng hiện tại kết thúc" + suffix)
+		return dimStyle.Render("正在tạm dừng创作 · 请chờhiện tại轮次kết thúc" + suffix)
 	case "paused":
-		return dimStyle.Render("Nhập / tìm lệnh · Enter tiếp tục sáng tác · Esc xóa đầu vào" + suffix)
+		return dimStyle.Render("nhập / tìm kiếm命令 · Enter 继续创作 · Esc 清空nhập" + suffix)
 	}
-	return dimStyle.Render("Nhập / tìm lệnh · Nhấp/Tab chuyển bảng · ↑↓ cuộn · End nhảy đáy · Ctrl+L xóa màn · Esc tạm dừng · Enter gửi" + suffix)
+	return dimStyle.Render("nhập / tìm kiếm命令 · 点击/Tab 切换面板 · ↑↓ 滚动 · End 跳底 · Ctrl+L 清屏 · Esc tạm dừng · Enter gửi" + suffix)
 }
 
 func (m *Model) eventFlowWidth() int {
@@ -520,7 +516,7 @@ func (m *Model) outputDir() string {
 }
 
 func defaultSteerPlaceholder() string {
-	return "Nhập can thiệp cốt truyện, ví dụ: đưa tuyến tình cảm lên chương 4"
+	return "nhập剧情干预，例如:把感情线提trước到第4章"
 }
 
 func (m *Model) syncRuntimePlaceholder() {
@@ -529,14 +525,14 @@ func (m *Model) syncRuntimePlaceholder() {
 	}
 	switch m.snapshot.RuntimeState {
 	case "completed":
-		m.textarea.Placeholder = "Sáng tác đã hoàn thành"
+		m.textarea.Placeholder = "创作đãhoàn thành"
 	case "pausing":
-		m.textarea.Placeholder = "Đang tạm dừng sáng tác..."
+		m.textarea.Placeholder = "正在tạm dừng创作..."
 	case "paused":
-		m.textarea.Placeholder = "Sáng tác đã tạm dừng, nhập nội dung bất kỳ để tiếp tục sáng tác"
+		m.textarea.Placeholder = "创作đãtạm dừng，nhập任意内容继续创作"
 	default:
 		if !m.snapshot.IsRunning {
-			m.textarea.Placeholder = "Chạy bị gián đoạn, nhập nội dung bất kỳ để khôi phục sáng tác"
+			m.textarea.Placeholder = "运行trong断，nhập任意内容khôi phục创作"
 		} else {
 			m.textarea.Placeholder = defaultSteerPlaceholder()
 		}
@@ -572,14 +568,14 @@ func (m *Model) layoutHeights() (topH, inputH, bodyH int) {
 
 func (m Model) View() string {
 	if m.width == 0 || m.height == 0 {
-		return "Đang tải..."
+		return "tảitrong..."
 	}
 	if m.width < 100 {
 		return lipgloss.NewStyle().
 			Width(m.width).Height(m.height).
 			AlignHorizontal(lipgloss.Center).
 			AlignVertical(lipgloss.Center).
-			Render("Chiều rộng terminal không đủ, vui lòng mở rộng ít nhất đến 100 cột")
+			Render("终端宽度không足，请至少扩展到 100 列")
 	}
 	if m.askState != nil {
 		return renderAskUserModal(m.width, m.height, m.askState)
@@ -619,11 +615,11 @@ func (m Model) View() string {
 
 		if m.viewport.Width != centerW-2 || m.viewport.Height != eventH-1 {
 			m.viewport.Width = centerW - 2
-			m.viewport.Height = eventH - 1 // -1 cho dòng header bảng sự kiện
+			m.viewport.Height = eventH - 1 // -1 为 event panel header 行
 		}
 		if m.streamVP.Width != centerW-2 || m.streamVP.Height != streamH-1 {
 			m.streamVP.Width = centerW - 2
-			m.streamVP.Height = streamH - 1 // -1 cho dòng header bảng dòng chảy
+			m.streamVP.Height = streamH - 1 // -1 为 stream panel header 行
 		}
 
 		eventFlow := renderEventFlowViewport(m.viewport, centerW, eventH, m.paneHighlighted(focusEvents))
@@ -637,7 +633,7 @@ func (m Model) View() string {
 
 	view := lipgloss.JoinVertical(lipgloss.Left, topBar, body, inputBox)
 
-	// Cửa sổ nổi overlay: nổi phía trên đáy body, không ảnh hưởng bố cục
+	// 弹窗覆盖叠加:浮在 body 底部上方，không影响布局
 	if m.modelSwitch != nil {
 		commandBar := renderModelSwitchBar(m.width, m.modelSwitch)
 		view = overlayAboveInput(view, commandBar, inputH)
@@ -648,7 +644,7 @@ func (m Model) View() string {
 	return view
 }
 
-// sendCoCreate khởi tạo một vòng yêu cầu sáng tác chung, xử lý thống nhất reqID, textarea, placeholder.
+// sendCoCreate 发起一轮共创请求，统一xử lý reqID,textarea,placeholder.
 func (m *Model) sendCoCreate() tea.Cmd {
 	m.cocreateSeq++
 	m.cocreate.reqID = m.cocreateSeq
@@ -665,12 +661,9 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	state := m.cocreate
 
-	// Bàn phím ↑↓/PgUp/PgDn/Home/End cuộn; Tab chuyển tiêu điểm cuộn
-	// giữa thanh hội thoại bên trái ↔ thanh lệnh sáng tác bên phải
-	// (mặc định bên trái, người dùng xem lại chính). Trang chào đã tắt báo chuột
-	// để giữ nguyên sao chép gốc, khi thanh bên phải tràn dùng Tab
-	// chuyển tiêu điểm rồi cuộn bằng bàn phím. Bên trái: cuộn lên tắt follow,
-	// cuộn đến đáy mở lại follow (theo dòng chảy).
+	// 键盘 ↑↓/PgUp/PgDn/Home/End 滚动;Tab 在左hội thoại栏 ↔ 右创作指令栏间切换滚动焦点
+	// （mặc định左栏，用户回看主体）.欢迎页đã关鼠标上报以保留原生复制，右栏溢出时靠 Tab
+	// 切焦点sau用键盘滚.左栏:上滚关 follow，滚到底重开 follow（流式跟随）.
 	switch msg.Type {
 	case tea.KeyTab:
 		state.focusPrompt = !state.focusPrompt
@@ -717,9 +710,9 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.exitCoCreate()
 	}
 
-	// Khi đang chờ AI trả lời, các loại chỉnh sửa (nhập ký tự/xóa/con trỏ/Ctrl+U/xuống dòng nhiều dòng) được phép——
-	// người dùng có thể nhập trước câu tiếp theo trong lúc AI suy nghĩ. Loại gửi bị chặn xuống từng case bên trong,
-	// để điều tiết Enter ưu tiên hơn chặn awaiting——nhờ đó \n dán rò rỉ vẫn thêm khoảng trắng.
+	// chờ AI 回复时编辑类（字符nhập/退格/光标/Ctrl+U/多行换行）放行——
+	// 用户能在 AI 思考期间预nhập下一句.nộp类屏蔽下沉到各 case nội bộ，
+	// 让 Enter 节流先于 awaiting 屏蔽——这样粘贴 \n 残片仍能补空格.
 
 	switch msg.Type {
 	case tea.KeyCtrlS:
@@ -729,7 +722,7 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if !state.canStart() {
 			return m, nil
 		}
-		// Sáng tác giai đoạn: chèn "hướng tiếp theo brief" và khôi phục sáng tác, trở về станции chạy.
+		// 阶段共创:把"tiếp theo方向 brief"注入并khôi phục创作，回到运行台.
 		if state.stage {
 			draft := state.draftPrompt()
 			m.cocreate = nil
@@ -738,7 +731,7 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.textarea.Placeholder = defaultSteerPlaceholder()
 			return m, tea.Batch(resumeFromCoCreate(m.runtime, draft), m.textarea.Focus())
 		}
-		// Sáng tác chung khởi động nguội: bắt đầu sáng tác bằng lệnh sáng tác đã sắp xếp.
+		// 冷khởi động共创:用整理好创作指令bắt đầu创作.
 		plan, err := state.buildPlan()
 		if err != nil {
 			m.err = err
@@ -748,20 +741,20 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.textarea.Blur()
 		return m, startRuntime(m.runtime, plan)
 	case tea.KeyEnter:
-		// Alt+Enter → xuống dòng chủ động, để textarea.Update tiếp quản (KeyMap.InsertNewline đã gán phím này)
+		// Alt+Enter → 主动换行，让 textarea.Update 接管（KeyMap.InsertNewline đã绑此键）
 		if msg.Alt {
 			break
 		}
-		// Khoảng cách với phím ký tự gần nhất quá ngắn → coi là \n dán rò rỉ: thêm khoảng trắng thay vì gửi.
-		// Phải xác định trước khi chặn awaiting——nếu không \n dán rò rỉ trong lúc awaiting sẽ bị chặn,
-		// dẫn đến "abc\ndef" bị nuốt thành "abcdef", không nhất quán với ngữ nghĩa đường dẫn cơ sở.
+		// với上一次字符按键间隔过短 → 视为粘贴流 \n 残片:补空格代替nộp.
+		// phải在 awaiting 屏蔽之trước判断——否则 awaiting 期间粘贴 \n 残片会được屏蔽，
+		// 导致 "abc\ndef" được吞成 "abcdef"，với base đường dẫn语义không一致.
 		if !m.lastKeyAt.IsZero() && time.Since(m.lastKeyAt) < 50*time.Millisecond {
 			var cmd tea.Cmd
 			m.textarea, cmd = m.textarea.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
 			m.refitTextareaHeight()
 			return m, cmd
 		}
-		// Ý định gửi thực sự: chặn trong lúc awaiting (kh thể gửi yêu cầu đồng thời)
+		// 真正nộp意图:awaiting 期间屏蔽（không能đồng thời发请求）
 		if state.awaiting {
 			return m, nil
 		}
@@ -781,9 +774,9 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	// Phím số 1/2/3 khi textarea rỗng và có gợi ý → điền gợi ý tương ứng (không gửi, có thể chỉnh sửa).
-	// Chỉ chặn khi ô nhập rỗng, tránh ảnh hưởng người dùng chủ động đánh số. Khi awaiting gợi ý không hiển thị,
-	// ở đây cũng không cần xác định thêm (state.suggestions rỗng thì bỏ qua).
+	// 数字键 1/2/3 在 textarea 为空且有建议时 → 填入对应建议（khônggửi，可编辑）.
+	// 仅在空nhập框时chặn，避免影响用户主动打数字.awaiting 时建议không展示，
+	// 这里也không có需额外判断（state.suggestions 为空即跳过）.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) == 1 && !state.awaiting {
 		if r := msg.Runes[0]; r >= '1' && r <= '3' {
 			if strings.TrimSpace(m.textarea.Value()) == "" {
@@ -796,7 +789,7 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// Đầu vào thường chỉnh chuyển tiếp cho textarea
+	// 常规nhập转发给 textarea
 	if msg.Type == tea.KeyRunes && (containsSGRFragment(string(msg.Runes)) || isCSILeak(msg.Runes)) {
 		return m, nil
 	}
@@ -813,7 +806,7 @@ func (m Model) handleCoCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-// exitCoCreate thoát chế độ sáng tác chung, hủy yêu cầu LLM đang thực hiện, khôi phục trạng thái ô nhập.
+// exitCoCreate 退出共创模式，取消进行trong LLM 请求，khôi phụcnhập框trạng thái.
 func (m Model) exitCoCreate() (tea.Model, tea.Cmd) {
 	if m.cocreate.cancel != nil {
 		m.cocreate.cancel()
@@ -822,7 +815,7 @@ func (m Model) exitCoCreate() (tea.Model, tea.Cmd) {
 	initial := m.cocreate.initialInput()
 	m.cocreate = nil
 	m.resizeTextarea()
-	// Hủy sáng tác giai đoạn: xóa đánh dấu chiếm dụng, giữ tạm dừng, trở về trạng thái nhập станции chạy (không hồi điền tổng hợp mở đầu).
+	// 阶段共创取消:清占用标记,保持tạm dừng，回到运行台nhập态（không回填合成开场）.
 	if stage {
 		m.textarea.SetValue("")
 		m.textarea.Placeholder = defaultSteerPlaceholder()
@@ -868,7 +861,7 @@ func (m Model) handleAskUserKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	switch msg.Type {
 	case tea.KeyEsc:
-		// Đóng cửa sổ nổi, trả về câu trả lời rỗng
+		// đóng弹窗，trả về空答案
 		state.request.resultCh <- askUserResult{
 			resp: &tools.AskUserResponse{
 				Answers: make(map[string]string),
@@ -910,8 +903,8 @@ func (m Model) handleAskUserKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// overlayAboveInput xếp chồng overlay nổi lên phía đáy của base view (phía trên inputBox),
-// không thay đổi chiều cao bố cục tổng thể. Chỉ che phủ chiều rộng của thẻ overlay chính nó, bên phải lộ ra nội dung tầng dưới.
+// overlayAboveInput sẽ overlay 浮动叠加在 base 视图底部（inputBox 上方），
+// không改变整体布局高度.仅覆盖 overlay 卡片自身宽度，右侧透出底层内容.
 func overlayAboveInput(base, overlay string, inputLineCount int) string {
 	baseLines := strings.Split(base, "\n")
 	overLines := strings.Split(strings.TrimRight(overlay, "\n"), "\n")
@@ -926,7 +919,7 @@ func overlayAboveInput(base, overlay string, inputLineCount int) string {
 		y := startY + i
 		if y >= 0 && y < endY {
 			olW := lipgloss.Width(ol)
-			// Cắt bỏ olW ký tự nhìn thấy bên trái của dòng nền, nối overlay + nội dung bên phải còn lại
+			// 截掉基线左侧 olW 个可见字符，nối overlay + 剩余右侧内容
 			right := ansi.TruncateLeft(baseLines[y], olW, "")
 			baseLines[y] = ol + right
 		}
@@ -934,9 +927,9 @@ func overlayAboveInput(base, overlay string, inputLineCount int) string {
 	return strings.Join(baseLines, "\n")
 }
 
-// isCSILeak phát hiện KeyRunes có phải là mảnh vỡ rò rỉ chuỗi thoát CSI hay không.
-// Khi terminal gửi phím phương hướng \x1b[A, nhấn phím nhanh có thể khiến chuỗi bị tách:
-// \x1b được phân tích thành Escape, "[" hoặc "[A" rò rỉ thành KeyRunes vào textarea.
+// isCSILeak 检测 KeyRunes 是否为 CSI 转义序列泄漏残片.
+// 终端gửi方向键 \x1b[A 时，快速按键可能导致序列拆分:
+// \x1b được解析为 Escape，"[" 或 "[A" 作为 KeyRunes 泄漏到 textarea.
 func isCSILeak(runes []rune) bool {
 	if len(runes) == 0 || runes[0] != '[' {
 		return false
@@ -951,7 +944,7 @@ func isCSILeak(runes []rune) bool {
 	return true
 }
 
-// containsSGRFragment phát hiện văn bản có chứa mảnh vỡ chuỗi chuột SGR (mẫu "<số;số;") hay không.
+// containsSGRFragment 检测văn bản是否chứa SGR 鼠标序列残片（"<数字;数字;" 模式）.
 func containsSGRFragment(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] != '<' {

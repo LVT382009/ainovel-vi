@@ -1,34 +1,32 @@
-// Package imp thực hiện import và suy luận ngược các chuong tiểu thuyết bên ngoài.
+// Package imp 实现bên ngoài小说chương导入với反推.
 //
-// Ý chính: dùng LLM suy luận ngược foundation + sự thật mỗi chuong, tái sử dụng
-// save_foundation / commit_chapter với bộ ba nguyên tử để ghi đĩa. Sau khi import
-// xong, trạng thái store tương đương "đã viết xong N chuong rồi rơi", bên gọi chỉ
-// cần gọi host.Resume() để tiếp tục viết liền mạch.
+// 核心思路:用 LLM 反推 foundation + 每章事实，复用现有 save_foundation /
+// commit_chapter công cụnguyên tử三件套ghi xuống.导入hoàn thànhsau store trạng thái等同于"写完 N 章
+// sau崩溃"，调用方调 host.Resume() 即可không có缝续写.
 //
-// Không dùng Coordinator: import là phát lại xác định, không thuộc phạm vi quyết
-// định của LLM; để Coordinator can thiệp chỉ thêm không xác định. Package này gọi
-// trực tiếp client LLM + gọi công cụ.
+// không走 Coordinator:导入是确定性回放，không属于 LLM 决策范畴;让 Coordinator
+// 介入只会引入không确定性.本包直接调 LLM 客户端 + 调công cụ.
 package imp
 
 import "time"
 
-// Chapter là một chuong sau khi chia cắt.
+// Chapter 是切分sau单个chương.
 type Chapter struct {
 	Title   string
 	Content string
 }
 
-// Options điều khiển hành vi import.
+// Options 控制导入行为.
 type Options struct {
-	// SourcePath bắt buộc. Đường dẫn file txt/md đơn.
+	// SourcePath 必填.单个 txt/md tệpđường dẫn.
 	SourcePath string
 
-	// ResumeFrom tùy chọn. Bắt đầu import từ chuong thứ N; 0 / 1 nghĩa là từ đầu.
-	// Nếu > 1, sẽ bỏ qua suy luận ngược Foundation (coi như đã ghi đĩa).
+	// ResumeFrom 可选.từ第 N 章bắt đầu导入;0 / 1 表示từ头.
+	// 若 > 1，会跳过 Foundation 反推（认为đãghi xuống）.
 	ResumeFrom int
 }
 
-// Stage biểu diễn giai đoạn hiện tại của quy trình import.
+// Stage 表示导入流程hiện tại阶段.
 type Stage string
 
 const (
@@ -39,12 +37,12 @@ const (
 	StageError      Stage = "error"
 )
 
-// Event là sự kiện tiến độ gửi ra ngoài từ quy trình import.
+// Event 是导入流程对外发出进度sự kiện.
 type Event struct {
 	Time    time.Time
 	Stage   Stage
-	Current int    // so chuong hien tai cua giai doan chapter; giai doan khac la 0
-	Total   int    // tong so chuong
-	Message string // mo ta kha doc con nguoi
-	Err     error  // kem theo khi StageError
+	Current int    // chapter 阶段hiện tại章号;其它阶段为 0
+	Total   int    // 总章数
+	Message string // 人类可读mô tả
+	Err     error  // StageError 时携带
 }

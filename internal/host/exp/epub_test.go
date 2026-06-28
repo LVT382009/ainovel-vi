@@ -10,13 +10,13 @@ import (
 
 func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 	data, err := renderEPUB(
-		"Vết Ánh Sáng",
+		"光斑",
 		[]int{1, 2},
-		chapterTitleIndex{1: "Người Về Đêm Mưa", 2: "Bình Minh"},
+		chapterTitleIndex{1: "雨夜归人", 2: "破晓"},
 		nil,
 		map[int]string{
-			1: "# Chương 1 Người Về Đêm Mưa\n\nAnh nhìn ra ngoài cửa sổ.\n\nĐoạn hai.",
-			2: "Cô đẩy cửa ra.",
+			1: "# 第 1 章 雨夜归人\n\n他望着窗外.\n\n第二段.",
+			2: "她推开门.",
 		},
 	)
 	if err != nil {
@@ -74,19 +74,19 @@ func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 		}
 	}
 
-	// container.xml trỏ tới OEBPS/content.opf
+	// container.xml 指向 OEBPS/content.opf
 	if !strings.Contains(files["META-INF/container.xml"], `full-path="OEBPS/content.opf"`) {
 		t.Errorf("container.xml does not point to content.opf")
 	}
 
-	// content.opf phải chứa 3 khối metadata + manifest + spine; thứ tự spine = thứ tự chuong
+	// content.opf 必含 metadata + manifest + spine 三大块;spine 顺序 = chương顺序
 	opf := files["OEBPS/content.opf"]
 	for _, want := range []string{
 		"<metadata", "</metadata>",
 		"<manifest>", "</manifest>",
 		"<spine>", "</spine>",
 		"urn:uuid:",
-		"<dc:title>Vết Ánh Sáng</dc:title>",
+		"<dc:title>光斑</dc:title>",
 		`href="chapter001.xhtml"`,
 		`href="chapter002.xhtml"`,
 		`idref="ch001"`,
@@ -100,22 +100,22 @@ func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 		t.Errorf("spine order wrong: ch001=%d ch002=%d", idx1, idx2)
 	}
 
-	// XHTML chuong chứa tiêu đề + đoạn văn + escape; dòng đầu markdown tiêu đề đã lược bỏ
+	// chương XHTML 含标题 + 段落 + 转义;首行 markdown 标题đã剥
 	ch1 := files["OEBPS/chapter001.xhtml"]
-	if !strings.Contains(ch1, "Chương 1 Người Về Đêm Mưa") {
+	if !strings.Contains(ch1, "第 1 章 雨夜归人") {
 		t.Errorf("chapter1 missing display title")
 	}
-	if !strings.Contains(ch1, "<p>Anh nhìn ra ngoài cửa sổ.</p>") {
+	if !strings.Contains(ch1, "<p>他望着窗外.</p>") {
 		t.Errorf("chapter1 missing paragraph 1: %s", ch1)
 	}
-	if !strings.Contains(ch1, "<p>Đoạn hai.</p>") {
+	if !strings.Contains(ch1, "<p>第二段.</p>") {
 		t.Errorf("chapter1 missing paragraph 2: %s", ch1)
 	}
-	if strings.Contains(ch1, "# Chương 1") {
+	if strings.Contains(ch1, "# 第 1 章") {
 		t.Errorf("chapter1 should have stripped markdown header: %s", ch1)
 	}
 
-	// nav.xhtml liệt kê tất cả chuong
+	// nav.xhtml 列出所有chương
 	nav := files["OEBPS/nav.xhtml"]
 	if !strings.Contains(nav, `epub:type="toc"`) {
 		t.Errorf("nav missing epub:type=toc")
@@ -127,11 +127,11 @@ func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 
 func TestRenderEPUB_HTMLEscape(t *testing.T) {
 	data, err := renderEPUB(
-		"A & B", // & phải escape
+		"A & B", // & phải转义
 		[]int{1},
 		chapterTitleIndex{1: "C \"D\""},
 		nil,
-		map[int]string{1: "Nội dung < & > văn bản."},
+		map[int]string{1: "正文 < & > 内容."},
 	)
 	if err != nil {
 		t.Fatalf("renderEPUB: %v", err)
@@ -145,29 +145,29 @@ func TestRenderEPUB_HTMLEscape(t *testing.T) {
 		files[f.Name] = string(buf)
 	}
 
-	if !strings.Contains(files["OEBPS/cover.xhtml"], "A & B") {
+	if !strings.Contains(files["OEBPS/cover.xhtml"], "A &amp; B") {
 		t.Errorf("cover should escape &: %s", files["OEBPS/cover.xhtml"])
 	}
-	if !strings.Contains(files["OEBPS/chapter001.xhtml"], "Nội dung < & > văn bản.") {
+	if !strings.Contains(files["OEBPS/chapter001.xhtml"], "正文 &lt; &amp; &gt; 内容.") {
 		t.Errorf("chapter body should escape entities")
 	}
-	if !strings.Contains(files["OEBPS/content.opf"], "<dc:title>A & B</dc:title>") {
+	if !strings.Contains(files["OEBPS/content.opf"], "<dc:title>A &amp; B</dc:title>") {
 		t.Errorf("opf should escape & in title")
 	}
 }
 
-// TestRenderEPUB_LayeredVolume kiểm tra dàn ý phân lớp chỉ chèn bộ phân cách tập ở đầu tập, bộ phan cách chuoi không bao giờ xuất hiện.
+// TestRenderEPUB_LayeredVolume xác minh分层đại cương只在卷首插卷分隔，弧分隔永không出现.
 func TestRenderEPUB_LayeredVolume(t *testing.T) {
 	locs := map[int]chapterLocation{
-		1: {VolumeIdx: 1, VolumeTitle: "Khởi Nguyên", IsFirstOfVolume: true},
-		2: {VolumeIdx: 1, VolumeTitle: "Khởi Nguyên"},
+		1: {VolumeIdx: 1, VolumeTitle: "起源", IsFirstOfVolume: true},
+		2: {VolumeIdx: 1, VolumeTitle: "起源"},
 	}
 	data, err := renderEPUB(
 		"X",
 		[]int{1, 2},
 		chapterTitleIndex{1: "A", 2: "B"},
 		locs,
-		map[int]string{1: "Nội dung một.", 2: "Nội dung hai."},
+		map[int]string{1: "正文一.", 2: "正文二."},
 	)
 	if err != nil {
 		t.Fatalf("renderEPUB: %v", err)
@@ -182,7 +182,7 @@ func TestRenderEPUB_LayeredVolume(t *testing.T) {
 	}
 
 	ch1 := files["OEBPS/chapter001.xhtml"]
-	if !strings.Contains(ch1, `class="volume-divider"`) || !strings.Contains(ch1, "Tập 1 Khởi Nguyên") {
+	if !strings.Contains(ch1, `class="volume-divider"`) || !strings.Contains(ch1, "第 1 卷 起源") {
 		t.Errorf("ch1 should have volume divider: %s", ch1)
 	}
 	if strings.Contains(ch1, `class="arc-divider"`) {
@@ -198,9 +198,9 @@ func TestRenderEPUB_LayeredVolume(t *testing.T) {
 func TestRenderEPUB_NoCoverWhenNoTitle(t *testing.T) {
 	data, err := renderEPUB(
 		"", []int{1},
-		chapterTitleIndex{1: "Chuong Duy Nhất"},
+		chapterTitleIndex{1: "唯一一章"},
 		nil,
-		map[int]string{1: "Nội dung."},
+		map[int]string{1: "正文."},
 	)
 	if err != nil {
 		t.Fatalf("renderEPUB: %v", err)
@@ -211,7 +211,7 @@ func TestRenderEPUB_NoCoverWhenNoTitle(t *testing.T) {
 			t.Errorf("cover.xhtml should not exist when title is empty")
 		}
 	}
-	// content.opf không nên tham chiếu cover
+	// content.opf không应引用 cover
 	for _, f := range zr.File {
 		if f.Name != "OEBPS/content.opf" {
 			continue
@@ -231,10 +231,10 @@ func TestSplitParagraphs(t *testing.T) {
 		want []string
 	}{
 		{"a\n\nb", []string{"a", "b"}},
-		{"a\n\n\n\nb", []string{"a", "b"}}, // Nhiều dòng trống gộp thành một phân cách
-		{"a\nb", []string{"a b"}},          // Xuống dòng đơn trong đoạn thành khoảng trắng
-		{"  ", nil},                        // Toàn khoảng trắng trả về nil
-		{"a\r\n\r\nb", []string{"a", "b"}}, // Tương thích CRLF
+		{"a\n\n\n\nb", []string{"a", "b"}}, // 多空行折叠为一个分隔
+		{"a\nb", []string{"a b"}},          // 段内单换行变空格
+		{"  ", nil},                        // 全空白trả về nil
+		{"a\r\n\r\nb", []string{"a", "b"}}, // CRLF 兼容
 	}
 	for _, c := range cases {
 		got := splitParagraphs(c.in)
@@ -245,13 +245,13 @@ func TestSplitParagraphs(t *testing.T) {
 }
 
 func TestBookIdentifier_StableAcrossChapterRanges(t *testing.T) {
-	// Cùng tên tác phẩm, khác phạm vi xuất phải trả về cùng ID — đọc mới nhận diện là "phiên bản cập nhật"
-	idFull := bookIdentifier("Vết Ánh Sáng")
-	idAgain := bookIdentifier("Vết Ánh Sáng")
+	// 同名作品,không同导出范围phảitrả về同一 ID — 阅读器才能识别为"cập nhật版本"
+	idFull := bookIdentifier("光斑")
+	idAgain := bookIdentifier("光斑")
 	if idFull != idAgain {
 		t.Errorf("identifier not stable across calls: %s vs %s", idFull, idAgain)
 	}
-	if id := bookIdentifier("Pha Mặt Trăng"); id == idFull {
+	if id := bookIdentifier("月相"); id == idFull {
 		t.Errorf("different titles must yield different identifiers")
 	}
 	if !strings.HasPrefix(idFull, "urn:uuid:") {

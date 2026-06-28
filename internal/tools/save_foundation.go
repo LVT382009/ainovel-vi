@@ -6,12 +6,12 @@ import (
 	"fmt"
 
 	"github.com/voocel/agentcore/schema"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// SaveFoundationTool Lưu thiết lập nền tảng (premise/outline/characters), dành riêng cho Architect.
+// SaveFoundationTool lưucơ bản设定（premise/outline/characters），Architect 专用.
 type SaveFoundationTool struct {
 	store *store.Store
 }
@@ -22,23 +22,23 @@ func NewSaveFoundationTool(store *store.Store) *SaveFoundationTool {
 
 func (t *SaveFoundationTool) Name() string { return "save_foundation" }
 func (t *SaveFoundationTool) Description() string {
-	return "Lưu thiết lập nền tảng tiểu thuyết (premise/outline/characters/world_rules/compass, v.v.). **Đây là điểm nhập lưu trữ duy nhất**: nội dung chưa được lưu qua công cụ này sẽ không vào store, chỉ xuất Markdown/JSON trong tin nhắn là mất. Tham số cố định {type, content, scale?, volume?, arc?}. type có thể chọn premise / outline / layered_outline / characters / world_rules / expand_arc / append_volume / update_compass / complete_book. Khi type=premise, content phải là chuỗi Markdown; các loại khác content ưu tiên truyền trực tiếp mảng hoặc đối tượng JSON. expand_arc mở rộng chuong chi tiết cho chuoi khung (cần volume + arc); append_volume them tap moi (content là VolumeOutline JSON hoàn chỉnh, gồm cấu trúc chuoi); update_compass cap nhat huong ket thuc (content là StoryCompass JSON); complete_book cong bo toan bo hoan thanh (content truyền đối tượng rỗng {}, trực tiếp đẩy Phase=Complete; trước khi gọi phải hoàn thành danh sach ket luan chuan cuoi, và khong co hang doi lam lai). scale tùy chọn, chỉ cho phép short / mid / long."
+	return "lưu小说cơ bản设定（premise/outline/characters/world_rules/compass 等）.**这是唯一持久化入口**:chưa经此công cụ调用lưu内容không会进入 store，只在消息里xuất Markdown/JSON 等于丢失.tham số固定为 {type, content, scale?, volume?, arc?}.type 可选 premise / outline / layered_outline / characters / world_rules / expand_arc / append_volume / update_compass / complete_book.premise 时 content phải是 Markdown 字符串;其他kiểu content 优先直接传 JSON 数组或对象.expand_arc 展开骨架弧详细chương（需 volume + arc）;append_volume 追加新卷（content 为完整 VolumeOutline JSON，含弧cấu trúc）;update_compass cập nhật终局方向（content 为 StoryCompass JSON）;complete_book 宣告全书完结（content 传空对象 {}，直接推 Phase=Complete;调用trướcphải先通过终卷判定清单，且không có返工hàng đợi）.scale 可选，仅允许 short / mid / long."
 }
-func (t *SaveFoundationTool) Label() string { return "Lưu thiết lập" }
+func (t *SaveFoundationTool) Label() string { return "lưu设定" }
 
-// Công cụ ghi (cập nhật liên vùng Outline/Progress/Characters), cấm đồng thời.
+// 写công cụ（liên miềncập nhật Outline/Progress/Characters），禁止đồng thời.
 func (t *SaveFoundationTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *SaveFoundationTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *SaveFoundationTool) Schema() map[string]any {
 	return schema.Object(
-		schema.Property("type", schema.Enum("loại thiết lập", "premise", "outline", "layered_outline", "characters", "world_rules", "expand_arc", "append_volume", "update_compass", "complete_book")).Required(),
+		schema.Property("type", schema.Enum("设定kiểu", "premise", "outline", "layered_outline", "characters", "world_rules", "expand_arc", "append_volume", "update_compass", "complete_book")).Required(),
 		schema.Property("content", map[string]any{
-			"description": "Nội dung. premise truyền chuỗi Markdown; các loại khác truyền trực tiếp mảng hoặc đối tượng JSON, cũng tương thích truyền chuỗi JSON. Khi expand_arc truyền mảng chuong.",
+			"description": "内容.premise 传 Markdown 字符串;其他kiểu直接传 JSON 数组或对象即可，也兼容传 JSON 字符串.expand_arc 时传chương数组.",
 		}).Required(),
-		schema.Property("scale", schema.Enum("cấp quy hoạch", "short", "mid", "long")),
-		schema.Property("volume", schema.Int("Số thứ tự tap đích (chỉ bắt buộc khi expand_arc)")),
-		schema.Property("arc", schema.Int("Số thứ tự chuoi đích (chỉ bắt buộc khi expand_arc)")),
+		schema.Property("scale", schema.Enum("规划级别", "short", "mid", "long")),
+		schema.Property("volume", schema.Int("目标卷序号（仅 expand_arc 时必传）")),
+		schema.Property("arc", schema.Int("目标弧序号（仅 expand_arc 时必传）")),
 	)
 }
 
@@ -70,10 +70,10 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 
 	result := map[string]any{"saved": true, "type": a.Type, "scale": a.Scale}
 
-	// Giai doan viet cam ghi de toan bo dai cuong, chi cho phep thao tac tang (expand_arc / append_volume)
+	// 写作阶段禁止全量覆盖đại cương，只允许增量操作（expand_arc / append_volume）
 	if (a.Type == "outline" || a.Type == "layered_outline") && t.isWriting() {
 		return nil, fmt.Errorf(
-			"Giai doan viet cam su dung %s ghi de toan bo dai cuong. Hay su dung expand_arc de mo rong chuoi khung, hoac append_volume de them tap moi: %w", a.Type, errs.ErrToolPrecondition)
+			"写作阶段禁止使用 %s 全量覆盖đại cương.请使用 expand_arc 展开骨架弧，或 append_volume 追加新卷: %w", a.Type, errs.ErrToolPrecondition)
 	}
 
 	decode := func(typeName string, out any) error {
@@ -168,7 +168,7 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 
 	case "append_volume":
 		if p, _ := t.store.Progress.Load(); p != nil && p.Phase == domain.PhaseComplete {
-			return nil, fmt.Errorf("Toan bo da hoan thanh (phase=complete), khong cho phep them tap moi: %w", errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("全书đã完结（phase=complete），không允许追加新卷: %w", errs.ErrToolPrecondition)
 		}
 		var vol domain.VolumeOutline
 		if err := decode("append_volume", &vol); err != nil {
@@ -188,21 +188,21 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 		}
 
 	case "complete_book":
-		// Lối vào duy nhất để hoàn thành toàn bộ: đẩy trực tiếp Phase=Complete.
-		// Chỉ cho phép o giai doan Writing, ngan giai doan quy hoach goi nham bo qua viet ca cuon.
-		// Tu choi khi co hang doi lam lai——dam bao PendingRewrites xu ly xong moi ket thuc.
+		// 全书完结唯一入口:直接推 Phase=Complete.
+		// 仅 Writing 阶段允许，防止规划阶段误调跳过整本写作.
+		// 拒绝有返工hàng đợi时调用——保证 PendingRewrites 跑完才能kết thúc.
 		progress, perr := t.store.Progress.Load()
 		if perr != nil {
 			return nil, fmt.Errorf("load progress: %w: %w", errs.ErrStoreRead, perr)
 		}
 		if progress == nil {
-			return nil, fmt.Errorf("progress chua khoi tao: %w", errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("progress chưa初始化: %w", errs.ErrToolPrecondition)
 		}
 		if progress.Phase != domain.PhaseWriting {
-			return nil, fmt.Errorf("complete_book chi co the goi o giai doan writing (phase hien tai=%s): %w", progress.Phase, errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("complete_book 仅在 writing 阶段可调用（hiện tại phase=%s）: %w", progress.Phase, errs.ErrToolPrecondition)
 		}
 		if len(progress.PendingRewrites) > 0 {
-			return nil, fmt.Errorf("Con %d chuong trong hang doi lam lai, xu ly xong roi moi goi complete_book: %w", len(progress.PendingRewrites), errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("还有 %d 章在返工hàng đợitrong，xử lý完再调 complete_book: %w", len(progress.PendingRewrites), errs.ErrToolPrecondition)
 		}
 		if err := t.store.Progress.MarkComplete(); err != nil {
 			return nil, fmt.Errorf("mark complete: %w: %w", errs.ErrStoreWrite, err)
@@ -215,8 +215,8 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 		if err := decode("compass", &compass); err != nil {
 			return nil, err
 		}
-		// Tang cong cu ep ghi de LastUpdated thanh so chuong da hoan thanh, khong tin LLM tu dien.
-		// LLM thuong quen dien hoac de 0, lam diag.CompassDrift bao sai, Router dinh tuyen sai lech.
+		// công cụ层强制覆盖 LastUpdated 为hiện tạiđãhoàn thànhchương数，không信任 LLM 自填.
+		// LLM 通常忘填或留 0，会让 diag.CompassDrift 误报,Router 路由失真.
 		if p, _ := t.store.Progress.Load(); p != nil {
 			compass.LastUpdated = p.LatestCompleted()
 		}
@@ -241,8 +241,8 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 		return nil, fmt.Errorf("checkpoint foundation %s: %w: %w", a.Type, errs.ErrStoreWrite, err)
 	}
 
-	// Tra ve cac muc chua hoan thanh con lai, huong dan Architect tiep tuc hoac ket thuc;
-	// Khi du toan bo, day phase len writing mot lan, tranh Coordinator quay lai phan cong.
+	// trả về剩余chưahoàn thành项，引导 Architect 继续或kết thúc;
+	// 齐全时一次性把 phase 推进到 writing，避免 Coordinator 再回来派单.
 	remaining := t.store.FoundationMissing()
 	ready := len(remaining) == 0
 	result["remaining"] = remaining
@@ -278,14 +278,14 @@ func foundationArtifact(t string) string {
 	}
 }
 
-// decodeFoundationJSON parse truong content cua save_foundation, khi that bai dinh kem vi tri hang cot
-// va goi y sua chua pho bien nhat, de LLM lan thu sau dinh vi truc tiep thay vi doan mo.
+// decodeFoundationJSON 解析 save_foundation  content 字段，失败时附上行列位置
+// 和最常见修复gợi ý，让 LLM 下一次thử lại能直接定位而không是盲猜.
 func decodeFoundationJSON(typeName, content string, out any) error {
 	err := json.Unmarshal([]byte(content), out)
 	if err == nil {
 		return nil
 	}
-	hint := `Nguyen nhan pho bien: dau ngoac kep trong gia tri chuoi chua thoat thanh \", xuong dong chua thoat thanh \n, hoac thieu dau phay giua cac truong doi tuong. Vui long tao lai toan bo doan.`
+	hint := `常见原因：字符串值中的双引号未转义为 \", 换行chưa转义为 \n, 或对象字段间漏了逗号.请整段重新生成一次.`
 	if se, ok := err.(*json.SyntaxError); ok {
 		line, col := offsetToLineCol(content, int(se.Offset))
 		return fmt.Errorf("parse %s JSON (line %d col %d): %w — %s", typeName, line, col, err, hint)

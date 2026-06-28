@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 func ImportProfile(ctx context.Context, st *store.Store, path string) (ImportResult, error) {
@@ -65,13 +65,13 @@ func RunImport(ctx context.Context, st *store.Store, path string) (<-chan Event,
 			case <-ctx.Done():
 			}
 		}
-		emit(StageImport, "Đang nhập hồ sơ mô phỏng viết...", nil)
+		emit(StageImport, "导入仿写画像...", nil)
 		result, err := ImportProfile(ctx, st, path)
 		if err != nil {
-			emit(StageError, "Nhập hồ sơ mô phỏng viết thất bại", err)
+			emit(StageError, "导入仿写画像失败", err)
 			return
 		}
-		emit(StageDone, fmt.Sprintf("Hồ sơ mô phỏng viết đã nhập: thêm mới %d bài, bỏ qua trùng %d bài", result.ImportedSources, result.SkippedSources), nil)
+		emit(StageDone, fmt.Sprintf("仿写画像đã导入:新增 %d 篇，跳过lặp lại %d 篇", result.ImportedSources, result.SkippedSources), nil)
 	}()
 	return events, nil
 }

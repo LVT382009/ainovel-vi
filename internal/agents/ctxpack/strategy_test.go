@@ -7,8 +7,8 @@ import (
 
 	"github.com/voocel/agentcore"
 	corecontext "github.com/voocel/agentcore/context"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	storepkg "github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	storepkg "github.com/voocel/ainovel-cli/internal/store"
 )
 
 func TestStoreSummaryCompactApplyUsesPersistentStoreData(t *testing.T) {
@@ -20,15 +20,15 @@ func TestStoreSummaryCompactApplyUsesPersistentStoreData(t *testing.T) {
 	})
 
 	msgs := []agentcore.AgentMessage{
-		agentcore.UserMsg(strings.Repeat("ngữ cảnh cũ", 80)),
+		agentcore.UserMsg(strings.Repeat("旧上下文", 80)),
 		agentcore.Message{
 			Role:    agentcore.RoleAssistant,
-			Content: []agentcore.ContentBlock{agentcore.TextBlock(strings.Repeat("phản hồi cũ", 80))},
+			Content: []agentcore.ContentBlock{agentcore.TextBlock(strings.Repeat("旧回复", 80))},
 		},
-		agentcore.UserMsg("Tiếp tục viết chương 3, chú ý nối tiếp cuối chương 2."),
+		agentcore.UserMsg("继续写第三章，注意承接第二章结尾."),
 		agentcore.Message{
 			Role:    agentcore.RoleAssistant,
-			Content: []agentcore.ContentBlock{agentcore.TextBlock("Đã hiểu, tôi sẽ sắp xếp cảnh hiện tại trước.")},
+			Content: []agentcore.ContentBlock{agentcore.TextBlock("收到，我先梳理hiện tạicảnh.")},
 		},
 	}
 
@@ -53,19 +53,19 @@ func TestStoreSummaryCompactApplyUsesPersistentStoreData(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected ContextSummary, got %T", out[0])
 	}
-	if !strings.Contains(summary.Summary, "tóm tắt chương gần nhất") {
+	if !strings.Contains(summary.Summary, "最近chươngtóm tắt") {
 		t.Fatalf("expected persistent summaries in checkpoint, got %q", summary.Summary)
 	}
-	if !strings.Contains(summary.Summary, "kế hoạch chương hiện tại") {
+	if !strings.Contains(summary.Summary, "hiện tạichương计划") {
 		t.Fatalf("expected chapter plan in checkpoint, got %q", summary.Summary)
 	}
-	if !strings.Contains(summary.Summary, "tiền oán hoạt động") {
+	if !strings.Contains(summary.Summary, "hoạt độngtiềm ẩn") {
 		t.Fatalf("expected foreshadow data in checkpoint, got %q", summary.Summary)
 	}
-	if !strings.Contains(summary.Summary, "vấn đề bản thảo cần sửa") {
+	if !strings.Contains(summary.Summary, "待修审稿问题") {
 		t.Fatalf("expected pending review section in checkpoint, got %q", summary.Summary)
 	}
-	if !strings.Contains(summary.Summary, "manh mối nhà kho cần thêm một nhịp tạo áp") {
+	if !strings.Contains(summary.Summary, "仓库线索cần再蓄压一拍") {
 		t.Fatalf("expected pending review details in checkpoint, got %q", summary.Summary)
 	}
 	if result.Info == nil || result.Info.CompactedCount <= 0 {
@@ -90,10 +90,10 @@ func TestStoreSummaryCompactApplyFallsBackWhenStoreDataInsufficient(t *testing.T
 
 	strategy := NewStoreSummaryCompact(StoreSummaryCompactConfig{Store: s, KeepRecentTokens: 20})
 	msgs := []agentcore.AgentMessage{
-		agentcore.UserMsg(strings.Repeat("ngữ cảnh cũ", 40)),
+		agentcore.UserMsg(strings.Repeat("旧上下文", 40)),
 		agentcore.Message{
 			Role:    agentcore.RoleAssistant,
-			Content: []agentcore.ContentBlock{agentcore.TextBlock(strings.Repeat("phản hồi cũ", 40))},
+			Content: []agentcore.ContentBlock{agentcore.TextBlock(strings.Repeat("旧回复", 40))},
 		},
 	}
 
@@ -126,10 +126,10 @@ func TestWriterRestorePackRefreshReusesStoreBuilder(t *testing.T) {
 	if !strings.Contains(text, "<post-compact-context>") {
 		t.Fatalf("expected wrapped restore context, got %q", text)
 	}
-	if !strings.Contains(text, "vấn đề bản thảo cần sửa") {
+	if !strings.Contains(text, "待修审稿问题") {
 		t.Fatalf("expected pending review section, got %q", text)
 	}
-	if !strings.Contains(text, "kế hoạch chương hiện tại") {
+	if !strings.Contains(text, "hiện tạichương计划") {
 		t.Fatalf("expected chapter plan section, got %q", text)
 	}
 }
@@ -151,51 +151,51 @@ func seededWriterStore(t *testing.T) *storepkg.Store {
 		t.Fatalf("Save progress: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-		{Chapter: 1, Title: "Chương 1", CoreEvent: "Mở đầu"},
-		{Chapter: 2, Title: "Chương 2", CoreEvent: "Xung đột leo thang"},
-		{Chapter: 3, Title: "Chương 3", CoreEvent: "Truy tìm manh mối", Scenes: []string{"Nhân vật chính truy tìm vụ mất tích", "Phát hiện manh mối nhà kho cũ"}},
+		{Chapter: 1, Title: "第一章", CoreEvent: "开场"},
+		{Chapter: 2, Title: "第二章", CoreEvent: "冲突nâng cấp"},
+		{Chapter: 3, Title: "第三章", CoreEvent: "追查线索", Scenes: []string{"主角追查失踪案", "发现旧仓库线索"}},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
 	if err := s.Drafts.SaveChapterPlan(domain.ChapterPlan{
 		Chapter:    3,
-		Title:      "Chương 3",
-		Goal:       "Tiến hành điều tra vụ mất tích",
-		Conflict:   "Nhân vật chính và cộng sự bất đồng về hướng điều tra",
-		Hook:       "Phát hiện ghi âm đáng ngờ trong nhà kho",
-		EmotionArc: "Nghi ngờ đến căng thẳng",
+		Title:      "第三章",
+		Goal:       "推进失踪案调查",
+		Conflict:   "主角với搭档对调查方向分歧",
+		Hook:       "仓库trong发现可疑录音",
+		EmotionArc: "怀疑到紧张",
 	}); err != nil {
 		t.Fatalf("SaveChapterPlan: %v", err)
 	}
 	if err := s.Summaries.SaveSummary(domain.ChapterSummary{
 		Chapter:    1,
-		Summary:    "Nhân vật chính nhận ủy thác, phát hiện vụ mất tích không đơn giản.",
-		Characters: []string{"Lâm Lam", "Châu Sách"},
-		KeyEvents:  []string{"Ủy thác thành lập"},
+		Summary:    "主角接下委托，发现失踪案并không简单.",
+		Characters: []string{"林岚", "周策"},
+		KeyEvents:  []string{"委托成立"},
 	}); err != nil {
 		t.Fatalf("SaveSummary 1: %v", err)
 	}
 	if err := s.Summaries.SaveSummary(domain.ChapterSummary{
 		Chapter:    2,
-		Summary:    "Hai người truy tìm bến cảng cũ, manh mối chỉ về nhà kho bỏ hoang.",
-		Characters: []string{"Lâm Lam", "Châu Sách", "Bác Thẩm"},
-		KeyEvents:  []string{"Xung đột bến cảng cũ", "Manh mối nhà kho xuất hiện"},
+		Summary:    "两人追查旧码头，线索指向废弃仓库.",
+		Characters: []string{"林岚", "周策", "沈叔"},
+		KeyEvents:  []string{"旧码头冲突", "仓库线索出现"},
 	}); err != nil {
 		t.Fatalf("SaveSummary 2: %v", err)
 	}
 	if err := s.World.SaveForeshadowLedger([]domain.ForeshadowEntry{
-		{ID: "tape", Description: "Băng ghi âm người mất tích để lại", PlantedAt: 2, Status: "planted"},
+		{ID: "tape", Description: "失踪者留下录音带", PlantedAt: 2, Status: "planted"},
 	}); err != nil {
 		t.Fatalf("SaveForeshadowLedger: %v", err)
 	}
 	if err := s.World.SaveTimeline([]domain.TimelineEvent{
-		{Chapter: 2, Time: "Ban đêm", Event: "Đụng độ bến cảng cũ", Characters: []string{"Lâm Lam", "Châu Sách"}},
+		{Chapter: 2, Time: "夜晚", Event: "旧码头交锋", Characters: []string{"林岚", "周策"}},
 	}); err != nil {
 		t.Fatalf("SaveTimeline: %v", err)
 	}
 	if err := s.World.SaveStyleRules(domain.WritingStyleRules{
-		Prose:  []string{"Câu ngắn, giữ cảm giác áp lực"},
-		Taboos: []string{"Tránh giải thích bí ẩn thẳng thừng"},
+		Prose:  []string{"句子偏短，保持压迫感"},
+		Taboos: []string{"避免直白解释谜团"},
 	}); err != nil {
 		t.Fatalf("SaveStyleRules: %v", err)
 	}
@@ -203,16 +203,16 @@ func seededWriterStore(t *testing.T) *storepkg.Store {
 		Chapter: 2,
 		Scope:   "chapter",
 		Verdict: "polish",
-		Summary: "Cuối chương 2 tiền oán hơi vội, cần thêm một nhịp áp lực trước nhà kho.",
+		Summary: "第二章结尾铺垫偏急，cần补一拍仓库trước压迫感.",
 		Issues: []domain.ConsistencyIssue{
 			{
 				Type:        "pacing",
 				Severity:    "warning",
-				Description: "Manh mối nhà kho xuất hiện quá nhanh, tạo áp bí ẩn chưa đủ.",
-				Suggestion:  "Thêm đoạn chần chừ và miêu tả áp lực môi trường trước khi vào nhà kho.",
+				Description: "仓库线索出现过快，悬疑蓄压không够.",
+				Suggestion:  "在进入仓库trước增加一段迟疑với环境压迫描写.",
 			},
 		},
-		ContractMisses: []string{"Móc cuối chương chưa đủ mạnh"},
+		ContractMisses: []string{"章末钩子không够强"},
 	}); err != nil {
 		t.Fatalf("Save chapter review: %v", err)
 	}
@@ -220,7 +220,7 @@ func seededWriterStore(t *testing.T) *storepkg.Store {
 		Chapter: 2,
 		Scope:   "global",
 		Verdict: "polish",
-		Summary: "Cuối chương 2 tiết tấu hơi nhanh, manh mối nhà kho cần thêm một nhịp tạo áp.",
+		Summary: "第二章尾声节奏偏快，仓库线索cần再蓄压一拍.",
 	}); err != nil {
 		t.Fatalf("SaveReview: %v", err)
 	}

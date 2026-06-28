@@ -12,10 +12,9 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	storepkg "github.com/ainovel-vi/ainovel-cli/internal/store"
-	"github.com/ainovel-vi/ainovel-cli/internal/utils"
-	"github.com/voocel/litellm"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	storepkg "github.com/voocel/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/utils"
 )
 
 // errorKind classifies a runtime error into a stable, short label for log
@@ -25,7 +24,7 @@ import (
 // the rendered string fallback used when the chain has been flattened
 // (e.g. inside sub-agent JSON results).
 func errorKind(err error, msg string) string {
-	if err != nil && litellm.IsStreamIdleError(err) {
+	if err != nil && errors.Is(err, agentcore.ErrProviderStreamIdle) {
 		return "stream_idle"
 	}
 	if msg != "" && agentcore.IsStreamIdleMessage(msg) {
@@ -34,15 +33,15 @@ func errorKind(err error, msg string) string {
 	return ""
 }
 
-// Monotonically increasing event ID counter; combined with timestamp to generate stable IDs.
+// 单调递增sự kiện ID 计数器;配合时间戳生成稳定 ID.
 var eventIDCounter uint64
 
 func nextEventID() string {
 	return fmt.Sprintf("e%d", atomic.AddUint64(&eventIDCounter, 1))
 }
 
-// activeCall records an ongoing call (TOOL / DISPATCH) with ID, start time, and summary.
-// summary is backfilled into finish Event on completion, ensuring replay (runtime queue) can restore line content.
+// activeCall ghi chép一次正在进行调用（TOOL / DISPATCH） ID,起点时间với summary.
+// summary 在hoàn thànhsự kiện时回填进 finish Event，保证 replay（runtime queue）能还原行内容.
 type activeCall struct {
 	id      string
 	start   time.Time
@@ -50,38 +49,40 @@ type activeCall struct {
 	depth   int
 }
 
-// observer subscribes to the coordinator event stream and projects it to the Host output channel.
-// It is a pure observer and does not participate in any control decisions.
+// observer 订阅 coordinator sự kiện流并投影到 Host xuất通道.
+// 它是纯观察者,không参với任何控制决策.
 type observer struct {
 	unsub   func()
 	emitEv  func(Event)
 	emitD   func(string)
 	emitC   func()
-	store   *storepkg.Store // for runtime queue persistence (consumed by ReplayQueue)
+	store   *storepkg.Store // 用于 runtime queue 持久化（ReplayQueue 消费）
 	agents  map[string]*agentState
 	agentMu sync.Mutex
 
-	// aborting is set by Host at Abort()/Close() entry and cleared at Start/Resume/Continue.
-	// While set, all context-cancel derived error events are suppressed (both expected by the user
-	// and to avoid duplicating the "user paused" event). Real exceptions (non-cancel) are still reported.
+	// aborting 由 Host 在 Abort()/Close() 入口置位,Start/Resume/Continue 清位.
+	// 置位期间所有 context-cancel 衍生lỗisự kiệnđược抑制（既是用户期望，也避免với
+	// "用户手动tạm dừng"sự kiệnlặp lại）.真实异常（非 cancel）仍照常上报.
 	aborting atomic.Bool
 
 	streamThinking        bool
-	lastThinkingByAgent   map[string]string          // agent → latest accumulated thinking text (for extracting incremental delta)
-	dispatchStarts        map[string]*activeCall     // dispatched agent → in-progress DISPATCH call
-	currentDispatchTarget string                     // name of currently executing subagent (handleToolEnd Args may be empty)
-	toolStarts            map[string]*activeCall     // agent → in-progress TOOL call
-	streamExtractors      map[string]*agentExtractor // agent → content extractor for current tool call JSON args
-	streamHasContent      bool                       // whether current streamRound has already output content (for paragraph break decision)
-	streamLastByte        byte                       // last byte of most recent stream output (for precise newline padding)
+	lastThinkingByAgent   map[string]string          // agent → 最近累积 thinking văn bản（用于提取增量 delta）
+	dispatchStarts        map[string]*activeCall     // dispatched agent → 进行trong DISPATCH 调用
+	currentDispatchTarget string                     // hiện tại正在thực thi subagent 名（handleToolEnd 时 Args 可能为空）
+	toolStarts            map[string]*activeCall     // agent → 进行trong TOOL 调用
+	streamExtractors      map[string]*agentExtractor // agent → hiện tạicông cụ调用 JSON tham số内容抽取器
+	streamArgPrefixes     map[string]string          // agent/tool → tham số流trước缀，用于提trước识别轻量标签
+	streamArgLabels       map[string]string          // agent/tool → đãtừtham số流提trước识别出展示名
+	streamHasContent      bool                       // hiện tại streamRound 是否đãxuất过内容（判断是否cần段落分隔）
+	streamLastByte        byte                       // 最近一次流式xuất末字节（用于精确补齐换行）
 }
 
-// agentExtractor records the tool name and extractor instance for an agent's current extraction.
-// The tool name is used to detect "a new tool call has started", preventing cache pollution from the previous round's residual data.
+// agentExtractor ghi chép某个 agent hiện tại正在抽取công cụ名với抽取器实例.
+// công cụ名用于检测"新công cụ调用bắt đầu了"，避免bộ đệmđược上一轮残留污染.
 type agentExtractor struct {
 	tool       string
 	ext        *jsonFieldExtractor
-	emittedAny bool // whether this extractor has already produced content; used to add paragraph separator before first output
+	emittedAny bool // 本 extractor 是否đã经产出过内容;用于首次xuấttrước补段落分隔
 }
 
 type agentState struct {
@@ -105,6 +106,8 @@ func newObserver(coordinator *agentcore.Agent, s *storepkg.Store, emitEv func(Ev
 		dispatchStarts:      make(map[string]*activeCall),
 		toolStarts:          make(map[string]*activeCall),
 		streamExtractors:    make(map[string]*agentExtractor),
+		streamArgPrefixes:   make(map[string]string),
+		streamArgLabels:     make(map[string]string),
 	}
 	o.unsub = coordinator.Subscribe(o.handle)
 	return o
@@ -119,14 +122,13 @@ func (o *observer) finalize() {
 	}
 }
 
-// setAborting is called by Host during lifecycle transitions (Abort/Close/Start etc.),
-// controlling whether "context canceled" derived events should be suppressed
-// (to avoid duplicating the "user paused" event).
+// setAborting 由 Host 在 Abort/Close/Start 等生命周期切换处调用，控制
+// "context canceled" 类衍生sự kiện是否cần抑制（避免với"用户手动tạm dừng"lặp lại）.
 func (o *observer) setAborting(v bool) { o.aborting.Store(v) }
 
-// isCancellationNoise determines whether an error is derived noise from an abort.
-// Returning true only makes sense when Host is in aborting state — context.Canceled
-// outside of abort may reflect a real issue (e.g. external ctx cancelled) and should still be reported.
+// isCancellationNoise 判断一个lỗi是否为 abort 引发衍生噪声.
+// 仅当 Host 处于 aborting 态时trả về true 才有意义——非 abort 期间
+// context.Canceled 可能反映真实问题（如bên ngoài ctx được取消），仍应上报.
 func (o *observer) isCancellationNoise(err error, msg string) bool {
 	if !o.aborting.Load() {
 		return false
@@ -137,14 +139,13 @@ func (o *observer) isCancellationNoise(err error, msg string) bool {
 	return strings.Contains(strings.ToLower(msg), "context canceled")
 }
 
-// emitAndLog is used for the "start" state of call events: sent to TUI but not written
-// to runtime queue, to avoid replay duplicates (start line + completion line). slog is
-// recorded uniformly by host.emitEvent.
+// emitAndLog 用于调用类sự kiện"bắt đầu"态:发给 TUI 但khôngghi runtime queue，
+// 避免 replay 时"bắt đầu一行,hoàn thành又一行"lặp lại.slog 由 host.emitEvent 统一ghi chép.
 func (o *observer) emitAndLog(ev Event) {
 	o.emitEv(ev)
 }
 
-// persistEvent writes the event to runtime queue (slog is recorded uniformly by host.emitEvent).
+// persistEvent 把sự kiệnghi runtime queue（slog 由 host.emitEvent 统一ghi chép）.
 func (o *observer) persistEvent(ev Event) {
 	if o.store == nil || o.store.Runtime == nil {
 		return
@@ -188,7 +189,7 @@ func (o *observer) handle(ev agentcore.Event) {
 			if ev.RetryInfo.Err != nil {
 				msg = ev.RetryInfo.Err.Error()
 			}
-			prefix := fmt.Sprintf("thu lai (%d/%d): ", ev.RetryInfo.Attempt, ev.RetryInfo.MaxRetries)
+			prefix := fmt.Sprintf("thử lại (%d/%d): ", ev.RetryInfo.Attempt, ev.RetryInfo.MaxRetries)
 			retryEv := Event{
 				Time:     time.Now(),
 				Category: "SYSTEM",
@@ -204,10 +205,12 @@ func (o *observer) handle(ev agentcore.Event) {
 		if ev.Err != nil {
 			fullMsg := ev.Err.Error()
 			if o.isCancellationNoise(ev.Err, fullMsg) {
-				// Lỗi ctx-cancel phát sinh từ abort do người dùng chủ động; đã có sự kiện "người dùng tạm dừng thủ công", không lặp lại tránh spam.
+				// 用户主动 abort 衍生 ctx-cancel lỗi;đã有"用户手动tạm dừng"sự kiện，không再lặp lại刷屏.
+				o.flushActiveCalls(true)
 				slog.Debug("suppressed cancel-derived error", "module", "agent", "msg", fullMsg)
 				return
 			}
+			o.flushActiveCalls(true)
 			errEv := Event{
 				Time:     time.Now(),
 				Category: "ERROR",
@@ -226,8 +229,8 @@ func (o *observer) handleMessageUpdate(ev agentcore.Event) {
 	if ev.Delta == "" {
 		return
 	}
-	// Tham số tool-call của Coordinator là JSON nhiệm vụ cho subagent, không có nội dung đọc được, loại bỏ trực tiếp.
 	if ev.DeltaKind == agentcore.DeltaToolCall {
+		o.handleCoordinatorToolDelta(ev)
 		return
 	}
 	o.emitStreamDelta(ev.Delta, ev.DeltaKind == agentcore.DeltaThinking)
@@ -239,26 +242,26 @@ func (o *observer) handleToolStart(ev agentcore.Event) {
 	}
 	agent := agentFromEvent(ev)
 
-	// subagent gọi → sự kiện DISPATCH (đang thực hiện)
+	// subagent 调用 → DISPATCH sự kiện（进行trong）
 	if ev.Tool == "subagent" {
 		sub := parseSubagentArgs(ev.Args)
 		target := sub.agent
 		if target == "" {
 			target = "subagent"
 		}
-		dispatchSummary := target
-		if sub.task != "" {
-			firstLine := strings.TrimSpace(strings.SplitN(sub.task, "\n", 2)[0])
-			if firstLine != "" {
-				dispatchSummary += "(" + truncate(firstLine, 30) + ")"
-			}
-		}
+		dispatchSummary := dispatchSummary(target, sub.task)
 		o.updateAgent(agent, func(a *agentState) {
 			a.state = "working"
 			a.tool = ev.Tool
 			a.summary = fmt.Sprintf("%s → %s", agent, dispatchSummary)
 		})
 		o.currentDispatchTarget = target
+		if call, ok := o.dispatchStarts["subagent"]; ok {
+			delete(o.dispatchStarts, "subagent")
+			o.dispatchStarts[target] = call
+			o.updateDispatchSummary(target, dispatchSummary)
+			return
+		}
 		id := nextEventID()
 		o.dispatchStarts[target] = &activeCall{id: id, start: time.Now(), summary: dispatchSummary}
 		o.emitAndLog(Event{
@@ -272,8 +275,12 @@ func (o *observer) handleToolStart(ev agentcore.Event) {
 		return
 	}
 
-	// công cụ của coordinator (đang thực hiện)
+	// coordinator 自身công cụ（进行trong）
 	toolName := displayToolName(ev.Tool, ev.Args)
+	if _, ok := o.toolStarts[agent]; ok {
+		o.updateToolCallSummary(agent, ev.Tool, toolName)
+		return
+	}
 	o.updateAgent(agent, func(a *agentState) {
 		a.state = "working"
 		a.tool = ev.Tool
@@ -302,27 +309,15 @@ func (o *observer) handleToolUpdate(ev agentcore.Event) {
 			o.handleSubagentDelta(ev.Progress)
 		}
 	case agentcore.ProgressToolStart:
-		// Lệnh gọi công cụ bên trong đại lý con (như writer → draft_chapter).
-		// Lưu ý: dòng TOOL có thể đã được phát sớm trong giai đoạn nhận diện luồng bởi handleSubagentDelta.
-		// Ở đây: nếu đã phát → chỉ cập nhật summary (args lúc này đầy đủ, có thể hiển thị "tool(chuong N)"); ngược lại phát bình thường.
+		// 子代理nội bộcông cụ调用（如 writer → draft_chapter）.
+		// 注意:TOOL 行可能đã经在流式识别阶段được handleSubagentDelta 提trước发出.
+		// 此处:若đã发 → 只cập nhật summary（args 此时完整，能显示 "tool(第N章)"）;否则正常发.
 		if ev.Progress.Agent == "" || ev.Progress.Tool == "" {
 			break
 		}
 		toolName := displayToolName(ev.Progress.Tool, ev.Progress.Args)
-		if call, ok := o.toolStarts[ev.Progress.Agent]; ok {
-			if toolName != "" && toolName != call.summary {
-				call.summary = toolName
-			// Phát sự kiện cập nhật chỉ summary (cùng ID), TUI applyEvent sẽ gộp
-				o.emitEv(Event{
-					ID:       call.id,
-					Time:     call.start,
-					Category: "TOOL",
-					Agent:    ev.Progress.Agent,
-					Summary:  toolName,
-					Level:    "info",
-					Depth:    call.depth,
-				})
-			}
+		if _, ok := o.toolStarts[ev.Progress.Agent]; ok {
+			o.updateToolCallSummary(ev.Progress.Agent, ev.Progress.Tool, toolName)
 			o.updateAgent(ev.Progress.Agent, func(a *agentState) {
 				a.state = "working"
 				a.tool = ev.Progress.Tool
@@ -330,10 +325,10 @@ func (o *observer) handleToolUpdate(ev agentcore.Event) {
 			})
 			break
 		}
-		// Chưa phát trước → quy trình bình thường
-		// (Mô hình có tool args không luồng sẽ không kích hoạt ensureSubagentToolStarted,
-		// fallback header phải được bổ sung trên đường dẫn này, nếu không các công cụ
-		// không có extractor như read_chapter sẽ thiếu ✻ header trên bảng luồng, bám sát đoạn suy nghĩ trước đó.)
+		// chưa提trước发过 → 正常流程
+		// （非流式 tool args modelkhông会kích hoạt ensureSubagentToolStarted，
+		// fallback header phải在这条đường dẫn上补一次，否则 read_chapter 这类
+		// không có extractor công cụ流式面板上就没有 ✻ 头部，紧贴trước面思考一段.）
 		id := nextEventID()
 		o.toolStarts[ev.Progress.Agent] = &activeCall{id: id, start: time.Now(), summary: toolName, depth: 1}
 		o.emitAndLog(Event{
@@ -361,8 +356,8 @@ func (o *observer) handleToolUpdate(ev agentcore.Event) {
 			return
 		}
 		delete(o.toolStarts, ev.Progress.Agent)
-		// Cập nhật sự kiện cùng ID: TUI định vị dòng TOOL gốc theo ID, điền ngược FinishedAt / Duration.
-		// Kèm cả Summary / Depth, đảm bảo khi replay runtime queue có thể khôi phục dòng hoàn chỉnh.
+		// 同 ID cập nhậtsự kiện:TUI 按 ID 定位原 TOOL 行，回填 FinishedAt / Duration.
+		// Summary / Depth 也带上，保证 runtime queue replay 时能还原完整行.
 		finishEv := Event{
 			ID:         call.id,
 			Time:       call.start,
@@ -398,7 +393,7 @@ func (o *observer) handleToolUpdate(ev agentcore.Event) {
 		if msg == "" {
 			msg = "unknown error"
 		}
-		// Nếu có dòng TOOL đang thực hiện, đánh dấu thất bại tại chỗ; ngược lại thêm dòng ERROR độc lập.
+		// 如果有进行trong TOOL 行，原地标记为失败;否则独立追加 ERROR 行.
 		if call, ok := o.toolStarts[ev.Progress.Agent]; ok {
 			delete(o.toolStarts, ev.Progress.Agent)
 			finishEv := Event{
@@ -416,7 +411,7 @@ func (o *observer) handleToolUpdate(ev agentcore.Event) {
 			o.emitEv(finishEv)
 			o.persistEvent(finishEv)
 		}
-		// Đính kèm dòng chi tiết ERROR (bổ sung thông tin lỗi, dễ khảo sát)
+		// 附加 ERROR 详情行（补充lỗi信息，便于排查）
 		errEv := Event{
 			Time:     time.Now(),
 			Category: "ERROR",
@@ -434,33 +429,34 @@ func (o *observer) handleToolUpdate(ev agentcore.Event) {
 	}
 }
 
-// handleSubagentDelta phân luồng văn bản subagent và tham số lệnh gọi công cụ:
-// - DeltaText chảy trực tiếp ra dưới dạng markdown
-// - DeltaToolCall chỉ trích xuất trường cho công cụ nội dung dài đã biết (như draft_chapter.content) rồi chảy ra; JSON tham số của các công cụ khác đều loại bỏ
+// handleSubagentDelta 分流 subagent văn bảnvớicông cụ调用tham số:
+// - DeltaText 直接作为 markdown 流出
+// - DeltaToolCall 只对đã知长内容công cụ（如 draft_chapter.content）抽取字段流出;其他công cụtham số JSON 全部丢弃
 func (o *observer) handleSubagentDelta(p *agentcore.ProgressPayload) {
 	if p.DeltaKind != agentcore.DeltaToolCall {
 		o.emitStreamDelta(p.Delta, false)
 		return
 	}
 	if p.Tool == "" {
-		return // Tên công cụ chưa sẵn sàng, thử lại ở delta tiếp theo
+		return // công cụ名chưa就绪，下一个 delta 再试
 	}
 
-	// Khi nhận diện luồng thấy tên công cụ thì phát sớm sự kiện TOOL đang thực hiện, để spinner bao phủ toàn bộ thời gian sinh LLM
-	// (Nếu không, "đang thực hiện" của các công cụ như draft_chapter sẽ chỉ hiển thị vài chục mili-giây khi thực thi thật).
-	// Khi ProgressToolStart thật đến, nhận diện toolStarts đã có bản ghi, chỉ bổ sung summary.
+	// 流式识别到công cụ名时提trước发 TOOL 进行trongsự kiện，让 spinner 覆盖整段 LLM 生成期间
+	// （否则 draft_chapter 这类công cụ"进行trong"只在真实 Execute 几十毫秒里显示）.
+	// 真正 ProgressToolStart 到来时识别到 toolStarts đã有ghi chép，只会补齐 summary.
 	o.ensureSubagentToolStarted(p.Agent, p.Tool)
+	o.updateToolCallSummaryFromDelta(p.Agent, p.Tool, p.Delta)
 
 	cur, ok := o.streamExtractors[p.Agent]
-	// Sau khi args của cùng lệnh gọi công cụ đã đóng (đỉnh } trúng), vẫn có thể nhận trailing delta:
-	// Một số provider (đã kiểm chứng deepseek-v4-flash) sẽ chia args đơn thành nhiều chunk,
-	// chunk cuối cùng sau `}` còn kèm theo khoảng trắng hoặc ký tự lặp. Nếu lúc này xử lý theo "tên công cụ khớp +
-	// Done tức xây lại", extractor mới lại emit một ✻ header nữa và phân tích đoạn token đuôi
-	// như args mới. Các delta này là đuôi dư thừa, loại bỏ là xong.
+	// 同công cụ调用 args đã闭合（顶层 } 命trong）sau，仍可能收到 trailing delta:
+	// 某些 provider（deepseek-v4-flash 实测）会把单次 args 拆成多个 chunk，
+	// 最末一个 chunk 在 `}` 之sau还跟着空白或lặp lại字符.此时若按"công cụ名khớp +
+	// Done 即重建"xử lý，新 extractor 又会 emit 一次 ✻ header 并把尾段 token
+	// 当作新 args 解析.这些 delta 是冗余尾巴，丢弃即可.
 	if ok && cur.tool == p.Tool && cur.ext.Done() {
 		return
 	}
-	// Tên công cụ đã đổi hoặc chưa từng tạo: tạo mới.
+	// công cụ名变了或还没建过:新建.
 	if !ok || cur.tool != p.Tool {
 		ext := newToolExtractor(p.Tool)
 		if ext == nil {
@@ -473,20 +469,247 @@ func (o *observer) handleSubagentDelta(p *agentcore.ProgressPayload) {
 	if emitted := cur.ext.Feed(p.Delta); emitted != "" {
 		if !cur.emittedAny {
 			cur.emittedAny = true
-			// streamClear để ✻ header của extractor rơi vào điểm đầu round mới, phối hợp
-			// với kiểm tra HasPrefix("✻") của renderStreamContent đi theo đường dẫn
-			// renderAgentBlock highlight; dùng ensureStreamParagraphBreak chỉ chèn dòng trắng không mở round, ✻ vẫn bị
-			// thinking/văn bản phía trước bao bọc, rơi vào renderChapterBlock vẽ bằng màu mặc định.
+			// streamClear 让 extractor  ✻ header 落在新 round 起点，配合
+			// renderStreamContent  HasPrefix("✻") kiểm tra走 renderAgentBlock 高亮
+			// đường dẫn;用 ensureStreamParagraphBreak 只插空行không开 round，✻ 仍会được
+			// trước面 thinking/正文包住，落到 renderChapterBlock 用mặc định色画掉.
 			o.streamClear()
-			// streamClear phòng vệ đã xoá streamExtractors. cur hiện tại còn cần tiếp tục Feed
-			// delta sau của lệnh gọi công cụ này, phải lập tức đăng ký lại; ngược lại khi
-			// delta đoạn sau đến sẽ tạo extractor mới, bắt đầu phân tích từ giữa args (tại `{`
-			// của object lồng nhau mới vào psBeforeKey), coi timeline_events.time / foreshadow_updates.id
-			// v.v. như trường cấp đỉnh, ✻ header xuất hiện lặp lại trên TUI.
+			// streamClear 防御性清空了 streamExtractors.hiện tại cur 还要继续 Feed
+			// 本công cụ调用tiếp theo delta，phải立刻把它重新登记回去;否则下一段 delta
+			// 来时会新建 extractor，từ args trong段bắt đầu解析（在嵌套对象 `{` 处
+			// 才进入 psBeforeKey），把 timeline_events.time / foreshadow_updates.id
+			// 等当成顶层字段，TUI 上lặp lại出现 ✻ header.
 			o.streamExtractors[p.Agent] = cur
 		}
 		o.emitStreamDelta(emitted, false)
 	}
+}
+
+func (o *observer) handleCoordinatorToolDelta(ev agentcore.Event) {
+	msg, ok := ev.Message.(agentcore.Message)
+	if !ok {
+		return
+	}
+	call, ok := latestToolCall(msg)
+	if !ok || call.Name == "" {
+		return
+	}
+	if call.Name == "subagent" {
+		o.ensureCoordinatorDispatchStarted(call)
+		o.updateCoordinatorDispatchSummaryFromDelta(ev.Delta)
+		return
+	}
+	o.ensureCoordinatorToolStarted(call.Name)
+	o.updateToolCallSummaryFromDelta("coordinator", call.Name, ev.Delta)
+}
+
+func latestToolCall(msg agentcore.Message) (agentcore.ToolCall, bool) {
+	calls := msg.ToolCalls()
+	if len(calls) == 0 {
+		return agentcore.ToolCall{}, false
+	}
+	return calls[len(calls)-1], true
+}
+
+func (o *observer) ensureCoordinatorToolStarted(tool string) {
+	const agent = "coordinator"
+	if tool == "" {
+		return
+	}
+	if _, ok := o.toolStarts[agent]; ok {
+		return
+	}
+	o.resetStreamArgLabel(agent, tool)
+	id := nextEventID()
+	o.toolStarts[agent] = &activeCall{id: id, start: time.Now(), summary: tool}
+	o.updateAgent(agent, func(a *agentState) {
+		a.state = "working"
+		a.tool = tool
+		a.summary = fmt.Sprintf("%s → %s", agent, tool)
+	})
+	o.emitAndLog(Event{
+		ID:       id,
+		Time:     time.Now(),
+		Category: "TOOL",
+		Agent:    agent,
+		Summary:  tool,
+		Level:    "info",
+	})
+	o.emitFallbackStreamHeader(tool)
+}
+
+func (o *observer) ensureCoordinatorDispatchStarted(call agentcore.ToolCall) {
+	if _, ok := o.dispatchStarts["subagent"]; ok {
+		return
+	}
+	o.resetStreamArgLabel("coordinator", call.Name)
+	id := nextEventID()
+	o.dispatchStarts["subagent"] = &activeCall{id: id, start: time.Now(), summary: "subagent"}
+	o.currentDispatchTarget = "subagent"
+	o.updateAgent("coordinator", func(a *agentState) {
+		a.state = "working"
+		a.tool = call.Name
+		a.summary = "coordinator → subagent"
+	})
+	o.emitAndLog(Event{
+		ID:       id,
+		Time:     time.Now(),
+		Category: "DISPATCH",
+		Agent:    "coordinator",
+		Summary:  "subagent",
+		Level:    "info",
+	})
+}
+
+func (o *observer) updateCoordinatorDispatchSummaryFromDelta(delta string) {
+	const key = "subagent"
+	prefix := o.streamArgPrefixes[streamArgKey("coordinator", key)] + delta
+	if len(prefix) > 1024 {
+		prefix = prefix[:1024]
+	}
+	o.streamArgPrefixes[streamArgKey("coordinator", key)] = prefix
+
+	agent := firstJSONStringField(prefix, "agent")
+	if agent == "" {
+		return
+	}
+	task := firstJSONStringField(prefix, "task")
+	summary := dispatchSummary(agent, task)
+	labelKey := streamArgKey("coordinator", key)
+	if o.streamArgLabels[labelKey] == summary {
+		return
+	}
+	o.streamArgLabels[labelKey] = summary
+	o.updateDispatchSummary("subagent", summary)
+}
+
+func dispatchSummary(agent, task string) string {
+	if agent == "" {
+		agent = "subagent"
+	}
+	if task == "" {
+		return agent
+	}
+	firstLine := strings.TrimSpace(strings.SplitN(task, "\n", 2)[0])
+	if firstLine == "" {
+		return agent
+	}
+	return agent + "（" + truncate(firstLine, 30) + "）"
+}
+
+func (o *observer) updateToolCallSummary(agent, tool, summary string) {
+	if agent == "" || summary == "" {
+		return
+	}
+	call, ok := o.toolStarts[agent]
+	if !ok || call.summary == summary {
+		return
+	}
+	call.summary = summary
+	o.emitEv(Event{
+		ID:       call.id,
+		Time:     call.start,
+		Category: "TOOL",
+		Agent:    agent,
+		Summary:  summary,
+		Level:    "info",
+		Depth:    call.depth,
+	})
+	o.updateAgent(agent, func(a *agentState) {
+		a.state = "working"
+		a.tool = tool
+		a.summary = fmt.Sprintf("%s → %s", agent, summary)
+	})
+}
+
+func (o *observer) updateDispatchSummary(target, summary string) {
+	if target == "" || summary == "" {
+		return
+	}
+	call, ok := o.dispatchStarts[target]
+	if !ok || call.summary == summary {
+		return
+	}
+	call.summary = summary
+	o.emitEv(Event{
+		ID:       call.id,
+		Time:     call.start,
+		Category: "DISPATCH",
+		Agent:    "coordinator",
+		Summary:  summary,
+		Level:    "info",
+		Depth:    call.depth,
+	})
+}
+
+func (o *observer) updateToolCallSummaryFromDelta(agent, tool, delta string) {
+	key := streamArgKey(agent, tool)
+	prefix := o.streamArgPrefixes[key] + delta
+	if len(prefix) > 512 {
+		prefix = prefix[:512]
+	}
+	o.streamArgPrefixes[key] = prefix
+
+	summary := streamedToolLabel(tool, prefix)
+	if summary == "" {
+		return
+	}
+	if o.streamArgLabels[key] == summary {
+		return
+	}
+	o.streamArgLabels[key] = summary
+	o.updateToolCallSummary(agent, tool, summary)
+}
+
+func streamArgKey(agent, tool string) string {
+	return agent + "\x00" + tool
+}
+
+func streamedToolLabel(tool, delta string) string {
+	if tool != "save_foundation" || delta == "" {
+		return ""
+	}
+	typ := firstJSONStringField(delta, "type")
+	if typ == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s[%s]", tool, typ)
+}
+
+func firstJSONStringField(raw, field string) string {
+	needle := `"` + field + `"`
+	idx := strings.Index(raw, needle)
+	if idx < 0 {
+		return ""
+	}
+	rest := raw[idx+len(needle):]
+	colon := strings.IndexByte(rest, ':')
+	if colon < 0 {
+		return ""
+	}
+	rest = strings.TrimLeft(rest[colon+1:], " \t\r\n")
+	if len(rest) == 0 || rest[0] != '"' {
+		return ""
+	}
+	var value strings.Builder
+	escape := false
+	for i := 1; i < len(rest); i++ {
+		c := rest[i]
+		if escape {
+			value.WriteByte(c)
+			escape = false
+			continue
+		}
+		switch c {
+		case '\\':
+			escape = true
+		case '"':
+			return value.String()
+		default:
+			value.WriteByte(c)
+		}
+	}
+	return ""
 }
 
 func (o *observer) handleThinkingProgress(ev agentcore.Event) {
@@ -528,7 +751,7 @@ func (o *observer) handleContextProgress(ev agentcore.Event) {
 		agent = "coordinator"
 	}
 
-	// Cập nhật snapshot agent (thanh bên TUI luôn hiển thị)
+	// cập nhật agent 快照（TUI 侧边栏始终可见）
 	o.updateAgent(agent, func(a *agentState) {
 		a.context = AgentContextSnapshot{
 			Tokens:        payload.Tokens,
@@ -543,7 +766,7 @@ func (o *observer) handleContextProgress(ev agentcore.Event) {
 	if payload.Percent > 85 {
 		level = "warn"
 	}
-	summary := fmt.Sprintf("%s ngữ cảnh %.0f%% (%d/%d) chiến lược: %s", agent, payload.Percent, payload.Tokens, payload.ContextWindow, payload.Strategy)
+	summary := fmt.Sprintf("%s 上下文 %.0f%% (%d/%d) 策略: %s", agent, payload.Percent, payload.Tokens, payload.ContextWindow, payload.Strategy)
 
 	depth := 0
 	if agent != "coordinator" {
@@ -551,12 +774,12 @@ func (o *observer) handleContextProgress(ev agentcore.Event) {
 	}
 
 	if payload.Strategy != "" {
-		// Đã kích hoạt nén → luồng sự kiện + nhật ký
+		// kích hoạt了压缩 → sự kiện流 + nhật ký
 		ctxEv := Event{Time: time.Now(), Category: "SYSTEM", Agent: agent, Summary: summary, Level: level, Depth: depth}
 		o.emitEv(ctxEv)
 		o.persistEvent(ctxEv)
 	} else {
-		// Báo cáo tỷ lệ sử dụng thông thường → chỉ nhật ký
+		// 普通使用率报告 → 仅nhật ký
 		slogLevel := slog.LevelInfo
 		if level == "warn" {
 			slogLevel = slog.LevelWarn
@@ -565,17 +788,56 @@ func (o *observer) handleContextProgress(ev agentcore.Event) {
 	}
 }
 
+func (o *observer) emitCallFinish(call *activeCall, category, agentName string, failed bool) {
+	if call == nil {
+		return
+	}
+	level := "success"
+	if failed {
+		level = "error"
+	}
+	finishEv := Event{
+		ID:         call.id,
+		Time:       call.start,
+		FinishedAt: time.Now(),
+		Failed:     failed,
+		Category:   category,
+		Agent:      agentName,
+		Summary:    call.summary,
+		Level:      level,
+		Depth:      call.depth,
+		Duration:   time.Since(call.start),
+	}
+	o.emitEv(finishEv)
+	o.persistEvent(finishEv)
+}
+
+func (o *observer) flushActiveCalls(failed bool) {
+	for target, call := range o.dispatchStarts {
+		o.emitCallFinish(call, "DISPATCH", target, failed)
+		delete(o.dispatchStarts, target)
+	}
+	for agent, call := range o.toolStarts {
+		o.emitCallFinish(call, "TOOL", agent, failed)
+		delete(o.toolStarts, agent)
+	}
+	clear(o.streamExtractors)
+	clear(o.streamArgPrefixes)
+	clear(o.streamArgLabels)
+	o.currentDispatchTarget = ""
+}
+
 func (o *observer) handleToolEnd(ev agentcore.Event) {
 	agent := agentFromEvent(ev)
-	// Công cụ kết thúc: chuyển trạng thái về idle, nếu không thanh bên sẽ luôn dừng ở working.
-	// Khi đại lý con kết thúc, trạng thái dispatchTarget sẽ được xoá riêng ở dưới.
+	// công cụkết thúc:把trạng thái切回 idle，否则侧边栏会永远停在 working.
+	// 子代理派遣kết thúc时 dispatchTarget trạng thái会在下方另行清除.
 	o.updateAgent(agent, func(a *agentState) {
 		a.tool = ""
 		a.state = "idle"
 	})
 	delete(o.lastThinkingByAgent, agent)
 
-	// Lấy bản ghi DISPATCH đang thực hiện (ev.Args của handleToolEnd có thể rỗng, lấy từ currentDispatchTarget)
+	// 取出进行trong DISPATCH ghi chép（handleToolEnd  ev.Args 可能为空，từ currentDispatchTarget 取）
 	var dispatchCall *activeCall
 	var dispatchTarget string
 	if ev.Tool == "subagent" {
@@ -593,7 +855,7 @@ func (o *observer) handleToolEnd(ev agentcore.Event) {
 			dispatchCall = call
 			delete(o.dispatchStarts, dispatchTarget)
 		}
-		// Phái gửi kết thúc: đặt lại trạng thái đại lý con thành idle (tất cả đường dẫn thành công/thất bại/lỗi đều cần dọn dẹp này)
+		// 派遣kết thúc:把子代理trạng thái复位为 idle（成功/失败/lỗiđường dẫn都cần此清理）
 		if dispatchTarget != "subagent" {
 			o.updateAgent(dispatchTarget, func(a *agentState) {
 				a.state = "idle"
@@ -602,7 +864,7 @@ func (o *observer) handleToolEnd(ev agentcore.Event) {
 		}
 	}
 
-	// Lấy bản ghi đang thực hiện của công cụ trực tiếp coordinator (không phải subagent) (hiếm, nhưng đảm bảo nhất quán)
+	// 取出 coordinator 直接công cụ（非 subagent）进行trongghi chép（罕见，但保证一致性）
 	var toolCall *activeCall
 	if ev.Tool != "subagent" {
 		if call, ok := o.toolStarts[agent]; ok {
@@ -611,29 +873,9 @@ func (o *observer) handleToolEnd(ev agentcore.Event) {
 		}
 	}
 
-	// Trạng thái hoàn thành lệnh gọi thống nhất (thành công/thất bại), cập nhật dòng gốc qua cùng ID
+	// 统一调用hoàn thành态（成功/失败），通过同 ID cập nhật原行
 	emitFinish := func(call *activeCall, category, agentName string, failed bool) {
-		if call == nil {
-			return
-		}
-		level := "success"
-		if failed {
-			level = "error"
-		}
-		finishEv := Event{
-			ID:         call.id,
-			Time:       call.start,
-			FinishedAt: time.Now(),
-			Failed:     failed,
-			Category:   category,
-			Agent:      agentName,
-			Summary:    call.summary,
-			Level:      level,
-			Depth:      call.depth,
-			Duration:   time.Since(call.start),
-		}
-		o.emitEv(finishEv)
-		o.persistEvent(finishEv)
+		o.emitCallFinish(call, category, agentName, failed)
 	}
 	emitDispatchFinish := func(failed bool) {
 		emitFinish(dispatchCall, "DISPATCH", dispatchTarget, failed)
@@ -641,9 +883,9 @@ func (o *observer) handleToolEnd(ev agentcore.Event) {
 	emitToolFinish := func(failed bool) {
 		emitFinish(toolCall, "TOOL", agent, failed)
 	}
-	// Dự phòng: nếu khi subagent kết thúc, bên trong subagent đó vẫn còn lệnh gọi TOOL chưa hoàn thành (ví dụ ensureSubagentToolStarted
-	// đã phát sớm sự kiện đang thực hiện, nhưng sau đó abort/context cancel
-	// khiến ProgressToolEnd không đến), buộc phát finish tại đây, tránh dòng TOOL mãi mãi "đang thực hiện". Trạng thái đồng bộ theo dispatch.
+	// phòng hờ:若 subagent kết thúc时，该 subagent nội bộ还有chưahoàn thành TOOL 调用（比如 ensureSubagentToolStarted
+	// 提trước发了进行trongsự kiện，但随sau abort/context cancel 让 ProgressToolEnd 没来），
+	// 在这里强制发 finish，避免 TOOL 行永远"进行trong".trạng thái跟随 dispatch đồng bộ.
 	flushOrphanSubagentTool := func(failed bool) {
 		if dispatchTarget == "" {
 			return
@@ -666,8 +908,8 @@ func (o *observer) handleToolEnd(ev agentcore.Event) {
 		if len(ev.Result) > 0 {
 			errText = string(ev.Result)
 		}
-		// ctx-cancel phát sinh từ abort do người dùng chủ động: dọn dẹp trạng thái vẫn phải chạy (dòng dispatch / tool phải trở về trạng thái hoàn thành),
-		// nhưng bỏ qua dòng ERROR độc lập + nhật ký lỗi, giữ nhất quán với đường dẫn EventError.
+		// 用户主动 abort 衍生 ctx-cancel:trạng thái清理仍要走（dispatch / tool 行phải落回hoàn thành态），
+		// 但跳过独立 ERROR 行 + lỗinhật ký，với EventError đường dẫn保持一致.
 		if o.isCancellationNoise(nil, errText) {
 			slog.Debug("suppressed cancel-derived tool error", "module", "agent", "tool", ev.Tool, "msg", errText)
 			flushOrphanSubagentTool(true)
@@ -675,7 +917,7 @@ func (o *observer) handleToolEnd(ev agentcore.Event) {
 			emitToolFinish(true)
 			return
 		}
-		summary := fmt.Sprintf("%s thất bại", ev.Tool)
+		summary := fmt.Sprintf("%s 失败", ev.Tool)
 		detail := summary
 		kind := ""
 		if errText != "" {
@@ -718,14 +960,14 @@ func (o *observer) handleToolEnd(ev agentcore.Event) {
 		return
 	}
 
-	// subagent hoàn thành thành công → cập nhật dòng DISPATCH gốc thành trạng thái hoàn thành (kèm thời gian)
+	// subagent 成功hoàn thành → cập nhật原 DISPATCH 行为hoàn thành态（带耗时）
 	if ev.Tool == "subagent" {
 		flushOrphanSubagentTool(false)
 		emitDispatchFinish(false)
 		return
 	}
 
-	// Công cụ trực tiếp coordinator hoàn thành thành công
+	// coordinator 直接công cụ成功hoàn thành
 	emitToolFinish(false)
 }
 
@@ -742,22 +984,23 @@ func (o *observer) emitStreamDelta(delta string, thinking bool) {
 	o.streamLastByte = delta[len(delta)-1]
 }
 
-// ensureSubagentToolStarted khi nhận diện luồng thấy tool_call xuất hiện lần đầu, đăng ký trước một
-// lệnh gọi TOOL đang thực hiện cho agent đó, khiến spinner của luồng sự kiện bao phủ thời gian
-// "LLM luồng sinh tham số tool_call" (thường chiếm 99% tổng thời gian lệnh gọi).
-// args lúc này chưa đầy đủ, tạm dùng tên công cụ thuần làm summary; khi ProgressToolStart thật đến sẽ bổ sung summary có tham số.
+// ensureSubagentToolStarted 在流式识别到 tool_call 首次出现时，提trước为该 agent
+// 登记一次进行trong TOOL 调用，使sự kiện流 spinner 覆盖"LLM 流式生成 tool_call
+// tham số"这一段时间（通常占调用总耗时 99%）.args 此时尚không完整，暂以纯công cụ名
+// 为 summary;等真正 ProgressToolStart 到来时会补齐带tham số summary.
 func (o *observer) ensureSubagentToolStarted(agent, tool string) {
 	if agent == "" || tool == "" {
 		return
 	}
 	if _, ok := o.toolStarts[agent]; ok {
-		return // đã có lệnh gọi đang thực hiện, lũy đẳng
+		return // đã有进行trong调用，幂等
 	}
+	o.resetStreamArgLabel(agent, tool)
 	id := nextEventID()
 	o.toolStarts[agent] = &activeCall{
 		id:      id,
 		start:   time.Now(),
-		summary: tool, // tạm dùng tên công cụ thuần, ProgressToolStart đến có thể cập nhật thành tool(chuong N)
+		summary: tool, // 先用纯công cụ名，ProgressToolStart 到来时可能cập nhật为 tool(第N章)
 		depth:   1,
 	}
 	o.emitAndLog(Event{
@@ -776,50 +1019,56 @@ func (o *observer) ensureSubagentToolStarted(agent, tool string) {
 	o.emitFallbackStreamHeader(tool)
 }
 
-// emitFallbackStreamHeader bổ sung một dòng ✻ tiêu đề cho công cụ chưa cấu hình extractor trên bảng luồng.
-// Ba đường dẫn đều phải gọi để đảm bảo nhất quán:
-//  1. ensureSubagentToolStarted -- tool args luồng subagent (DeltaToolCall)
-//  2. handleToolUpdate ProgressToolStart -- tool args không luồng subagent
-//  3. handleToolStart -- công cụ của coordinator
+func (o *observer) resetStreamArgLabel(agent, tool string) {
+	key := streamArgKey(agent, tool)
+	delete(o.streamArgPrefixes, key)
+	delete(o.streamArgLabels, key)
+}
+
+// emitFallbackStreamHeader 给chưacấu hình extractor công cụ补一行 ✻ 标题到流面板.
+// 三条đường dẫn都要调用以保证一致:
+//  1. ensureSubagentToolStarted —— subagent 流式 tool args（DeltaToolCall）
+//  2. handleToolUpdate ProgressToolStart —— subagent 非流式 tool args
+//  3. handleToolStart —— coordinator 自身công cụ
 //
-// Thiếu bất kỳ đường dẫn nào, cùng một công cụ sẽ "writer gọi có ✻, coordinator gọi không ✻" hoặc ngược lại.
+// 缺任何一条，同一个công cụ就会"writer 调有 ✻,coordinator 调没 ✻"或反过来.
 func (o *observer) emitFallbackStreamHeader(tool string) {
 	if _, has := toolDisplays[tool]; has {
-		return // có extractor, header do extractor tự xuất
+		return // 有 extractor，header 由 extractor 自行xuất
 	}
 	o.streamClear()
 	o.emitStreamDelta(streamHeaderFallback(tool)+"\n", false)
 }
 
-// streamHeaderFallback sinh văn bản header luồng cho công cụ chưa cấu hình extractor,
-// để người dùng ngay cả với công cụ đọc nhẹ cũng thấy "đang gọi gì".
+// streamHeaderFallback 为chưacấu hình extractor công cụ生成流式 header văn bản，
+// 让用户即使对轻量đọc类công cụ也能看到"在调用什么".
 //
-// Tiền tố "✻ " là đánh dấu "khối điều phối agent" theo quy ước — renderStreamContent của TUI thấy
-// tiền tố này sẽ đi theo đường dẫn renderAgentBlock để render (biểu tượng + label highlight + đường phân cách),
-// ngược lại sẽ rơi vào đường dẫn khối văn bản dùng màu terminal mặc định, header trông như văn bản bình thường không nổi bật.
+// trước缀 "✻ " 是约定"agent 调度块"标记 — TUI  renderStreamContent 见到这个
+// trước缀会走 renderAgentBlock đường dẫn渲染（图标 + 高亮 label + 分隔线），
+// 否则会落到正文块đường dẫn用终端mặc định色，header 看起来就是普通正文không醒目.
 func streamHeaderFallback(tool string) string {
 	label := tool
 	switch tool {
 	case "ask_user":
-		label = "hỏi người dùng"
+		label = "向用户提问"
 	}
 	return "✻ " + label
 }
 
-// streamClear thông báo TUI bắt đầu vòng streamRound mới, đồng thời đặt lại trạng thái liên quan đến phân cách đoạn.
-// Về logic, round mới là "stream rỗng", nếu không lần đầu tiên extractor emit sẽ nhầm bổ sung dòng trống dẫn đầu.
+// streamClear 通知 TUI 开启新一轮 streamRound，同时重置với段落分隔相关trạng thái.
+// logic上新 round 是"空 stream"，否则下一次首个 extractor emit 会误补trước导空行.
 //
-// streamThinking phải đặt lại cùng lúc: emitStreamDelta dùng streamThinking theo dõi xuyên các lệnh gọi
-// đoạn trước có phải suy nghĩ hay không. Trong round mới chưa xuất nội dung gì, lần emit(thinking=false) tiếp theo
-// không nên chèn thêm ThinkingSep. Ngược lại fallback header (như ✻ đọc chuong) sẽ bị \x02
-// chiếm vị trí dẫn đầu, HasPrefix("✻") của renderStreamContent không khớp, cả đoạn rơi vào đường dẫn văn bản
-// lại bị ThinkingSep cắt thành đoạn suy nghĩ, màu title bị vẽ thành màu suy nghĩ.
+// streamThinking phải一并重置:emitStreamDelta 用 streamThinking 跨调用追踪
+// 上一段是không是思考.新 round 内还没xuất过任何内容，下一次 emit(thinking=false)
+// khôngnên再插入 ThinkingSep.否则 fallback header（如 ✻ 读chương）会được \x02
+// 抢先占头，renderStreamContent  HasPrefix("✻") 失配，整段落到正文đường dẫn
+// 再được ThinkingSep 切分为思考段，title 颜色được画成思考色.
 func (o *observer) streamClear() {
 	o.emitC()
 	o.streamHasContent = false
 	o.streamLastByte = 0
 	o.streamThinking = false
-	// ProgressToolEnd của subagent vòng trước đã delete trước khi kết thúc, xoá phòng vệ tại đây.
+	// 上一轮 subagent kết thúctrước ProgressToolEnd đã delete，这里防御性清空.
 	if len(o.streamExtractors) > 0 {
 		o.streamExtractors = make(map[string]*agentExtractor)
 	}
@@ -839,12 +1088,12 @@ func (o *observer) subagentResultErrorEvent(ev agentcore.Event) (*Event, string)
 	if sub.agent != "" {
 		target = sub.agent
 	}
-	fullErr := fmt.Sprintf("%s thất bại: %s", target, errMsg)
+	fullErr := fmt.Sprintf("%s 失败: %s", target, errMsg)
 	return &Event{
 		Time:     time.Now(),
 		Category: "ERROR",
 		Agent:    "coordinator",
-		Summary:  fmt.Sprintf("%s thất bại: %s", target, truncate(errMsg, 120)),
+		Summary:  fmt.Sprintf("%s 失败: %s", target, truncate(errMsg, 120)),
 		Detail:   fullErr,
 		Kind:     errorKind(nil, errMsg),
 		Level:    "error",
@@ -908,7 +1157,7 @@ func displayToolName(tool string, args json.RawMessage) string {
 			Chapter int `json:"chapter"`
 		}
 		if json.Unmarshal(args, &p) == nil && p.Chapter > 0 {
-			return fmt.Sprintf("%s(chuong %d)", tool, p.Chapter)
+			return fmt.Sprintf("%s(第%d章)", tool, p.Chapter)
 		}
 	case "save_review":
 		var p struct {
@@ -920,12 +1169,12 @@ func displayToolName(tool string, args json.RawMessage) string {
 			label := ""
 			switch p.Scope {
 			case "arc":
-				label = "chuỗi này"
+				label = "本弧"
 			case "global":
-				label = "toàn cục"
+				label = "全局"
 			default:
 				if p.Chapter > 0 {
-					label = fmt.Sprintf("chuong %d", p.Chapter)
+					label = fmt.Sprintf("第%d章", p.Chapter)
 				}
 			}
 			if label == "" {
@@ -941,7 +1190,7 @@ func displayToolName(tool string, args json.RawMessage) string {
 			Chapter int `json:"chapter"`
 		}
 		if json.Unmarshal(args, &p) == nil && p.Chapter > 0 {
-			return fmt.Sprintf("%s(chuong %d)", tool, p.Chapter)
+			return fmt.Sprintf("%s(第%d章)", tool, p.Chapter)
 		}
 	case "read_chapter":
 		var p struct {
@@ -952,11 +1201,11 @@ func displayToolName(tool string, args json.RawMessage) string {
 		if json.Unmarshal(args, &p) == nil && p.Chapter > 0 {
 			suffix := ""
 			if p.Character != "" {
-				suffix = "·đối thoại"
+				suffix = "·" + p.Character + "hội thoại"
 			} else if p.Source == "draft" {
-				suffix = "·bản nháp"
+				suffix = "·草稿"
 			}
-			return fmt.Sprintf("%s(chuong %d%s)", tool, p.Chapter, suffix)
+			return fmt.Sprintf("%s(第%d章%s)", tool, p.Chapter, suffix)
 		}
 	}
 	return tool
@@ -971,16 +1220,16 @@ func parseSubagentResultError(result json.RawMessage) string {
 	if len(result) == 0 {
 		return ""
 	}
-	// Lỗi phổ biến: object {"error": "..."} (unknown agent / invalid model / sub-agent thực thi thất bại)
+	// 主流lỗi:{"error": "..."} 对象（unknown agent / invalid model / 子代理thực thi失败）
 	var obj struct {
 		Error string `json:"error"`
 	}
 	if err := json.Unmarshal(result, &obj); err == nil && obj.Error != "" {
 		return obj.Error
 	}
-	// Tương thích với giá trị trả về lỗi dạng chuỗi thuần của agentcore SubAgentTool:
+	// 兼容 agentcore SubAgentTool 裸字符串lỗitrả về:
 	// "Invalid parameters: ..." / "background mode requires ..." / "Too many parallel tasks ..."
-	// Đây là những lỗi xác thực tham số ở tầng tool, is_error=false nhưng nội dung là mô tả lỗi — cần nhận diện là lỗi để tránh đánh giá nhầm là thành công.
+	// 这些是 tool 层tham số校验失败，is_error=false 但内容是lỗi说明，需识别为lỗi避免误判为成功.
 	var s string
 	if json.Unmarshal(result, &s) == nil && isSubagentErrorString(s) {
 		return s

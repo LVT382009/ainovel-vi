@@ -9,31 +9,31 @@ import (
 	"unicode/utf8"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// SkelEvent là bộ xương hành vi sau khi một tin nhắn hội thoại đã được ẩn danh: giữ tín hiệu cấu trúc
-// (vai / công cụ / lỗi / dấu vân trùng lặp), mọi văn bản tự do (chính văn, prompt, suy nghĩ) đều ẩn danh.
-// Đây là một lớp chiếu khắt hơn store.compactMessage——cái nén theo thể tích (>4KB), ở đây
-// không nhìn thể tích, bất kỳ văn bản nào cũng không lọt ra ngoài gói.
+// SkelEvent 是一条会话消息脱敏sau行为骨架:保留cấu trúctín hiệu（nhân vật / công cụ / lỗi /
+// lặp lại指纹），所有自由văn bản（正文,prompt,思考）一律打码.这是比
+// store.compactMessage 更严一层投影——sau者按体积压（>4KB），这里không看体积，
+// 任何văn bản都không出包.
 type SkelEvent struct {
-	Agent    string     // Nguồn hội thoại: coordinator / writer-ch07 …
+	Agent    string     // 来源会话:coordinator / writer-ch07 …
 	Role     string     // assistant / tool / user
-	Tools    []SkelTool // Lời gọi công cụ trong tin nhắn này
-	ErrClass string     // role=tool và is_error: dòng đầu lỗi (chuỗi lỗi framework, không chứa chính văn)
-	TextSha  string     // Băm ngắn của chính văn đã ẩn danh; cùng sha = lặp lại cùng đoạn (tín hiệu vòng lặp)
-	Redacted int        // Số khối văn bản/suy nghĩ đã ẩn danh trong mục này (dùng để tự kiểm tra ẩn danh)
+	Tools    []SkelTool // 该消息内công cụ调用
+	ErrClass string     // role=tool 且 is_error:lỗi首行（框架lỗi串，không含正文）
+	TextSha  string     // 打码正文短哈希;同 sha = 反复生成同一段（vòng lặptín hiệu）
+	Redacted int        // 本条打码văn bản/思考块数（用于脱敏自检）
 }
 
-// SkelTool là chiếu ẩn danh của một lời gọi công cụ.
+// SkelTool 是一次công cụ调用脱敏投影.
 type SkelTool struct {
-	Name     string            // Tên công cụ (tín hiệu cấu trúc, không chứa chính văn)
-	Args     map[string]string // key → giá trị vô hướng gốc / chuỗi ngắn kèm ngoặc kép / "<redacted len sha>"
-	Invalid  bool              // ArgsInvalid: tham số do mô hình gửi không thể phân tích (tín hiệu #34)
-	ParseErr string            // ArgsParseError: nguyên nhân phân tích thất bại
+	Name     string            // công cụ名（cấu trúctín hiệu，không含正文）
+	Args     map[string]string // key → 标量原值 / 短字符串带引号 / "<redacted len sha>"
+	Invalid  bool              // ArgsInvalid:model发来tham sốkhông có法解析（#34 tín hiệu）
+	ParseErr string            // ArgsParseError:解析失败原因
 }
 
-// redactMessage chiếu một agentcore.Message thành bộ xương hành vi.
+// redactMessage 把一条 agentcore.Message 投影成行为骨架.
 func redactMessage(agent string, m agentcore.Message) SkelEvent {
 	ev := SkelEvent{Agent: agent, Role: string(m.Role)}
 	isErr, _ := m.Metadata["is_error"].(bool)
@@ -42,8 +42,8 @@ func redactMessage(agent string, m agentcore.Message) SkelEvent {
 	for _, b := range m.Content {
 		switch b.Type {
 		case agentcore.ContentText:
-			// Kết quả lỗi tool giữ lại dòng đầu: đây là chuỗi lỗi của chúng ta (như InputValidationError),
-			// không chứa chính văn, và là chìa khóa định vị vòng lặp. Phần văn còn lại đều vào hồ ẩn danh.
+			// tool lỗikết quả保留首行:这是我们自己lỗi串（如 InputValidationError），
+			// không含正文，且是定位vòng lặp关键.còn lạivăn bản一律进打码池.
 			if m.Role == agentcore.RoleTool && isErr && ev.ErrClass == "" {
 				ev.ErrClass = firstLine(b.Text, 160)
 				continue
@@ -69,7 +69,7 @@ func redactMessage(agent string, m agentcore.Message) SkelEvent {
 	return ev
 }
 
-// redactToolCall chiếu một lời gọi công cụ: tên công cụ + tham số (giá trị ẩn danh) + đánh dấu ngoại lệ phân tích.
+// redactToolCall 投影一次công cụ调用:công cụ名 + tham số（值脱敏）+ 解析异常标记.
 func redactToolCall(tc *agentcore.ToolCall) SkelTool {
 	return SkelTool{
 		Name:     tc.Name,
@@ -79,8 +79,8 @@ func redactToolCall(tc *agentcore.ToolCall) SkelTool {
 	}
 }
 
-// redactArgs chiếu đối tượng tham số công cụ thành key → giá trị đã ẩn danh. Tham số không phải đối tượng trả về nil
-// (ArgsInvalid/ParseErr đã ghi riêng ở SkelTool).
+// redactArgs 把công cụtham số对象投影成 key → 脱敏值.非对象tham sốtrả về nil
+// （ArgsInvalid/ParseErr đã在 SkelTool 另行ghi chép）.
 func redactArgs(raw json.RawMessage) map[string]string {
 	if len(raw) == 0 {
 		return nil
@@ -96,11 +96,11 @@ func redactArgs(raw json.RawMessage) map[string]string {
 	return out
 }
 
-// projectValue theo loại JSON chiếu giá trị tham số đơn lẻ:
-//   - Vô hướng (số / bool / null): giá trị gốc là tín hiệu cấu trúc, giữ (chapter: 7)
-//   - Chuỗi nhận dạng ngắn: giữ kèm ngoặc kép, tiết lộ loại (chapter: "7" ← tín hiệu số chuyển chuỗi #34)
-//   - Chuỗi có chữ Hán / khoảng trắng / văn bản dài, đối tượng, mảng: ẩn danh thành <redacted …> (chính văn không lọt)
-//   - Đã là giữ chỗ [session_compact: …]: an toàn và có thông tin, giữ nguyên
+// projectValue 按 JSON kiểu投影单个tham số值:
+//   - 标量（数字 / bool / null）:原值即cấu trúctín hiệu，保留（chapter: 7）
+//   - 短标识符型字符串:带引号保留，暴露kiểu（chapter: "7" ← #34 字符串化数字tín hiệu）
+//   - 含trong文 / 空格 / 长văn bản字符串,对象,数组:打码为 <redacted …>（正文零出包）
+//   - đã是 [session_compact: …] 占位:an toàn且有信息，原样保留
 func projectValue(raw json.RawMessage) string {
 	s := strings.TrimSpace(string(raw))
 	if s == "" {
@@ -115,8 +115,8 @@ func projectValue(raw json.RawMessage) string {
 		if strings.HasPrefix(str, store.CompactTag) {
 			return str
 		}
-		// Chỉ giữ giá trị ngắn "nhận dạng/số/liệt kê" (chapter:"7", type:"premise", agent:"writer");
-		// bất kỳ chuỗi có chữ Hán, khoảng trắng hoặc ký hiệu khác đều được xem là chính văn, ẩn danh hết.
+		// 只保留"像标识符/数字/枚举"短值（chapter:"7",type:"premise",agent:"writer"）;
+		// 任何含trong文,空格或其他符号字符串都视为正文，一律打码.
 		if utf8.RuneCountInString(str) <= 32 && isStructuralToken(str) {
 			return strconv.Quote(str)
 		}
@@ -130,8 +130,8 @@ func projectValue(raw json.RawMessage) string {
 	}
 }
 
-// isStructuralToken xác định chuỗi có "giống nhận dạng" hay không——chỉ ASCII chữ / số / `_-.:/`,
-// không khoảng trắng, không chữ Hán. Dùng để phân biệt tín hiệu cấu trúc (giữ) với đoạn chính văn (ẩn danh).
+// isStructuralToken 判断字符串是否"像标识符"——纯 ASCII 字母 / 数字 / `_-.:/`，
+// không có空格,không cótrong文.用来区分cấu trúctín hiệu（保留）với正文片段（打码）.
 func isStructuralToken(s string) bool {
 	if s == "" {
 		return false
@@ -151,14 +151,14 @@ func redactPlaceholder(s string) string {
 	return fmt.Sprintf("<redacted len=%d sha=%s>", utf8.RuneCountInString(s), shortHash(s))
 }
 
-// shortHash lấy băm ngắn của văn bản; chỉ dùng để "đoán xem có phải cùng đoạn văn bản lặp lại không", không dùng cho mục đích mã hóa.
+// shortHash 取văn bản短哈希;只用于"是否同一段văn bản反复出现"判断，非mã hóa用途.
 func shortHash(s string) string {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(s))
 	return fmt.Sprintf("%08x", h.Sum32())
 }
 
-// firstLine lấy dòng đầu và cắt theo rune, dùng để tóm tắt chuỗi lỗi.
+// firstLine 取首行并按 rune 截断，供lỗi串tóm tắt.
 func firstLine(s string, max int) string {
 	s = strings.TrimSpace(s)
 	if i := strings.IndexAny(s, "\n\r"); i >= 0 {

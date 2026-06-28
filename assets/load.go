@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/tools"
+	"github.com/voocel/ainovel-cli/internal/tools"
 )
 
 //go:embed prompts/*.md
@@ -21,7 +21,7 @@ var stylesFS embed.FS
 //go:embed rules
 var rulesFS embed.FS
 
-// Prompts biểu thị tập hợp các câu lệnh nhúng.
+// Prompts 表示嵌入gợi ý词集合.
 type Prompts struct {
 	Coordinator      string
 	ArchitectShort   string
@@ -34,17 +34,17 @@ type Prompts struct {
 	SimulationMerge  string
 }
 
-// Bundle biểu thị tập hợp tài nguyên tĩnh cần thiết khi chạy.
+// Bundle 表示运行所需静态资源集合.
 type Bundle struct {
 	References tools.References
 	Prompts    Prompts
 	Styles     map[string]string
-	// RulesFS là cây con assets/rules (thư mục gốc chứa trực tiếp default.md).
-	// Người gọi truyền cho rules.Load làm nguồn quy tắc tích hợp.
+	// RulesFS 是 assets/rules 子树（根thư mục直接chứa default.md）.
+	// 调用方传给 rules.Load 作为内置规则来源.
 	RulesFS fs.FS
 }
 
-// Load trả về tập hợp tài nguyên tương ứng với phong cách đã chỉ định.
+// Load trả về指定风格对应资源集合.
 func Load(style string) Bundle {
 	return Bundle{
 		References: loadReferences(style),
@@ -54,8 +54,8 @@ func Load(style string) Bundle {
 	}
 }
 
-// loadRulesFS trả về hệ thống tệp con của assets/rules; thư mục gốc chứa trực tiếp default.md.
-// Khi fs.Sub thất bại (lý thuyết không nên xảy ra) trả về nil，rules.Load dựa vào đó bỏ qua nguồn tích hợp.
+// loadRulesFS trả về assets/rules 子tệp系统;根thư mục直接chứa default.md.
+// fs.Sub 失败时（理论không应发生）trả về nil，rules.Load 据此跳过内置来源.
 func loadRulesFS() fs.FS {
 	sub, err := fs.Sub(rulesFS, "rules")
 	if err != nil {
@@ -112,11 +112,11 @@ func withSimulationGuidance(prompt, role string) string {
 	return prompt + "\n\n" + strings.ReplaceAll(simulationGuidance, "{{role}}", role)
 }
 
-const simulationGuidance = `## Họa ảnh phỏng viết
+const simulationGuidance = `## 仿写画像
 
-Khi novel_context trả về simulation_profile, phải coi đó là ràng buộc hướng phỏng viết cho tác phẩm hiện tại. {{role}} cần đọc style, lexicon, plot_design, hook_design, pacing_density, reader_engagement và role_guidance bên trong.
+当 novel_context 返回 simulation_profile 时，必须把它视为当前作品的仿写方向约束。{{role}} 应读取其中的 style、lexicon、plot_design、hook_design、pacing_density、reader_engagement 和 role_guidance。
 
-Nguyên tắc sử dụng: tham khảo cấu trúc, nhịp độ, móc câu, cách giải phóng thông tin và thủ thuật thu hút độc giả; không sao chép câu văn gốc, nhân vật, tên địa danh, thiết lập chuyên biệt hoặc chuỗi cố định. Nếu simulation_profile xung đột với yêu cầu rõ ràng của người dùng, ưu tiên tuân theo yêu cầu người dùng.`
+使用原则：借鉴结构、节奏、钩子、信息释放和吸引读者的手法；不要复制原文句子、人物、地名、专有设定或固定桥段。若 simulation_profile 与用户显式要求冲突，优先服从用户要求。`
 
 func loadStyles() map[string]string {
 	styles := make(map[string]string)

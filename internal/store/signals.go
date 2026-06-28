@@ -3,20 +3,20 @@ package store
 import (
 	"os"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// SignalStore quản lý các tệp tín hiệu dùng một lần (kết quả commit/review, trạng thái chờ khôi phục).
+// SignalStore 管理一次性tín hiệutệp（commit/review kết quả,待khôi phụctrạng thái）.
 type SignalStore struct{ io *IO }
 
 func NewSignalStore(io *IO) *SignalStore { return &SignalStore{io: io} }
 
-// SaveLastCommit lưu kết quả commit gần nhất vào meta/last_commit.json.
+// SaveLastCommit lưu最近一次 commit kết quả到 meta/last_commit.json.
 func (s *SignalStore) SaveLastCommit(result domain.CommitResult) error {
 	return s.io.WriteJSON("meta/last_commit.json", result)
 }
 
-// LoadLastCommit đọc kết quả commit gần nhất.
+// LoadLastCommit đọc最近一次 commit kết quả.
 func (s *SignalStore) LoadLastCommit() (*domain.CommitResult, error) {
 	var r domain.CommitResult
 	if err := s.io.ReadJSON("meta/last_commit.json", &r); err != nil {
@@ -28,7 +28,7 @@ func (s *SignalStore) LoadLastCommit() (*domain.CommitResult, error) {
 	return &r, nil
 }
 
-// LoadAndClearLastCommit đọc và xoá tín hiệu commit một cách nguyên tử, ngăn ngừa điều kiện cạnh tranh TOCTOU.
+// LoadAndClearLastCommit nguyên tử性đọc并清除 commit tín hiệu，防止 TOCTOU 竞态.
 func (s *SignalStore) LoadAndClearLastCommit() (*domain.CommitResult, error) {
 	s.io.mu.Lock()
 	defer s.io.mu.Unlock()
@@ -43,17 +43,17 @@ func (s *SignalStore) LoadAndClearLastCommit() (*domain.CommitResult, error) {
 	return &r, nil
 }
 
-// ClearLastCommit xoá tệp tín hiệu commit.
+// ClearLastCommit 清除 commit tín hiệutệp.
 func (s *SignalStore) ClearLastCommit() error {
 	return s.io.RemoveFile("meta/last_commit.json")
 }
 
-// SavePendingCommit lưu trạng thái commit chuong chờ khôi phục.
+// SavePendingCommit lưu待khôi phụcchươngnộptrạng thái.
 func (s *SignalStore) SavePendingCommit(pending domain.PendingCommit) error {
 	return s.io.WriteJSON("meta/pending_commit.json", pending)
 }
 
-// LoadPendingCommit đọc trạng thái commit chuong chờ khôi phục.
+// LoadPendingCommit đọc待khôi phụcchươngnộptrạng thái.
 func (s *SignalStore) LoadPendingCommit() (*domain.PendingCommit, error) {
 	var pending domain.PendingCommit
 	if err := s.io.ReadJSON("meta/pending_commit.json", &pending); err != nil {
@@ -65,17 +65,17 @@ func (s *SignalStore) LoadPendingCommit() (*domain.PendingCommit, error) {
 	return &pending, nil
 }
 
-// ClearPendingCommit xoá trạng thái commit chuong chờ khôi phục.
+// ClearPendingCommit 清除待khôi phụcchươngnộptrạng thái.
 func (s *SignalStore) ClearPendingCommit() error {
 	return s.io.RemoveFile("meta/pending_commit.json")
 }
 
-// SaveLastReview lưu kết quả xem xet gần nhất vào meta/last_review.json.
+// SaveLastReview lưu最近一次xem xétkết quả到 meta/last_review.json.
 func (s *SignalStore) SaveLastReview(r domain.ReviewEntry) error {
 	return s.io.WriteJSON("meta/last_review.json", r)
 }
 
-// LoadLastReviewSignal đọc tệp tín hiệu xem xet.
+// LoadLastReviewSignal đọcxem xéttín hiệutệp.
 func (s *SignalStore) LoadLastReviewSignal() (*domain.ReviewEntry, error) {
 	var r domain.ReviewEntry
 	if err := s.io.ReadJSON("meta/last_review.json", &r); err != nil {
@@ -87,12 +87,12 @@ func (s *SignalStore) LoadLastReviewSignal() (*domain.ReviewEntry, error) {
 	return &r, nil
 }
 
-// ClearLastReview xoá tệp tín hiệu xem xet.
+// ClearLastReview 清除xem xéttín hiệutệp.
 func (s *SignalStore) ClearLastReview() error {
 	return s.io.RemoveFile("meta/last_review.json")
 }
 
-// LoadAndClearLastReview đọc và xoá tín hiệu xem xet một cách nguyên tử.
+// LoadAndClearLastReview nguyên tử性đọc并清除xem xéttín hiệu.
 func (s *SignalStore) LoadAndClearLastReview() (*domain.ReviewEntry, error) {
 	s.io.mu.Lock()
 	defer s.io.mu.Unlock()
@@ -107,7 +107,7 @@ func (s *SignalStore) LoadAndClearLastReview() (*domain.ReviewEntry, error) {
 	return &r, nil
 }
 
-// ClearStaleSignals dọn các tệp tín hiệu còn sót (được gọi khi process khởi động lại).
+// ClearStaleSignals 清理残留tín hiệutệp（进程重启时调用）.
 func (s *SignalStore) ClearStaleSignals() {
 	_ = s.io.RemoveFile("meta/last_commit.json")
 	_ = s.io.RemoveFile("meta/last_review.json")

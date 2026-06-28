@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/host"
 )
 
-// PrepareQuick sắp xếp đầu vào trực tiếp thành kế hoạch khởi động nhanh có thể đưa vào Engine.
+// PrepareQuick sẽ直接nhập整理为可进入 Engine 快速khởi động计划.
 func PrepareQuick(req Request) (Plan, error) {
 	prompt := strings.TrimSpace(req.UserPrompt)
 	if prompt == "" {
@@ -15,7 +15,7 @@ func PrepareQuick(req Request) (Plan, error) {
 	}
 	return Plan{
 		Mode:        ModeQuick,
-		DisplayName: "Khởi động nhanh",
+		DisplayName: "快速bắt đầu",
 		StartPrompt: host.BuildStartPrompt(prompt),
 	}, nil
 }

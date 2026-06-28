@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 func TestCommitChapterRejectsNonPendingRewrite(t *testing.T) {
@@ -23,22 +23,22 @@ func TestCommitChapterRejectsNonPendingRewrite(t *testing.T) {
 	if err := store.Progress.MarkChapterComplete(2, 3000, "", ""); err != nil {
 		t.Fatalf("MarkChapterComplete: %v", err)
 	}
-	if err := store.Progress.SetPendingRewrites([]int{2}, "thử cần viết lại"); err != nil {
+	if err := store.Progress.SetPendingRewrites([]int{2}, "测试重写"); err != nil {
 		t.Fatalf("SetPendingRewrites: %v", err)
 	}
 	if err := store.Progress.SetFlow(domain.FlowRewriting); err != nil {
 		t.Fatalf("SetFlow: %v", err)
 	}
-	if err := store.Drafts.SaveDraft(3, "Đây là nội dung chương sai."); err != nil {
+	if err := store.Drafts.SaveDraft(3, "这是lỗichương正文."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 
 	tool := NewCommitChapterTool(store)
 	args, err := json.Marshal(map[string]any{
 		"chapter":         3,
-		"summary":         "nộp sai",
-		"characters":      []string{"nhân vật chính"},
-		"key_events":      []string{"nộp nhầm"},
+		"summary":         "lỗinộp",
+		"characters":      []string{"主角"},
+		"key_events":      []string{"误nộp"},
 		"timeline_events": []any{},
 	})
 	if err != nil {
@@ -77,22 +77,22 @@ func TestCommitChapterAllowsPendingRewrite(t *testing.T) {
 	if err := store.Progress.MarkChapterComplete(2, 3000, "", ""); err != nil {
 		t.Fatalf("MarkChapterComplete: %v", err)
 	}
-	if err := store.Progress.SetPendingRewrites([]int{2}, "thử cần viết lại"); err != nil {
+	if err := store.Progress.SetPendingRewrites([]int{2}, "测试重写"); err != nil {
 		t.Fatalf("SetPendingRewrites: %v", err)
 	}
 	if err := store.Progress.SetFlow(domain.FlowRewriting); err != nil {
 		t.Fatalf("SetFlow: %v", err)
 	}
-	if err := store.Drafts.SaveDraft(2, "Đây là nội dung chương đúng chờ viết lại."); err != nil {
+	if err := store.Drafts.SaveDraft(2, "这是正确待重写chương正文."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 
 	tool := NewCommitChapterTool(store)
 	args, err := json.Marshal(map[string]any{
 		"chapter":         2,
-		"summary":         "nộp đúng",
-		"characters":      []string{"nhân vật chính"},
-		"key_events":      []string{"hoàn thành viết lại"},
+		"summary":         "正确nộp",
+		"characters":      []string{"主角"},
+		"key_events":      []string{"hoàn thành重写"},
 		"timeline_events": []any{},
 	})
 	if err != nil {
@@ -123,8 +123,8 @@ func TestCommitChapterAllowsPendingRewrite(t *testing.T) {
 	}
 }
 
-// TestCommitChapterUpdatesCastLedger xác nhận: commit_chapter cộng dồn characters của chương vào cast_ledger,
-// brief_role do cast_intros cung cấp được sử dụng, và nhân vật cốt lõi trong characters.json không vào ledger.
+// TestCommitChapterUpdatesCastLedger xác minh:commit_chapter 把本章 characters 累加进 cast_ledger，
+// cast_intros 提供 brief_role được采用，且 characters.json trong核心nhân vậtkhông进入 ledger.
 func TestCommitChapterUpdatesCastLedger(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -134,26 +134,26 @@ func TestCommitChapterUpdatesCastLedger(t *testing.T) {
 	if err := s.Progress.Init("test", 10); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	// Thiết lập hồ sơ nhân vật cốt lõi (những nhân vật này không nên vào cast_ledger)
+	// 设定核心nhân vật档案（这些không应进 cast_ledger）
 	if err := s.Characters.Save([]domain.Character{
-		{Name: "Lâm Mặc", Role: "nhân vật chính", Tier: "core"},
-		{Name: "Lý Thanh Nghiên", Role: "đạo sư", Tier: "important"},
+		{Name: "林墨", Role: "主角", Tier: "core"},
+		{Name: "李清砚", Role: "导师", Tier: "important"},
 	}); err != nil {
 		t.Fatalf("Save core characters: %v", err)
 	}
-	if err := s.Drafts.SaveDraft(1, "Nội dung chương một, Lâm Mặc gặp chủ quán trọ Lão Chu và tiểu hầu A Vân."); err != nil {
+	if err := s.Drafts.SaveDraft(1, "第一章正文，林墨遇到客栈老板老周với小厮阿云."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 
 	tool := NewCommitChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
 		"chapter":    1,
-		"summary":    "Lâm Mặc nhập quán trọ",
-		"characters": []string{"Lâm Mặc", "Lý Thanh Nghiên", "Lão Chu", "A Vân"},
-		"key_events": []string{"nhập trọ"},
+		"summary":    "林墨入住客栈",
+		"characters": []string{"林墨", "李清砚", "老周", "阿云"},
+		"key_events": []string{"入住"},
 		"cast_intros": []any{
-			map[string]any{"name": "Lão Chu", "brief_role": "chủ quán trọ"},
-			map[string]any{"name": "A Vân", "brief_role": "tiểu hầu quán trọ"},
+			map[string]any{"name": "老周", "brief_role": "客栈老板"},
+			map[string]any{"name": "阿云", "brief_role": "客栈小厮"},
 		},
 	})
 	if _, err := tool.Execute(context.Background(), args); err != nil {
@@ -165,31 +165,31 @@ func TestCommitChapterUpdatesCastLedger(t *testing.T) {
 		t.Fatalf("Cast.Load: %v", err)
 	}
 	if len(entries) != 2 {
-		t.Fatalf("expected 2 ledger entries (Lão Chu/A Vân), got %d: %+v", len(entries), entries)
+		t.Fatalf("expected 2 ledger entries (老周/阿云), got %d: %+v", len(entries), entries)
 	}
 	byName := map[string]domain.CastEntry{}
 	for _, e := range entries {
 		byName[e.Name] = e
 	}
-	if e, ok := byName["Lão Chu"]; !ok || e.BriefRole != "chủ quán trọ" || e.FirstSeenChapter != 1 {
-		t.Errorf("Lão Chu entry wrong: %+v", e)
+	if e, ok := byName["老周"]; !ok || e.BriefRole != "客栈老板" || e.FirstSeenChapter != 1 {
+		t.Errorf("老周 entry wrong: %+v", e)
 	}
-	if e, ok := byName["A Vân"]; !ok || e.BriefRole != "tiểu hầu quán trọ" || e.AppearanceCount != 1 {
-		t.Errorf("A Vân entry wrong: %+v", e)
+	if e, ok := byName["阿云"]; !ok || e.BriefRole != "客栈小厮" || e.AppearanceCount != 1 {
+		t.Errorf("阿云 entry wrong: %+v", e)
 	}
-	if _, ok := byName["Lâm Mặc"]; ok {
-		t.Errorf("nhân vật cốt lõi Lâm Mặc không nên vào ledger")
+	if _, ok := byName["林墨"]; ok {
+		t.Errorf("核心nhân vật 林墨 không应进 ledger")
 	}
-	if _, ok := byName["Lý Thanh Nghiên"]; ok {
-		t.Errorf("nhân vật cốt lõi Lý Thanh Nghiên không nên vào ledger")
+	if _, ok := byName["李清砚"]; ok {
+		t.Errorf("核心nhân vật 李清砚 không应进 ledger")
 	}
 }
 
-// TestCommitChapterRejectsPolishWithoutDraftChange xác nhận: chương hoàn thành vào hàng đợi đánh bóng/viết lại,
-// nếu writer bỏ qua draft_chapter mà commit trực tiếp (drafts và chapters nội dung hoàn toàn giống nhau),
-// commit_chapter phải từ chối, bắt buộc writer phải gọi draft_chapter viết phiên bản mới trước.
-// TestCommitChapterNonLayeredRecompletesAfterRework xác nhận sách phi phân tầng sau khi hoàn thành, qua reopen làm lại,
-// sau khi commit chương sửa xong, hàng đợi trống thì tự động quay lại complete (bổ sung nhánh phi phân tầng xét kết thúc sau drain).
+// TestCommitChapterRejectsPolishWithoutDraftChange xác minh:đãhoàn thànhchương进入打磨/重写hàng đợisau，
+// 若 writer 跳过 draft_chapter 直接 commit（drafts với chapters 内容完全相同），
+// commit_chapter phải拒绝，强制 writer 先调 draft_chapter ghi新版本.
+// TestCommitChapterNonLayeredRecompletesAfterRework xác minh非分层书完本sau经 reopen 返工，
+// 改完chương commit,hàng đợi排空时能自动重新回到 complete（补 drain sau判完结非分层分支）.
 func TestCommitChapterNonLayeredRecompletesAfterRework(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -200,8 +200,8 @@ func TestCommitChapterNonLayeredRecompletesAfterRework(t *testing.T) {
 		t.Fatalf("InitProgress: %v", err)
 	}
 
-	// Hai chương viết xong và hoàn thành. Chương 2 chuẩn bị drafts/chapters, cung cấp cho việc nộp làm lại.
-	ch2 := "Nội dung gốc chương hai, dùng để mô phỏng bản bản cuối đã nộp."
+	// 两章写完并完结.第 2 章备齐 drafts/chapters，供返工nộp.
+	ch2 := "第二章原始正文，用于模拟đãnộp终稿."
 	if err := s.Drafts.SaveDraft(2, ch2); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
@@ -218,21 +218,21 @@ func TestCommitChapterNonLayeredRecompletesAfterRework(t *testing.T) {
 		t.Fatalf("MarkComplete: %v", err)
 	}
 
-	// reopen chương 2 → phase về writing, PendingRewrites=[2], flow=rewriting
-	if err := s.Progress.Reopen([]int{2}, "làm lại"); err != nil {
+	// reopen 第 2 章 → phase 回 writing,PendingRewrites=[2],flow=rewriting
+	if err := s.Progress.Reopen([]int{2}, "返工"); err != nil {
 		t.Fatalf("Reopen: %v", err)
 	}
 
-	// Nộp làm lại (bản nháp cần khác bản bản cuối mới được thông qua)
-	if err := s.Drafts.SaveDraft(2, ch2+"\n\nĐoạn mới thêm sau làm lại."); err != nil {
+	// 返工nộp（草稿需với终稿không同才放行）
+	if err := s.Drafts.SaveDraft(2, ch2+"\n\n返工新增段落."); err != nil {
 		t.Fatalf("SaveDraft (reworked): %v", err)
 	}
 	tool := NewCommitChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
 		"chapter":    2,
-		"summary":    "tóm tắt sau làm lại",
-		"characters": []string{"nhân vật chính"},
-		"key_events": []string{"dọn dẹp"},
+		"summary":    "返工sautóm tắt",
+		"characters": []string{"主角"},
+		"key_events": []string{"清理"},
 	})
 	raw, err := tool.Execute(context.Background(), args)
 	if err != nil {
@@ -248,19 +248,18 @@ func TestCommitChapterNonLayeredRecompletesAfterRework(t *testing.T) {
 
 	p, _ := s.Progress.Load()
 	if p.Phase != domain.PhaseComplete {
-		t.Errorf("phase = %s, want complete (phải tự động kết thúc lại)", p.Phase)
+		t.Errorf("phase = %s, want complete (应自动重新收尾)", p.Phase)
 	}
 	if len(p.PendingRewrites) != 0 {
 		t.Errorf("PendingRewrites = %v, want empty", p.PendingRewrites)
 	}
 }
 
-// TestCommitChapterLayeredReopenRecompletesDespiteOpenThread xác nhận chốt lại: sách phân tầng qua reopen
-// làm lại, dù compass vẫn có chuỗi dài chưa khép (làm lại có thể gây xáo trộn), sau khi trống cũng theo
-// "kết cấu hoàn chỉnh" mà kết thúc lại — không kẹt ở writing, triệt tiêu vòng lặp chết vượt giới hạn viết tiếp ở cuối quyển
-// (§6.5 / known_outline_exhaustion gia tộc).
-// Phản chứng: nếu đường dẫn reopen vẫn dùng lớp chất lượng layeredBookComplete, chuỗi dài mở trong ví dụ này
-// sẽ trả về false, book_complete là giả, bài kiểm tra sẽ thất bại.
+// TestCommitChapterLayeredReopenRecompletesDespiteOpenThread xác minh收口:分层书经 reopen
+// 返工sau，即便 compass 仍有chưa收束长线（返工可能扰动），排空sau也按"cấu trúc完整"重新完结——
+// không卡在 writing，杜绝终卷末越界续写死vòng lặp（§6.5 / known_outline_exhaustion 家族）.
+// 反证:若 reopen đường dẫn仍用质量级 layeredBookComplete，本例 open thread 会让其返 false,
+// book_complete 为假，测试即失败.
 func TestCommitChapterLayeredReopenRecompletesDespiteOpenThread(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -271,17 +270,17 @@ func TestCommitChapterLayeredReopenRecompletesDespiteOpenThread(t *testing.T) {
 		t.Fatalf("InitProgress: %v", err)
 	}
 
-	// Một quyển một chuỗi hai chương, tất cả đã triển khai
+	// 单卷单弧两章，全部展开
 	foundation := NewSaveFoundationTool(s)
 	layeredArgs, _ := json.Marshal(map[string]any{
 		"type": "layered_outline",
 		"content": []map[string]any{{
-			"index": 1, "title": "Quyển một", "theme": "chủ đề",
+			"index": 1, "title": "卷一", "theme": "主题",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "Chuỗi một", "goal": "mục tiêu",
+				"index": 1, "title": "弧一", "goal": "目标",
 				"chapters": []map[string]any{
-					{"title": "Chương đầu", "core_event": "khởi", "hook": "tiếp"},
-					{"title": "Chương sau", "core_event": "kế", "hook": "kết"},
+					{"title": "首章", "core_event": "起", "hook": "续"},
+					{"title": "次章", "core_event": "承", "hook": "终"},
 				},
 			}},
 		}},
@@ -291,9 +290,9 @@ func TestCommitChapterLayeredReopenRecompletesDespiteOpenThread(t *testing.T) {
 		t.Fatalf("Execute layered: %v", err)
 	}
 
-	// Hai chương viết xong lưu xuống và hoàn thành
-	ch2 := "Nội dung gốc chương hai, mô phỏng bản bản cuối đã nộp."
-	for ch, body := range map[int]string{1: "Nội dung chương một.", 2: ch2} {
+	// 两章写完ghi xuống并完结
+	ch2 := "第二章原始正文，模拟đãnộp终稿."
+	for ch, body := range map[int]string{1: "第一章正文.", 2: ch2} {
 		if err := s.Drafts.SaveDraft(ch, body); err != nil {
 			t.Fatalf("SaveDraft %d: %v", ch, err)
 		}
@@ -308,21 +307,21 @@ func TestCommitChapterLayeredReopenRecompletesDespiteOpenThread(t *testing.T) {
 		t.Fatalf("MarkComplete: %v", err)
 	}
 
-	// Mô phỏng "làm lại gây xáo trộn chuỗi dài": compass vẫn có chuỗi dài chưa khép
-	if err := s.Outline.SaveCompass(domain.StoryCompass{EndingDirection: "nhân vật chính về quê", OpenThreads: []string{"kẻ thù chưa trừ"}}); err != nil {
+	// 模拟"返工扰动了长线":compass 仍有chưa收束 open thread
+	if err := s.Outline.SaveCompass(domain.StoryCompass{EndingDirection: "主角归乡", OpenThreads: []string{"宿敌chưa除"}}); err != nil {
 		t.Fatalf("SaveCompass: %v", err)
 	}
 
-	// reopen chương 2 → nộp làm lại (bản nháp cần khác bản bản cuối mới được thông qua)
-	if err := s.Progress.Reopen([]int{2}, "làm lại"); err != nil {
+	// reopen 第 2 章 → 返工nộp（草稿需với终稿không同才放行）
+	if err := s.Progress.Reopen([]int{2}, "返工"); err != nil {
 		t.Fatalf("Reopen: %v", err)
 	}
-	if err := s.Drafts.SaveDraft(2, ch2+"\n\nĐoạn mới thêm sau làm lại."); err != nil {
+	if err := s.Drafts.SaveDraft(2, ch2+"\n\n返工新增段落."); err != nil {
 		t.Fatalf("SaveDraft reworked: %v", err)
 	}
 	tool := NewCommitChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter": 2, "summary": "tóm tắt làm lại", "characters": []string{"nhân vật chính"}, "key_events": []string{"dọn dẹp"},
+		"chapter": 2, "summary": "返工tóm tắt", "characters": []string{"主角"}, "key_events": []string{"清理"},
 	})
 	raw, err := tool.Execute(context.Background(), args)
 	if err != nil {
@@ -333,14 +332,14 @@ func TestCommitChapterLayeredReopenRecompletesDespiteOpenThread(t *testing.T) {
 		t.Fatalf("Unmarshal: %v", err)
 	}
 	if bc, _ := out["book_complete"].(bool); !bc {
-		t.Error("sau khi reopen làm lại trống hàng đợi phải theo kết cấu hoàn chỉnh mà kết thúc lại (dù chuỗi dài chưa khép)")
+		t.Error("reopen 返工排空sau应按cấu trúc完整重新完结（即便长线chưa收束）")
 	}
 	p, _ := s.Progress.Load()
 	if p.Phase != domain.PhaseComplete {
 		t.Errorf("phase = %s, want complete", p.Phase)
 	}
 	if p.ReopenedFromComplete {
-		t.Error("sau khi kết thúc lại ReopenedFromComplete phải được xóa")
+		t.Error("重新完结sau ReopenedFromComplete 应được清除")
 	}
 }
 
@@ -354,8 +353,8 @@ func TestCommitChapterRejectsPolishWithoutDraftChange(t *testing.T) {
 		t.Fatalf("InitProgress: %v", err)
 	}
 
-	// Mô phỏng chương 2 đã hoàn thành bình thường: nội dung drafts và chapters giống nhau.
-	original := "Nội dung gốc chương hai, dùng để mô phỏng bản bản cuối đã nộp."
+	// 模拟第 2 章đã正常hoàn thành:drafts với chapters 内容相同.
+	original := "第二章原始正文内容，用于模拟đãnộp终稿."
 	if err := s.Drafts.SaveDraft(2, original); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
@@ -366,8 +365,8 @@ func TestCommitChapterRejectsPolishWithoutDraftChange(t *testing.T) {
 		t.Fatalf("MarkChapterComplete: %v", err)
 	}
 
-	// Vào hàng đợi đánh bóng: Flow=Polishing, PendingRewrites=[2]
-	if err := s.Progress.SetPendingRewrites([]int{2}, "thử đánh bóng"); err != nil {
+	// 进入打磨hàng đợi:Flow=Polishing, PendingRewrites=[2]
+	if err := s.Progress.SetPendingRewrites([]int{2}, "测试打磨"); err != nil {
 		t.Fatalf("SetPendingRewrites: %v", err)
 	}
 	if err := s.Progress.SetFlow(domain.FlowPolishing); err != nil {
@@ -377,31 +376,28 @@ func TestCommitChapterRejectsPolishWithoutDraftChange(t *testing.T) {
 	tool := NewCommitChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
 		"chapter":    2,
-		"summary":    "giả vờ đánh bóng",
-		"characters": []string{"nhân vật chính"},
-		"key_events": []string{"không thay đổi"},
+		"summary":    "假装打磨了",
+		"characters": []string{"主角"},
+		"key_events": []string{"không có改动"},
 	})
 	_, err := tool.Execute(context.Background(), args)
 	if err == nil {
-		t.Fatal("expected to rejected drafts final content")
+		t.Fatal("expected commit to be rejected when drafts equals final content")
 	}
 
-	// Viết thêm một bản nháp khác → phải thông qua
-	polished := original + "\n\nĐoạn mới thêm sau đánh bóng."
+	// 再写一版không同草稿 → nên通过
+	polished := original + "\n\n打磨sau新增段落."
 	if err := s.Drafts.SaveDraft(2, polished); err != nil {
-		t.Fatalf("SaveDraft polished: %v", err)
+		t.Fatalf("SaveDraft (polished): %v", err)
 	}
-	args2, _ := json.Marshal(map[string]any{
-		"chapter":    2,
-		"summary":    "đánh bóng thật",
-		"characters": []string{"nhân vật chính"},
-		"key_events": []string{"cải thiện"},
-	})
-	if _, err := tool.Execute(context.Background(), args2); err != nil {
-		t.Fatalf("polished commit should succeed: %v", err)
+	if _, err := tool.Execute(context.Background(), args); err != nil {
+		t.Fatalf("Execute after real polish: %v", err)
 	}
 }
 
+// TestCommitChapterLayeredRejectsOutOfRangeChapter xác minh分层模式下，
+// 章号越出 layered_outline  commit phải硬失败，而không是 slog.Warn 放行.
+// 这是阻止"裁定误判sau writer 一路裸跑"物理刹车（凡骨ch204..347 案例）.
 func TestCommitChapterLayeredRejectsOutOfRangeChapter(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -412,16 +408,16 @@ func TestCommitChapterLayeredRejectsOutOfRangeChapter(t *testing.T) {
 		t.Fatalf("InitProgress: %v", err)
 	}
 
-	// Tạo một layered_outline, chỉ có 1 quyển 1 chuỗi 1 chương
+	// 建一份 layered_outline，只有 1 卷 1 弧 1 章
 	foundation := NewSaveFoundationTool(s)
 	layeredArgs, _ := json.Marshal(map[string]any{
 		"type": "layered_outline",
 		"content": []map[string]any{{
-			"index": 1, "title": "Quyển một", "theme": "chủ đề",
+			"index": 1, "title": "卷一", "theme": "主题",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "Chuỗi một", "goal": "mục tiêu",
+				"index": 1, "title": "弧一", "goal": "目标",
 				"chapters": []map[string]any{
-					{"title": "Chương đầu", "core_event": "khởi", "hook": "tiếp"},
+					{"title": "首章", "core_event": "起", "hook": "续"},
 				},
 			}},
 		}},
@@ -432,39 +428,37 @@ func TestCommitChapterLayeredRejectsOutOfRangeChapter(t *testing.T) {
 	}
 	_ = s.Progress.UpdatePhase(domain.PhaseWriting)
 
-	// Commit chương vượt giới hạn 2 phải thất bại chắc
-	if err := s.Drafts.SaveDraft(2, "Nội dung chương vượt giới hạn, phải bị chặn."); err != nil {
+	// 越界chương 2  commit phải硬失败
+	if err := s.Drafts.SaveDraft(2, "越界chương正文，phảiđược拦下."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 	tool := NewCommitChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
 		"chapter":    2,
-		"summary":    "chương vượt giới hạn",
-		"characters": []string{"nhân vật chính"},
-		"key_events": []string{"không nên được cho phép"},
+		"summary":    "越界chương",
+		"characters": []string{"主角"},
+		"key_events": []string{"không该được允许"},
 	})
 	_, err := tool.Execute(context.Background(), args)
 	if err == nil {
 		t.Fatal("expected commit to fail when chapter out of layered outline range")
 	}
 
-	// Tệp chương không nên lưu xuống, Progress không nên tiến triển
+	// chươngtệpkhông应ghi xuống,Progress không应推进
 	if _, statErr := os.Stat(dir + "/chapters/02.md"); !os.IsNotExist(statErr) {
 		t.Fatalf("chapter 2 should not be persisted, stat err=%v", statErr)
 	}
-
 	progress, _ := s.Progress.Load()
 	if len(progress.CompletedChapters) != 0 {
 		t.Fatalf("CompletedChapters should stay empty, got %v", progress.CompletedChapters)
 	}
 }
 
-// TestCommitChapterLayeredAutoCompletesWhenDone xác nhận chốt kết thúc xác định chế độ phân tầng:
-// đại cương triển khai hết và viết xong + không có chuỗi khung + không làm lại + mồi tiềm ẩn bằng không +
-// chuỗi dài la bàn đã khép thì, chương cuối commit tự động đẩy Phase=Complete,
-// không phụ thuộc kiến trúc sư chủ động gọi complete_book.
-// Đây là sửa chữa livelock được đưa vào sau khi 9bf26a5 xóa kết thúc tự động phân tầng
-// (cuối quyển mô hình không append cũng không complete → viết tay vượt giới hạn chết lặp).
+// TestCommitChapterLayeredAutoCompletesWhenDone xác minh分层模式确定性完结phòng hờ:
+// đại cương全部展开并写完 + không có骨架弧 + không có返工 + hoạt độngtiềm ẩn为零 + 指南针长线收束时，
+// 最sau一章 commit 自动推 Phase=Complete，không依赖架构师主动调 complete_book.
+// 这是 9bf26a5 删掉分层自动完结sau引入 livelock 修复（终卷末尾model既không append
+// 也không complete → 写手裸跑越界死vòng lặp）.
 func TestCommitChapterLayeredAutoCompletesWhenDone(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -475,17 +469,17 @@ func TestCommitChapterLayeredAutoCompletesWhenDone(t *testing.T) {
 		t.Fatalf("InitProgress: %v", err)
 	}
 
-	// Một quyển một chuỗi hai chương, tất cả đã triển khai (không có chuỗi khung)
+	// 单卷单弧两章，全部展开（không có骨架弧）
 	foundation := NewSaveFoundationTool(s)
 	layeredArgs, _ := json.Marshal(map[string]any{
 		"type": "layered_outline",
 		"content": []map[string]any{{
-			"index": 1, "title": "Quyển một", "theme": "chủ đề",
+			"index": 1, "title": "卷一", "theme": "主题",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "Chuỗi một", "goal": "mục tiêu",
+				"index": 1, "title": "弧一", "goal": "目标",
 				"chapters": []map[string]any{
-					{"title": "Chương đầu", "core_event": "khởi", "hook": "tiếp"},
-					{"title": "Chương sau", "core_event": "kế", "hook": "kết"},
+					{"title": "首章", "core_event": "起", "hook": "续"},
+					{"title": "次章", "core_event": "承", "hook": "终"},
 				},
 			}},
 		}},
@@ -494,19 +488,19 @@ func TestCommitChapterLayeredAutoCompletesWhenDone(t *testing.T) {
 	if _, err := foundation.Execute(context.Background(), layeredArgs); err != nil {
 		t.Fatalf("Execute layered: %v", err)
 	}
-	// La bàn chuỗi dài đã khép (OpenThreads rỗng)
-	if err := s.Outline.SaveCompass(domain.StoryCompass{EndingDirection: "nhân vật chính về quê"}); err != nil {
+	// 指南针长线đã收束（OpenThreads 空）
+	if err := s.Outline.SaveCompass(domain.StoryCompass{EndingDirection: "主角归乡"}); err != nil {
 		t.Fatalf("SaveCompass: %v", err)
 	}
 	_ = s.Progress.UpdatePhase(domain.PhaseWriting)
 
 	tool := NewCommitChapterTool(s)
 	commit := func(ch int) map[string]any {
-		if err := s.Drafts.SaveDraft(ch, fmt.Sprintf("Nội dung chương %d, dùng để kiểm tra kết thúc xác định.", ch)); err != nil {
+		if err := s.Drafts.SaveDraft(ch, fmt.Sprintf("第 %d 章正文内容，用于测试确定性完结.", ch)); err != nil {
 			t.Fatalf("SaveDraft %d: %v", ch, err)
 		}
 		args, _ := json.Marshal(map[string]any{
-			"chapter": ch, "summary": "tóm tắt", "characters": []string{"nhân vật chính"}, "key_events": []string{"sự kiện"},
+			"chapter": ch, "summary": "tóm tắt", "characters": []string{"主角"}, "key_events": []string{"sự kiện"},
 		})
 		raw, err := tool.Execute(context.Background(), args)
 		if err != nil {
@@ -519,25 +513,25 @@ func TestCommitChapterLayeredAutoCompletesWhenDone(t *testing.T) {
 		return out
 	}
 
-	// Chương 1: chưa viết xong, không nên kết thúc
+	// 第 1 章:chưa写完，không应完结
 	if bc, _ := commit(1)["book_complete"].(bool); bc {
-		t.Fatal("viết xong chương 1 không nên kích hoạt kết thúc")
+		t.Fatal("写完第 1 章không应kích hoạt完结")
 	}
 	if p, _ := s.Progress.Load(); p.Phase == domain.PhaseComplete {
-		t.Fatal("viết xong chương 1 phase không nên là complete")
+		t.Fatal("写完第 1 章 phase không应为 complete")
 	}
 
-	// Chương 2 (chương cuối): phải tự động kết thúc
+	// 第 2 章（最sau一章）:应自动完结
 	if bc, _ := commit(2)["book_complete"].(bool); !bc {
-		t.Fatal("viết xong chương cuối phải tự động kết thúc")
+		t.Fatal("写完最sau一章应自动完结")
 	}
 	if p, _ := s.Progress.Load(); p.Phase != domain.PhaseComplete {
 		t.Fatalf("expected phase=complete, got %s", p.Phase)
 	}
 }
 
-// TestCommitChapterLayeredNoAutoCompleteWithOpenThreads xác nhận tính bảo thủ: vẫn có chuỗi dài hoạt động
-// thì dù chương viết đầy cũng không tự động kết thúc, giao quyền phán xét "có tiếp tục không" cho kiến trúc sư.
+// TestCommitChapterLayeredNoAutoCompleteWithOpenThreads xác minh保守性:仍有hoạt động长线时
+// 即使chương写满也không自动完结，把"是否继续"裁定权留给架构师.
 func TestCommitChapterLayeredNoAutoCompleteWithOpenThreads(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -552,10 +546,10 @@ func TestCommitChapterLayeredNoAutoCompleteWithOpenThreads(t *testing.T) {
 	layeredArgs, _ := json.Marshal(map[string]any{
 		"type": "layered_outline",
 		"content": []map[string]any{{
-			"index": 1, "title": "Quyển một", "theme": "chủ đề",
+			"index": 1, "title": "卷一", "theme": "主题",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "Chuỗi một", "goal": "mục tiêu",
-				"chapters": []map[string]any{{"title": "Chương đầu", "core_event": "khởi", "hook": "tiếp"}},
+				"index": 1, "title": "弧一", "goal": "目标",
+				"chapters": []map[string]any{{"title": "首章", "core_event": "起", "hook": "续"}},
 			}},
 		}},
 		"scale": "long",
@@ -563,23 +557,23 @@ func TestCommitChapterLayeredNoAutoCompleteWithOpenThreads(t *testing.T) {
 	if _, err := foundation.Execute(context.Background(), layeredArgs); err != nil {
 		t.Fatalf("Execute layered: %v", err)
 	}
-	// Vẫn có chuỗi dài hoạt động chưa khép
-	if err := s.Outline.SaveCompass(domain.StoryCompass{EndingDirection: "nhân vật chính về quê", OpenThreads: []string{"kẻ thù chưa trừ"}}); err != nil {
+	// 仍有chưa收束hoạt động长线
+	if err := s.Outline.SaveCompass(domain.StoryCompass{EndingDirection: "主角归乡", OpenThreads: []string{"宿敌chưa除"}}); err != nil {
 		t.Fatalf("SaveCompass: %v", err)
 	}
 	_ = s.Progress.UpdatePhase(domain.PhaseWriting)
 
-	if err := s.Drafts.SaveDraft(1, "Nội dung chương duy nhất, nhưng chuỗi dài chưa khép."); err != nil {
+	if err := s.Drafts.SaveDraft(1, "唯一一章正文，但长线chưa收束."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 	tool := NewCommitChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter": 1, "summary": "tóm tắt", "characters": []string{"nhân vật chính"}, "key_events": []string{"sự kiện"},
+		"chapter": 1, "summary": "tóm tắt", "characters": []string{"主角"}, "key_events": []string{"sự kiện"},
 	})
 	if _, err := tool.Execute(context.Background(), args); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if p, _ := s.Progress.Load(); p.Phase == domain.PhaseComplete {
-		t.Fatal("khi chuỗi dài hoạt động chưa khép không nên tự động kết thúc")
+		t.Fatal("hoạt động长线chưa收束时không应自动完结")
 	}
 }

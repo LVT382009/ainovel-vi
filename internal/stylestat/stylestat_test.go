@@ -6,18 +6,18 @@ import (
 )
 
 func chapterWith(body string) string {
-	return "# Tieu de\n" + body
+	return "# 标题\n" + body
 }
 
 func TestComputeBelowMinChapters(t *testing.T) {
 	in := Input{Chapters: []string{"a", "b", "c", "d"}}
 	if Compute(in) != nil {
-		t.Fatal("duoi minChapters nen tra ve nil")
+		t.Fatal("below minChapters should return nil")
 	}
 }
 
 func TestComputePatterns(t *testing.T) {
-	body := "Anh ay khong phai gian du, ma la so hai. Im lang may luc. Nhu mot ngon den.\nVan ban chinh.\n"
+	body := "他không是愤怒，而是恐惧.沉默了几息.像一盏灯.\n正文.\n"
 	chapters := make([]string, 6)
 	for i := range chapters {
 		chapters[i] = chapterWith(body)
@@ -27,10 +27,10 @@ func TestComputePatterns(t *testing.T) {
 		t.Fatal("expected stats")
 	}
 	want := map[string]int{
-		"Cau hoi chinh 'khong...ma la...'": 6,
-		"Luong tu thoi gian 'Xcho/Xphut'":  6,
-		"Minh du 'nhu mot/nhu la/tuong nhu/giong nhu'": 6,
-		"Nhip im lang 'im lang/lam mat/ru reo'": 6,
+		"矫正句『không是…(而)是…』":          6,
+		"计时量词『X息/X瞬』":            6,
+		"明喻『像一/仿佛/如同/宛如』":        6,
+		"沉默节拍『沉默了/没有说话/没有回头』": 6,
 	}
 	for _, p := range s.Patterns {
 		if w, ok := want[p.Name]; ok && p.Total != w {
@@ -46,38 +46,38 @@ func TestComputePatterns(t *testing.T) {
 }
 
 func TestComputeTopPhrasesWithStopwords(t *testing.T) {
-	// "dinh nui Thanh Van" xuat hien tan cao; "Luc Cuu Uyen" la ten nhan vat nen bi loc
-	line := "Moi nguoi nhin ve dinh nui Thanh Van, Luc Cuu Uyen quay lung dung.\n"
+	// 「青云山巅」高频出现;「陆九渊」是nhân vật名应đượclọc
+	line := "众人望向青云山巅，陆九渊负手而立.\n"
 	chapters := make([]string, 10)
 	for i := range chapters {
 		chapters[i] = chapterWith(strings.Repeat(line, 3))
 	}
-	s := Compute(Input{Chapters: chapters, Stopwords: []string{"Luc Cuu Uyen"}})
+	s := Compute(Input{Chapters: chapters, Stopwords: []string{"陆九渊"}})
 	if s == nil {
 		t.Fatal("expected stats")
 	}
 	var hasMountain, hasName bool
 	for _, p := range s.TopPhrases {
-		if strings.Contains(p.Text, "dinh nui") || strings.Contains(p.Text, "Thanh Van") {
+		if strings.Contains(p.Text, "青云山") {
 			hasMountain = true
 		}
-		if strings.Contains(p.Text, "Cuu Uyen") || strings.Contains(p.Text, "Luc Cuu") {
+		if strings.Contains(p.Text, "九渊") || strings.Contains(p.Text, "陆九") {
 			hasName = true
 		}
 	}
 	if !hasMountain {
-		t.Errorf("expected dinh nui Thanh Van phrase mined, got %+v", s.TopPhrases)
+		t.Errorf("expected 青云山 phrase mined, got %+v", s.TopPhrases)
 	}
 	if hasName {
-		t.Errorf("ten nhan vat nen bi loc, got %+v", s.TopPhrases)
+		t.Errorf("character name should be filtered, got %+v", s.TopPhrases)
 	}
 }
 
 func TestComputeRepeatedSentences(t *testing.T) {
-	motto := "Doi nay chua the di xa, mong thay thay nham xom nui bien phuong xa."
+	motto := "此生chưa能远行，望你替我看看远方山海."
 	chapters := make([]string, 6)
 	for i := range chapters {
-		body := "Van ban binh thuong, khong co gi lap lai.\n"
+		body := "平常正文，没有什么lặp lại.\n"
 		if i%2 == 0 {
 			body += motto + "\n"
 		}
@@ -94,14 +94,14 @@ func TestComputeRepeatedSentences(t *testing.T) {
 	if got.Chapters != 3 || got.Count != 3 {
 		t.Errorf("repeated sentence: %+v", got)
 	}
-	if !strings.HasPrefix(got.Text, "Doi nay chua the di xa") {
+	if !strings.HasPrefix(got.Text, "此生chưa能远行") {
 		t.Errorf("text: %q", got.Text)
 	}
 }
 
 func TestComputeEndingAndOpening(t *testing.T) {
-	short := chapterWith("Ca dem khong ngu duoc.\nVan ban chinh rat dai rat dai.\nAnh ay di mat.")
-	long := chapterWith("Chuyen ngay hom ay.\nVan ban chinh.\nDay la mot cau ket thuuc rat rat rat dai, vuot xa nguong 30 ky tu de kiem tra trung vi.")
+	short := chapterWith("一整夜没有睡.\n正文很长很长很长.\n他走了.")
+	long := chapterWith("白天事.\n正文.\n这是一个非常非常非常长结尾句子，远远超过三十个字符阈值长度，用来测试trong位数.")
 	chapters := []string{short, short, short, long, long}
 	s := Compute(Input{Chapters: chapters})
 	if s == nil {
@@ -118,15 +118,15 @@ func TestComputeEndingAndOpening(t *testing.T) {
 func TestComputeTitleFormats(t *testing.T) {
 	chapters := make([]string, 5)
 	for i := range chapters {
-		chapters[i] = chapterWith("Van ban chinh.")
+		chapters[i] = chapterWith("正文.")
 	}
-	// Hon dung tien to -> bao cao
-	s := Compute(Input{Chapters: chapters, Titles: []string{"Chuong 1 Gio thoi", "Song day", "Chuong 3 Seth lung"}})
+	// 混用 → 上报
+	s := Compute(Input{Chapters: chapters, Titles: []string{"第一章 风起", "云涌", "第3章 雷动"}})
 	if s.TitleFormats == nil || s.TitleFormats.WithPrefix != 2 || s.TitleFormats.WithoutPrefix != 1 {
 		t.Errorf("title formats: %+v", s.TitleFormats)
 	}
-	// Thong nhat -> khong bao cao
-	s = Compute(Input{Chapters: chapters, Titles: []string{"Gio thoi", "Song day"}})
+	// 统一 → không上报
+	s = Compute(Input{Chapters: chapters, Titles: []string{"风起", "云涌"}})
 	if s.TitleFormats != nil {
 		t.Errorf("uniform titles should not report: %+v", s.TitleFormats)
 	}

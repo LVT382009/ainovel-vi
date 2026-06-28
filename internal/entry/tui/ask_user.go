@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/ainovel-vi/ainovel-cli/internal/tools"
-	"github.com/ainovel-vi/ainovel-cli/internal/utils"
+	"github.com/voocel/ainovel-cli/internal/tools"
+	"github.com/voocel/ainovel-cli/internal/utils"
 )
 
 type askUserRequest struct {
@@ -82,7 +82,7 @@ func (s *askUserState) choiceLabel(idx int) string {
 	if idx < len(q.Options) {
 		return q.Options[idx].Label
 	}
-	return "Nhap tu do"
+	return "自由nhập"
 }
 
 func (s *askUserState) choiceDescription(idx int) string {
@@ -90,7 +90,7 @@ func (s *askUserState) choiceDescription(idx int) string {
 	if idx < len(q.Options) {
 		return q.Options[idx].Description
 	}
-	return "Khong phu hop, tu bo sung"
+	return "以上都không合适，自己补充"
 }
 
 func (s *askUserState) moveCursor(delta int) {
@@ -142,7 +142,7 @@ func (s *askUserState) finishCurrentAnswer() bool {
 		if len(values) == 0 {
 			return false
 		}
-		s.answers[q.Question] = strings.Join(values, "、")
+		s.answers[q.Question] = strings.Join(values, ",")
 		return s.advance()
 	}
 
@@ -196,7 +196,7 @@ func renderAskUserModal(width, height int, state *askUserState) string {
 	}
 
 	var b strings.Builder
-	title := fmt.Sprintf("Can bo sung thong tin %d/%d", state.index+1, len(state.request.questions))
+	title := fmt.Sprintf("cần补充信息 %d/%d", state.index+1, len(state.request.questions))
 	b.WriteString(lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Render(title))
 	b.WriteString("\n\n")
 	if q.Header != "" {
@@ -227,11 +227,11 @@ func renderAskUserModal(width, height int, state *askUserState) string {
 
 	if state.typing || (q.MultiSelect && state.selected[len(q.Options)]) {
 		b.WriteString("\n")
-		b.WriteString(panelTitleStyle.Render("Noi dung bo sung"))
+		b.WriteString(panelTitleStyle.Render("补充内容"))
 		b.WriteString("\n")
 		content := state.input
 		if content == "" {
-			content = "Vui long nhap..."
+			content = "请nhập..."
 		}
 		style := lipgloss.NewStyle().
 			Width(boxW-8).
@@ -242,12 +242,12 @@ func renderAskUserModal(width, height int, state *askUserState) string {
 		b.WriteString("\n")
 	}
 
-	hint := "Len Xuong Chon · Enter Xac nhan · Esc Dong"
+	hint := "↑↓ 选择 · Enter 确认 · Esc đóng"
 	if q.MultiSelect {
-		hint = "Len Xuong Chon · Space Danh dau · Enter Gui · Esc Dong"
+		hint = "↑↓ 选择 · Space 勾选 · Enter nộp · Esc đóng"
 	}
 	if state.typing {
-		hint = "Nhap noi dung bo sung · Enter Xac nhan · Esc Quay lai tuy chon"
+		hint = "nhập补充内容 · Enter 确认 · Esc trả về选项"
 	}
 	b.WriteString("\n")
 	b.WriteString(lipgloss.NewStyle().Foreground(colorDim).Render(hint))

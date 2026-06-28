@@ -1,6 +1,6 @@
 package domain
 
-// CommitStage biểu thị giai đoạn hiện tại của Saga cam kết chương.
+// CommitStage 表示chươngnộp Saga hiện tại阶段.
 type CommitStage string
 
 const (
@@ -10,7 +10,7 @@ const (
 	CommitStageSignalSaved    CommitStage = "signal_saved"
 )
 
-// PendingCommit ghi thông tin khôi phục khi cam kết chương bị gián đoạn.
+// PendingCommit ghi chépchươngnộptrong断时khôi phục信息.
 type PendingCommit struct {
 	Chapter        int           `json:"chapter"`
 	Stage          CommitStage   `json:"stage"`

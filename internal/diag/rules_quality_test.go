@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func TestHookWeakChain(t *testing.T) {
@@ -32,9 +32,9 @@ func TestHookWeakChain(t *testing.T) {
 func TestPayoffMissPattern(t *testing.T) {
 	snap := &Snapshot{
 		Plans: map[int]*domain.ChapterPlan{
-			1: {Chapter: 1, Contract: domain.ChapterContract{PayoffPoints: []string{"Thắng trận đầu"}}},
-			2: {Chapter: 2, Contract: domain.ChapterContract{PayoffPoints: []string{"Xác nhận quan hệ đối tác"}}},
-			3: {Chapter: 3, Contract: domain.ChapterContract{PayoffPoints: []string{"Tiết lộ một phần sự thật"}}},
+			1: {Chapter: 1, Contract: domain.ChapterContract{PayoffPoints: []string{"首战取胜"}}},
+			2: {Chapter: 2, Contract: domain.ChapterContract{PayoffPoints: []string{"确认搭档quan hệ"}}},
+			3: {Chapter: 3, Contract: domain.ChapterContract{PayoffPoints: []string{"揭开真相一角"}}},
 		},
 		Reviews: map[int]*domain.ReviewEntry{
 			1: {Chapter: 1, Scope: "chapter", ContractStatus: "partial"},
@@ -50,7 +50,7 @@ func TestPayoffMissPattern(t *testing.T) {
 	if findings[0].Rule != "PayoffMissPattern" {
 		t.Fatalf("unexpected rule: %+v", findings[0])
 	}
-	if !strings.Contains(findings[0].Evidence, "ch1(1 mục payoff)") || !strings.Contains(findings[0].Evidence, "2/3") {
+	if !strings.Contains(findings[0].Evidence, "ch1(1项 payoff)") || !strings.Contains(findings[0].Evidence, "2/3") {
 		t.Fatalf("unexpected evidence: %s", findings[0].Evidence)
 	}
 }

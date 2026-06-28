@@ -2,19 +2,19 @@ package diag
 
 import "testing"
 
-// TestRuntimeFindings_Classify chứng minh chữ ký trùng lặp phân loại theo hình thái, ngưỡng nâng hạ cấp chính xác,
-// và Finding Runtime toàn bộ AutoNone (kỷ luật người quan sát: chỉ chẩn đoán không sinh Action).
+// TestRuntimeFindings_Classify 证明lặp lại签名按形态分类,阈值升降级正确，
+// 且运行时 Finding 全部 AutoNone（观察者纪律:只诊断không产 Action）.
 func TestRuntimeFindings_Classify(t *testing.T) {
 	rc := RuntimeCapture{
 		Repeats: []RepeatStat{
-			{Sig: "coordinator · err: InputValidationError", Count: 14}, // Vòng lặp lỗi critical
-			{Sig: "coordinator · subagent", Count: 45},                  // Công cụ tần suất cao bình thường → không sinh Finding
-			{Sig: "writer · save_plan (args invalid)", Count: 4},        // Tham số không hợp lệ warning
+			{Sig: "coordinator · err: InputValidationError", Count: 14}, // lỗivòng lặp critical
+			{Sig: "coordinator · subagent", Count: 45},                  // 正常高频công cụ → không产 Finding
+			{Sig: "writer · save_plan (args invalid)", Count: 4},        // tham sốkhông có效 warning
 		},
 		StuckStep:  "writing.commit_ch07",
-		StuckCount: 9, // Kẹt critical
+		StuckCount: 9, // 卡住 critical
 		LogKinds:   map[string]int{"stream_idle": 4},
-		LogErrors:  270, // Tích lũy chạy dài, không nên riêng sinh Finding
+		LogErrors:  270, // 长跑累计，không应单独产 Finding
 	}
 
 	fs := runtimeFindings(&rc)
@@ -22,7 +22,7 @@ func TestRuntimeFindings_Classify(t *testing.T) {
 	for _, f := range fs {
 		sev[f.Rule] = f.Severity
 		if f.AutoLevel != AutoNone {
-			t.Errorf("%s nên là AutoNone (kỷ luật người quan sát), được %s", f.Rule, f.AutoLevel)
+			t.Errorf("%s 应为 AutoNone（观察者纪律），got %s", f.Rule, f.AutoLevel)
 		}
 	}
 
@@ -34,25 +34,25 @@ func TestRuntimeFindings_Classify(t *testing.T) {
 	}
 	for rule, w := range want {
 		if sev[rule] != w {
-			t.Errorf("%s: được %q muốn %q", rule, sev[rule], w)
+			t.Errorf("%s: got %q want %q", rule, sev[rule], w)
 		}
 	}
-	// Công cụ tần suất cao bình thường / nhật ký tích lũy error không nên sinh Finding (tránh báo nhầm chạy dài).
+	// 正常高频công cụ / nhật ký累计 error không应产 Finding（避免长跑误报）.
 	if _, ok := sev["RepeatedToolCall"]; ok {
-		t.Error("Trùng công cụ bình thường không nên sinh Finding")
+		t.Error("普通công cụlặp lạikhông应产 Finding")
 	}
 	if _, ok := sev["LogErrorBurst"]; ok {
-		t.Error("Nhật ký error tích lũy không nên riêng sinh Finding")
+		t.Error("nhật ký error 累计không应单独产 Finding")
 	}
 }
 
-// TestRuntimeFindings_Quiet chứng minh không có tín hiệu bất thường thì không sinh bất kỳ Finding Runtime nào (báo nhầm số không).
+// TestRuntimeFindings_Quiet 证明không có异常tín hiệu时không产任何运行时 Finding（零误报）.
 func TestRuntimeFindings_Quiet(t *testing.T) {
 	rc := RuntimeCapture{
-		LogKinds:  map[string]int{"stream_idle": 1}, // Dưới ngưỡng
+		LogKinds:  map[string]int{"stream_idle": 1}, // 低于阈值
 		LogErrors: 2,
 	}
 	if fs := runtimeFindings(&rc); len(fs) != 0 {
-		t.Errorf("Trạng thái yên tĩnh không nên sinh Finding, được %d: %+v", len(fs), fs)
+		t.Errorf("安静态không应产 Finding，got %d: %+v", len(fs), fs)
 	}
 }

@@ -18,12 +18,12 @@ const (
 	cacheTTL      = 24 * time.Hour
 	fetchTimeout  = 10 * time.Second
 	cacheFileName = "models-cache.json"
-	// maxModelAgeDays giu nhat quan voi gen_models.go: mo hinh vuot tuoi nay duoc xem qua han, loai bo.
+	// maxModelAgeDays với gen_models.go 保持一致:超过这个年龄model视作过时,剔除.
 	maxModelAgeDays = 730
 )
 
-// providerMap chuan hoa tien to nha cung cap OpenRouter thanh ten provider noi bo.
-// Nha cung cap chua ke se duoc bo qua, tranh keo ve muc khong the su dung.
+// providerMap 把 OpenRouter  vendor trước缀规范化成本地 provider 名.
+// chưa列入厂商会được忽略，避免拉回không có法使用条目.
 var providerMap = map[string]string{
 	"anthropic":  "anthropic",
 	"openai":     "openai",
@@ -68,23 +68,23 @@ type modelCache struct {
 	Models    []ModelEntry `json:"models"`
 }
 
-// StartPricingRefresh khoi dong goroutine nen tang lam moi du lieu mo hinh.
-// Truoc doc bo dem dia (24h TTL), qua han hoac khong ton tai thi keo du lieu moi va ghi xuong dia.
-// cacheDir rong thi bo qua bo dem dia, van thu keo mang.
+// StartPricingRefresh 起sau台 goroutine 刷新modeldữ liệu.
+// 先读磁盘bộ đệm（24h TTL），过期或không存在则拉新dữ liệu并ghi xuống.
+// cacheDir 为空时跳过磁盘bộ đệm，仍会尝试网络拉取.
 func StartPricingRefresh(registry *ModelRegistry, cacheDir string) {
 	go func() {
 		models := loadCache(cacheDir)
 		if models == nil {
 			fetched, err := fetchModels()
 			if err != nil {
-				slog.Warn("Lam moi du lieu mo hinh that bai", "module", "models", "err", err)
+				slog.Warn("model元dữ liệu刷新失败", "module", "models", "err", err)
 				return
 			}
 			models = fetched
 			saveCache(models, cacheDir)
 		}
 		registry.MergeModels(models)
-		slog.Info("Du lieu mo hinh da san sang", "module", "models", "count", len(models))
+		slog.Info("model元dữ liệuđã就绪", "module", "models", "count", len(models))
 	}()
 }
 
@@ -171,7 +171,7 @@ func convertModel(m openRouterModel) (ModelEntry, bool) {
 		return ModelEntry{}, false
 	}
 	modelID := parts[1]
-	// Bo qua hau to bien the (nhu :thinking / :free)
+	// 忽略变体sau缀（如 :thinking / :free）
 	if strings.Contains(modelID, ":") {
 		return ModelEntry{}, false
 	}
@@ -197,8 +197,8 @@ func convertModel(m openRouterModel) (ModelEntry, bool) {
 	return entry, true
 }
 
-// isStaleModel loc mo hinh qua han theo maxModelAgeDays.
-// 0 hoac gia tri am duoc xem la thieu du lieu, xu ly theo "mo hinh cu" loai bo.
+// isStaleModel 按 maxModelAgeDays lọc过时model.
+// 0 或负值视为dữ liệu缺失，按"老model"xử lý直接剔除.
 func isStaleModel(created int64) bool {
 	if created <= 0 {
 		return true
@@ -207,7 +207,7 @@ func isStaleModel(created int64) bool {
 	return age > maxModelAgeDays
 }
 
-// tokenToMillion chuyen doi "gia moi token USD" tra ve boi OpenRouter thanh "gia moi 1M token USD".
+// tokenToMillion 把 OpenRouter trả về"每 token 美元价格"转成"每 1M token 美元价格".
 func tokenToMillion(s string) float64 {
 	if s == "" {
 		return 0

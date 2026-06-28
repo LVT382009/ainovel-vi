@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// feedAll nạp tất cả cùng lúc, trả về đầu ra tích lũy.
+// feedAll 一次性喂入，trả về累积xuất.
 func feedAll(t *testing.T, tool, input string) string {
 	t.Helper()
 	e := newToolExtractor(tool)
@@ -15,7 +15,7 @@ func feedAll(t *testing.T, tool, input string) string {
 	return e.Feed(input)
 }
 
-// feedChunked nạp theo phân đoạn với số byte chỉ định, xác minh kết quả luồng giống với nạp tất cả cùng lúc.
+// feedChunked 按指定字节数分片喂入，xác minh流式với一次喂入kết quả一致.
 func feedChunked(t *testing.T, tool, input string, chunk int) string {
 	t.Helper()
 	e := newToolExtractor(tool)
@@ -44,182 +44,182 @@ func mustNotContain(t *testing.T, got, want string) {
 	}
 }
 
-// ── Mẫu chung: obj phẳng ──
+// ── 通用模式:扁平 obj ──
 
 func TestExtract_PlanChapter(t *testing.T) {
-	in := `{"chapter":1,"title":"Hợp đồng bán thân","goal":"Thiết lập cơ sở mỏ","conflict":"Nợ cha","hook":"Mỏ xám","emotion_arc":"Đè nén"}`
+	in := `{"chapter":1,"title":"卖身契","goal":"建立矿场基线","conflict":"父债","hook":"灰矿","emotion_arc":"压抑"}`
 	out := feedAll(t, "plan_chapter", in)
-	mustContain(t, out, "✻ Quy hoạch")
+	mustContain(t, out, "✻ 规划")
 	mustContain(t, out, "chapter: 1")
-	mustContain(t, out, "title: Hợp đồng bán thân")
-	mustContain(t, out, "goal: Thiết lập cơ sở mỏ")
-	mustContain(t, out, "conflict: Nợ cha")
-	mustContain(t, out, "hook: Mỏ xám")
-	mustContain(t, out, "emotion_arc: Đè nén")
+	mustContain(t, out, "title: 卖身契")
+	mustContain(t, out, "goal: 建立矿场基线")
+	mustContain(t, out, "conflict: 父债")
+	mustContain(t, out, "hook: 灰矿")
+	mustContain(t, out, "emotion_arc: 压抑")
 }
 
-// ── Mẫu chung: obj lồng nhau + mảng ──
+// ── 通用模式:嵌套 obj + 数组 ──
 
 func TestExtract_FoundationCharacters(t *testing.T) {
 	in := `{"type":"characters","scale":"long","content":[` +
-		`{"name":"Thẩm Lệ","role":"nhân vật chính","aliases":["Hôi Mạch","Thẩm Thất"],"description":"Thiếu niên biên hoang.","traits":["Kìm chế","Nhiều nghi"]},` +
-		`{"name":"Cố Tiểu Đăng","role":"nhân vật phụ quan trọng","description":"Đồng nữ thử dược dược phường."}` +
+		`{"name":"沈砺","role":"主角","aliases":["灰脉","沈七"],"description":"边荒少年.","traits":["克制","多疑"]},` +
+		`{"name":"顾小灯","role":"重要配角","description":"药坊试药童女."}` +
 		`]}`
 	out := feedAll(t, "save_foundation", in)
-	mustContain(t, out, "✻ Thiết lập")
+	mustContain(t, out, "✻ 设定")
 	mustContain(t, out, "type: characters")
 	mustContain(t, out, "scale: long")
-	// Hiển thị chung: tất cả trường đều được trình bày, kể cả aliases / traits từng bị danh sách trắng bỏ qua
-	mustContain(t, out, "name: Thẩm Lệ")
-	mustContain(t, out, "role: nhân vật chính")
+	// 通用渲染:所有字段都展示，包括之trướcđược白名单跳过 aliases / traits
+	mustContain(t, out, "name: 沈砺")
+	mustContain(t, out, "role: 主角")
 	mustContain(t, out, "aliases:")
-	mustContain(t, out, "- Hôi Mạch")
-	mustContain(t, out, "- Thẩm Thất")
-	mustContain(t, out, "description: Thiếu niên biên hoang.")
+	mustContain(t, out, "- 灰脉")
+	mustContain(t, out, "- 沈七")
+	mustContain(t, out, "description: 边荒少年.")
 	mustContain(t, out, "traits:")
-	mustContain(t, out, "- Kìm chế")
-	mustContain(t, out, "- Nhiều nghi")
-	mustContain(t, out, "name: Cố Tiểu Đăng")
-	mustContain(t, out, "role: nhân vật phụ quan trọng")
+	mustContain(t, out, "- 克制")
+	mustContain(t, out, "- 多疑")
+	mustContain(t, out, "name: 顾小灯")
+	mustContain(t, out, "role: 重要配角")
 }
 
 func TestExtract_FoundationLayeredOutline(t *testing.T) {
 	in := `{"type":"layered_outline","content":[` +
-		`{"index":1,"title":"Lửa mỏ le lói","arcs":[` +
-		`{"index":1,"title":"Lao dịch mỏ vảy đen","goal":"Cầu sinh","chapters":[` +
-		`{"chapter":1,"title":"Hợp đồng bán thân","core_event":"Bị bán vào mỏ."}` +
+		`{"index":1,"title":"矿火微明","arcs":[` +
+		`{"index":1,"title":"乌鳞矿役","goal":"求活","chapters":[` +
+		`{"chapter":1,"title":"卖身契","core_event":"được卖入矿场."}` +
 		`]}]}]}`
 	out := feedAll(t, "save_foundation", in)
 	mustContain(t, out, "type: layered_outline")
-	// Tập
+	// 卷
 	mustContain(t, out, "index: 1")
-	mustContain(t, out, "title: Lửa mỏ le lói")
-	// Chuỗi
-	mustContain(t, out, "title: Lao dịch mỏ vảy đen")
-	mustContain(t, out, "goal: Cầu sinh")
-	// Chương
+	mustContain(t, out, "title: 矿火微明")
+	// 弧
+	mustContain(t, out, "title: 乌鳞矿役")
+	mustContain(t, out, "goal: 求活")
+	// 章
 	mustContain(t, out, "chapter: 1")
-	mustContain(t, out, "title: Hợp đồng bán thân")
-	mustContain(t, out, "core_event: Bị bán vào mỏ.")
-	// Thụt lề lồng nhau thể hiện cấp bậc
+	mustContain(t, out, "title: 卖身契")
+	mustContain(t, out, "core_event: được卖入矿场.")
+	// 嵌套缩进体现层级
 	mustContain(t, out, "arcs:\n")
 	mustContain(t, out, "chapters:\n")
 }
 
 func TestExtract_FoundationUpdateCompass(t *testing.T) {
-	in := `{"type":"update_compass","content":{"ending_direction":"Độc tự phi thăng vs cắt đứt tế huyết","open_threads":["Chìa khóa Hôi Mạch","Sổ sách phiếu người sống"],"estimated_scale":"5-6 tập"}}`
+	in := `{"type":"update_compass","content":{"ending_direction":"独自飞升 vs 切断血祭","open_threads":["灰脉钥匙","活人票账簿"],"estimated_scale":"5-6 卷"}}`
 	out := feedAll(t, "save_foundation", in)
 	mustContain(t, out, "type: update_compass")
-	mustContain(t, out, "ending_direction: Độc tự phi thăng vs cắt đứt tế huyết")
-	mustContain(t, out, "estimated_scale: 5-6 tập")
+	mustContain(t, out, "ending_direction: 独自飞升 vs 切断血祭")
+	mustContain(t, out, "estimated_scale: 5-6 卷")
 	mustContain(t, out, "open_threads:")
-	mustContain(t, out, "- Chìa khóa Hôi Mạch")
-	mustContain(t, out, "- Sổ sách phiếu người sống")
+	mustContain(t, out, "- 灰脉钥匙")
+	mustContain(t, out, "- 活人票账簿")
 }
 
-// ── save_review: chứa đối tượng mảng + mảng số ──
+// ── save_review:含数组对象 + 数字数组 ──
 
 func TestExtract_SaveReview(t *testing.T) {
-	in := `{"chapter":3,"scope":"chapter","verdict":"polish","summary":"Nhịp độ hơi chậm.","dimensions":[{"dimension":"hook","score":55,"verdict":"fail"}],"issues":[{"type":"hook","severity":"error","description":"Cuối chương thiếu điểm nhấn."}],"affected_chapters":[3,4]}`
+	in := `{"chapter":3,"scope":"chapter","verdict":"polish","summary":"节奏略慢.","dimensions":[{"dimension":"hook","score":55,"verdict":"fail"}],"issues":[{"type":"hook","severity":"error","description":"章末缺钩子."}],"affected_chapters":[3,4]}`
 	out := feedAll(t, "save_review", in)
-	mustContain(t, out, "✻ Xem xét")
+	mustContain(t, out, "✻ xem xét")
 	mustContain(t, out, "verdict: polish")
-	mustContain(t, out, "summary: Nhịp độ hơi chậm.")
+	mustContain(t, out, "summary: 节奏略慢.")
 	mustContain(t, out, "dimension: hook")
 	mustContain(t, out, "score: 55")
 	mustContain(t, out, "verdict: fail")
 	mustContain(t, out, "type: hook")
 	mustContain(t, out, "severity: error")
-	mustContain(t, out, "description: Cuối chương thiếu điểm nhấn.")
+	mustContain(t, out, "description: 章末缺钩子.")
 	mustContain(t, out, "- 3")
 	mustContain(t, out, "- 4")
 }
 
-// ── commit_chapter: lồng nhau phức tạp ──
+// ── commit_chapter:复杂嵌套 ──
 
 func TestExtract_CommitChapter(t *testing.T) {
-	in := `{"chapter":1,"summary":"Bị bán vào mỏ.","characters":["Thẩm Lệ","Mẹ"],"key_events":["Ký hợp đồng bán thân"],"foreshadow_updates":[{"id":"f1","action":"plant","description":"Mỏ xám nóng bỏng."}],"state_changes":[{"entity":"Thẩm Lệ","field":"Thân phận","old_value":"Thiếu niên hái thuốc","new_value":"Lao dịch mỏ"}]}`
+	in := `{"chapter":1,"summary":"được卖入矿场.","characters":["沈砺","母亲"],"key_events":["签卖身契"],"foreshadow_updates":[{"id":"f1","action":"plant","description":"灰矿发烫."}],"state_changes":[{"entity":"沈砺","field":"身份","old_value":"采药少年","new_value":"矿场杂役"}]}`
 	out := feedAll(t, "commit_chapter", in)
-	mustContain(t, out, "✻ Nộp chương")
-	mustContain(t, out, "summary: Bị bán vào mỏ.")
-	mustContain(t, out, "- Thẩm Lệ")
-	mustContain(t, out, "- Mẹ")
-	mustContain(t, out, "- Ký hợp đồng bán thân")
+	mustContain(t, out, "✻ chươngnộp")
+	mustContain(t, out, "summary: được卖入矿场.")
+	mustContain(t, out, "- 沈砺")
+	mustContain(t, out, "- 母亲")
+	mustContain(t, out, "- 签卖身契")
 	mustContain(t, out, "id: f1")
 	mustContain(t, out, "action: plant")
-	mustContain(t, out, "description: Mỏ xám nóng bỏng.")
-	mustContain(t, out, "entity: Thẩm Lệ")
-	mustContain(t, out, "field: Thân phận")
-	mustContain(t, out, "old_value: Thiếu niên hái thuốc")
-	mustContain(t, out, "new_value: Lao dịch mỏ")
+	mustContain(t, out, "description: 灰矿发烫.")
+	mustContain(t, out, "entity: 沈砺")
+	mustContain(t, out, "field: 身份")
+	mustContain(t, out, "old_value: 采药少年")
+	mustContain(t, out, "new_value: 矿场杂役")
 }
 
-// ── edit_chapter: mẫu chung + string đa dòng ──
+// ── edit_chapter:通用模式 + 多行 string ──
 
 func TestExtract_EditChapter(t *testing.T) {
-	in := `{"chapter":24,"old_string":"Thẩm Lệ cúi đầu không nói.\nHắn siết chặt nắm đấm.","new_string":"Thẩm Lệ không ngẩng đầu, trái táo cổ họng lăn một vòng.\nCác đốt ngón tay siết đến trắng bệch.","replace_all":false}`
+	in := `{"chapter":24,"old_string":"沈砺低头không语.\n他攥紧了拳头.","new_string":"沈砺没有抬头，喉结滚动一下.\n指节攥得发白.","replace_all":false}`
 	out := feedAll(t, "edit_chapter", in)
-	mustContain(t, out, "✻ Tra chuốt")
+	mustContain(t, out, "✻ 打磨")
 	mustContain(t, out, "chapter: 24")
-	mustContain(t, out, "old_string: Thẩm Lệ cúi đầu không nói.\nHắn siết chặt nắm đấm.")
-	mustContain(t, out, "new_string: Thẩm Lệ không ngẩng đầu, trái táo cổ họng lăn một vòng.\nCác đốt ngón tay siết đến trắng bệch.")
+	mustContain(t, out, "old_string: 沈砺低头không语.\n他攥紧了拳头.")
+	mustContain(t, out, "new_string: 沈砺没有抬头，喉结滚动一下.\n指节攥得发白.")
 	mustContain(t, out, "replace_all: false")
 }
 
-// ── Công cụ đọc: mật độ thông tin args thấp nhưng header + trường chính vẫn nên hiển thị ──
+// ── 读类công cụ:args 信息密度低但 header + 关键字段仍应可见 ──
 
 func TestExtract_ReadChapter(t *testing.T) {
 	in := `{"chapter":234,"source":"final"}`
 	out := feedAll(t, "read_chapter", in)
-	mustContain(t, out, "✻ Đọc chương")
+	mustContain(t, out, "✻ 读chương")
 	mustContain(t, out, "chapter: 234")
 	mustContain(t, out, "source: final")
 }
 
 func TestExtract_CheckConsistency(t *testing.T) {
 	out := feedAll(t, "check_consistency", `{"chapter":234}`)
-	mustContain(t, out, "✻ Kiểm tra nhất quán")
+	mustContain(t, out, "✻ 一致性kiểm tra")
 	mustContain(t, out, "chapter: 234")
 }
 
-// Args rỗng dự phòng: khi coordinator gọi novel_context không truyền tham số thì args là {},
-// không thể hoàn toàn im lặng, ít nhất phải xuất header để người dùng nhận biết cuộc gọi.
+// 空 args phòng hờ:coordinator 调 novel_context không传参时 args 是 {}，
+// không能完全静默，至少要xuất header 让用户感知调用.
 func TestExtract_NovelContextEmptyArgs(t *testing.T) {
 	out := feedAll(t, "novel_context", `{}`)
-	mustContain(t, out, "✻ Truy vấn bối cảnh")
+	mustContain(t, out, "✻ 查询上下文")
 }
 
 func TestExtract_NovelContextWithChapter(t *testing.T) {
 	out := feedAll(t, "novel_context", `{"chapter":234}`)
-	mustContain(t, out, "✻ Truy vấn bối cảnh")
+	mustContain(t, out, "✻ 查询上下文")
 	mustContain(t, out, "chapter: 234")
 }
 
-// ── Chế độ luồng thô ──
+// ── 裸流模式 ──
 
 func TestExtract_DraftChapterRawMarkdown(t *testing.T) {
-	in := `{"chapter":1,"content":"# Chương 1\n\nThẩm Lệ đứng ở cửa mỏ.\n"}`
+	in := `{"chapter":1,"content":"# 第一章\n\n沈砺站在矿口.\n"}`
 	out := feedAll(t, "draft_chapter", in)
-	// Luồng thô: không trang trí, không tiền tố key
+	// 裸流:không có装饰,không có key prefix
 	mustNotContain(t, out, "【")
 	mustNotContain(t, out, "content:")
 	mustNotContain(t, out, "chapter:")
-	mustContain(t, out, "# Chương 1")
-	mustContain(t, out, "Thẩm Lệ đứng ở cửa mỏ.")
+	mustContain(t, out, "# 第一章")
+	mustContain(t, out, "沈砺站在矿口.")
 }
 
 func TestExtract_DraftChapterIgnoresOtherFields(t *testing.T) {
-	// Các trường ngoài content nên bị bỏ qua âm thầm, không làm bẩn đầu ra
-	in := `{"chapter":7,"summary":"meta","content":"nội dung chính","extra_array":[1,2,3]}`
+	// content 之外字段应được静默跳过，không污染xuất
+	in := `{"chapter":7,"summary":"meta","content":"正文","extra_array":[1,2,3]}`
 	out := feedAll(t, "draft_chapter", in)
-	mustContain(t, out, "nội dung chính")
+	mustContain(t, out, "正文")
 	mustNotContain(t, out, "meta")
 	mustNotContain(t, out, "summary")
 	mustNotContain(t, out, "7")
 	mustNotContain(t, out, "1")
 }
 
-// ── Bất biến hành vi ──
+// ── 行为khôngbiến ──
 
 func TestExtract_UnknownTool(t *testing.T) {
 	if e := newToolExtractor("nonexistent_tool"); e != nil {
@@ -235,19 +235,19 @@ func TestExtract_DoneAfterClose(t *testing.T) {
 	}
 }
 
-// ── Tính bất biến phân đoạn luồng ──
+// ── 流式分片không变性 ──
 
-// Cùng một đầu vào, phân đoạn theo 1/3/7/13 byte, đầu ra phải giống hệt với nạp tất cả cùng lúc.
+// 同一份nhập按 1/3/7/13 字节分片，xuất应với一次喂入完全相同.
 func TestExtract_ChunkedEqualsWhole(t *testing.T) {
 	cases := []struct {
 		tool  string
 		input string
 	}{
-		{"plan_chapter", `{"title":"Hợp đồng bán thân","goal":"Mục tiêu","conflict":"Nợ cha","hook":"Mỏ xám","emotion_arc":"Đè nén"}`},
-		{"save_foundation", `{"type":"characters","content":[{"name":"Thẩm Lệ","role":"nhân vật chính","aliases":["Hôi Mạch","Thẩm Thất"]}]}`},
-		{"save_foundation", `{"type":"layered_outline","content":[{"index":1,"title":"Lửa mỏ","arcs":[{"index":1,"title":"Lao dịch mỏ","goal":"Cầu sinh","chapters":[{"chapter":1,"title":"Hợp đồng bán thân"}]}]}]}`},
+		{"plan_chapter", `{"title":"卖身契","goal":"目标","conflict":"父债","hook":"灰矿","emotion_arc":"压抑"}`},
+		{"save_foundation", `{"type":"characters","content":[{"name":"沈砺","role":"主角","aliases":["灰脉","沈七"]}]}`},
+		{"save_foundation", `{"type":"layered_outline","content":[{"index":1,"title":"矿火","arcs":[{"index":1,"title":"矿役","goal":"求活","chapters":[{"chapter":1,"title":"卖身契"}]}]}]}`},
 		{"save_review", `{"verdict":"accept","summary":"good","dimensions":[{"dimension":"hook","score":85,"verdict":"pass"}],"issues":[]}`},
-		{"draft_chapter", `{"chapter":1,"content":"# Chương 1\n\nNội dung chính.\n"}`},
+		{"draft_chapter", `{"chapter":1,"content":"# 第一章\n\n正文.\n"}`},
 	}
 	for _, tc := range cases {
 		whole := feedAll(t, tc.tool, tc.input)
@@ -260,32 +260,32 @@ func TestExtract_ChunkedEqualsWhole(t *testing.T) {
 	}
 }
 
-// ── Thoát chuỗi và Unicode ──
+// ── 转义với Unicode ──
 
 func TestExtract_EscapeSequences(t *testing.T) {
-	in := `{"goal":"Dòng 1\nDòng 2 \"ngoặc kép\" \\gạch chéo ngược chữ Hán"}`
+	in := `{"goal":"行1\n行2 \"引号\" \\反斜线 trong字"}`
 	out := feedAll(t, "plan_chapter", in)
-	mustContain(t, out, "Dòng 1\nDòng 2")
-	mustContain(t, out, `"ngoặc kép"`)
-	mustContain(t, out, `\gạch chéo ngược`)
-	mustContain(t, out, "chữ Hán")
+	mustContain(t, out, "行1\n行2")
+	mustContain(t, out, `"引号"`)
+	mustContain(t, out, `\反斜线`)
+	mustContain(t, out, "trong字")
 }
 
 func TestExtract_UnicodeEscape(t *testing.T) {
-	// Trung (Hán tự Trung) = Trung
-	in := `{"goal":"Tiếng Hán"}`
+	// trong = trong
+	in := `{"goal":"trong文"}`
 	out := feedAll(t, "plan_chapter", in)
-	mustContain(t, out, "Tiếng Hán")
+	mustContain(t, out, "trong文")
 }
 
-// ── Container rỗng / Cấu trúc đơn giản ──
+// ── 空容器 / 简单cấu trúc ──
 
 func TestExtract_EmptyArrays(t *testing.T) {
-	in := `{"key_events":[],"characters":["Thẩm Lệ"]}`
+	in := `{"key_events":[],"characters":["沈砺"]}`
 	out := feedAll(t, "commit_chapter", in)
 	mustContain(t, out, "key_events:")
 	mustContain(t, out, "characters:")
-	mustContain(t, out, "- Thẩm Lệ")
+	mustContain(t, out, "- 沈砺")
 }
 
 func TestExtract_BoolAndNull(t *testing.T) {
@@ -296,10 +296,10 @@ func TestExtract_BoolAndNull(t *testing.T) {
 	mustContain(t, out, "description: null")
 }
 
-// ── Trường hợp rìa: mảng lồng mảng, lồng nhau sâu ──
+// ── 边角cảnh:数组嵌数组,深层嵌套 ──
 
 func TestExtract_NestedArrays(t *testing.T) {
-	// affected_chapters là mảng int; ở đây đổi thành mảng lồng mảng để xác minh
+	// affected_chapters 是 int 数组;这里换成数组嵌数组xác minh
 	in := `{"summary":"x","key_events":[],"characters":["a"],"foreshadow_updates":[],"relationship_changes":[]}`
 	out := feedAll(t, "commit_chapter", in)
 	mustContain(t, out, "summary: x")
@@ -320,33 +320,33 @@ func TestExtract_DeeplyNested(t *testing.T) {
 	}
 }
 
-// ── chunk cắt giữa các byte đa byte UTF-8 ──
+// ── chunk 切在 utf-8 多字节trong间 ──
 
 func TestExtract_ChunkSplitInUTF8(t *testing.T) {
-	// "Trung" (Hán tự Trung) là 3 byte (E4 B8 AD). Đặt kích thước slice thành 1, đảm bảo từng byte được nạp riêng.
-	in := `{"goal":"Kiểm thử tiếng Hán"}`
+	// "trong" 是 3 字节 (E4 B8 AD).把切片大小定到 1，确保每个 byte 单独喂入.
+	in := `{"goal":"trong文测试"}`
 	whole := feedAll(t, "plan_chapter", in)
 	chunked := feedChunked(t, "plan_chapter", in, 1)
 	if whole != chunked {
 		t.Errorf("byte-by-byte chunked output differs from whole:\n--- whole ---\n%s\n--- chunked ---\n%s", whole, chunked)
 	}
-	mustContain(t, chunked, "Kiểm thử tiếng Hán")
+	mustContain(t, chunked, "trong文测试")
 }
 
-// ── Chế độ luồng thô: key trùng tên trong obj lồng nhau không nên khớp nhầm ──
+// ── 裸流模式:嵌套 obj 内同名 key không应误命trong ──
 
 func TestExtract_NakedKeyOnlyTopLevel(t *testing.T) {
-	// "content" xuất hiện ở hai chỗ: trong đối tượng lồng nhau + tầng trên cùng. Chỉ cái tầng trên cùng mới được xuất ra.
-	in := `{"meta":{"content":"Lồng nhau không nên xuất"},"content":"Tầng trên cùng nên xuất"}`
+	// "content" 出现在两处:嵌套对象内 + 顶层.只有顶层那个应được流出.
+	in := `{"meta":{"content":"嵌套không应xuất"},"content":"顶层应xuất"}`
 	out := feedAll(t, "draft_chapter", in)
-	mustContain(t, out, "Tầng trên cùng nên xuất")
-	mustNotContain(t, out, "Lồng nhau không nên xuất")
+	mustContain(t, out, "顶层应xuất")
+	mustNotContain(t, out, "嵌套không应xuất")
 }
 
-// ── Chế độ luồng thô: khi content không phải string thì bỏ qua toàn bộ ──
+// ── 裸流模式:content 是非 string 时全跳过 ──
 
 func TestExtract_NakedKeyNonStringValue(t *testing.T) {
-	// content viết sai thành đối tượng (không nên xảy ra nhưng phải dung thứ)
+	// content 错写成对象（khôngnên发生但要容忍）
 	in := `{"content":{"unexpected":true}}`
 	out := feedAll(t, "draft_chapter", in)
 	if out != "" {
@@ -354,7 +354,7 @@ func TestExtract_NakedKeyNonStringValue(t *testing.T) {
 	}
 }
 
-// ── Sau khi đóng tầng trên cùng, Feed thêm sẽ không tạo ra kết quả ──
+// ── 顶层闭合sau再 Feed không再产出 ──
 
 func TestExtract_FeedAfterDone(t *testing.T) {
 	e := newToolExtractor("plan_chapter")
@@ -367,7 +367,7 @@ func TestExtract_FeedAfterDone(t *testing.T) {
 	}
 }
 
-// ── Chunk rỗng / Đầu vào rỗng ──
+// ── 空 chunk / 空 input ──
 
 func TestExtract_EmptyFeed(t *testing.T) {
 	e := newToolExtractor("plan_chapter")
@@ -379,7 +379,7 @@ func TestExtract_EmptyFeed(t *testing.T) {
 	}
 }
 
-// ── Mảng lồng trực tiếp trong mảng (không qua obj) ──
+// ── 数组里直接嵌数组（không经过 obj） ──
 
 func TestExtract_ArrayOfArrays(t *testing.T) {
 	in := `{"matrix":[[1,2],[3,4]]}`
@@ -391,10 +391,10 @@ func TestExtract_ArrayOfArrays(t *testing.T) {
 	mustContain(t, out, "- 4")
 }
 
-// ── Khoảng trắng sau number trước dấu phân cách ──
+// ── number sau空格再分隔符 ──
 
 func TestExtract_NumberWithTrailingSpace(t *testing.T) {
-	// "chapter": 1 ,  ← Nhiều khoảng trắng trước/sau số
+	// "chapter": 1 ,  ← 数字trướcsau多空格
 	in := `{ "chapter" : 1 , "title" : "x" }`
 	out := feedAll(t, "plan_chapter", in)
 	mustContain(t, out, "chapter: 1")

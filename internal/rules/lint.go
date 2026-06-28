@@ -5,12 +5,12 @@ import (
 	"strings"
 )
 
-// Lint kiem tra dong toi san pham noi bo: quet co che con lai trong noi dung, khong lien quan quy tac nguoi dung, luon chay khi commit.
-// Cung hop dong voi Check -- chi tra ve su kien (quy sat mot), khong chan luong, do ham thu/nguoi dung quyet dinh.
+// Lint 内置产品底线kiểm tra:扫描正文trong机制残留，với用户规则không có关，commit 时始终thực thi.
+// với Check 同契约——仅返事实（铁律一），không阻断流程，由评审/用户裁定.
 //
-// Hien tai co ba loai (tat ca tu thuc te cua issuu dai):
-//   - markdown_residue: Noi dung con lai ** in dam, dau # ngoai dong dau tien (xuat ra txt se de lo ky hieu)
-//   - non_cjk_fragments: Doan chu latin lien tuc (ngon ngu model lon xon, vi du noi dung che la "pattern")
+// hiện tại三类（全部来自真实长跑产物实证缺陷）:
+//   - markdown_residue:正文残留 ** 加粗,首行之外 # 标题行（导出 txt 会裸露符号）
+//   - non_cjk_fragments:连续拉丁字母片段（model语言混杂，如trong文正文裸混 "pattern"）
 func Lint(text string) []Violation {
 	var vs []Violation
 	vs = appendMarkdownResidue(vs, text)
@@ -34,7 +34,7 @@ func appendMarkdownResidue(vs []Violation, text string) []Violation {
 		if t == "" {
 			continue
 		}
-		// Dong # cua dong dau tien khac rong la dinh dang hop le cua chuong (khong cung theo so dong, chiu dung dong trong dan)
+		// 第一个非空行 # 标题是章tệp合法格式（không按行号写死，容忍trước导空行）
 		first := !seenContent
 		seenContent = true
 		if !first && strings.HasPrefix(t, "#") {
@@ -54,8 +54,8 @@ func appendMarkdownResidue(vs []Violation, text string) []Violation {
 
 var latinFragmentRe = regexp.MustCompile(`[A-Za-z]{2,}`)
 
-// appendNonCJKFragments bao caotongso lan va vi du loai bo trung cua doan latin.
-// Tieng Anh hop le cua de tai hien dai (ten thuong hieu/viet tat) cung se trung -- su kien cap warning, do nguoi xem xet quyet dinh theo de tai.
+// appendNonCJKFragments 报告拉丁字母片段总次数vớiloại trùng lặp示例.
+// 现代题材合法英文（品牌名/缩写）也会命trong——warning 级事实，由评审按题材裁定.
 func appendNonCJKFragments(vs []Violation, text string) []Violation {
 	matches := latinFragmentRe.FindAllString(text, -1)
 	if len(matches) == 0 {
@@ -74,7 +74,7 @@ func appendNonCJKFragments(vs []Violation, text string) []Violation {
 	}
 	return append(vs, Violation{
 		Rule:     "non_cjk_fragments",
-		Target:   strings.Join(examples, ", "),
+		Target:   strings.Join(examples, ","),
 		Actual:   len(matches),
 		Severity: SeverityWarning,
 	})

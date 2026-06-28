@@ -6,13 +6,13 @@ import (
 	"fmt"
 
 	"github.com/voocel/agentcore/schema"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// CheckConsistencyTool trả về nội dung chương và toàn bộ dữ liệu trạng thái, để Agent tự đối chiếu và đánh giá.
-// Công cụ IO thuần: chỉ phụ trách tải dữ liệu, không chèn chỉ lệnh.
+// CheckConsistencyTool trả vềchương内容和全部trạng tháidữ liệu，供 Agent 自行对照判断.
+// 纯 IO công cụ:只负责tảidữ liệu，không注入指令.
 type CheckConsistencyTool struct {
 	store *store.Store
 }
@@ -23,17 +23,17 @@ func NewCheckConsistencyTool(store *store.Store) *CheckConsistencyTool {
 
 func (t *CheckConsistencyTool) Name() string { return "check_consistency" }
 func (t *CheckConsistencyTool) Description() string {
-	return "Tải bản nháp đã viết và dữ liệu đối chiếu (luật thế giới, tiềm ẩn, quan hệ, biệt danh, tóm tắt gần đây) để bạn kiểm tra nhất quán. Phải gọi sau draft_chapter"
+	return "tảiđã写草稿和对照dữ liệu（世界规则,tiềm ẩn,quan hệ,别名,最近tóm tắt），供你kiểm tra一致性.phải在 draft_chapter 之sau调用"
 }
-func (t *CheckConsistencyTool) Label() string { return "Kiểm tra nhất quán" }
+func (t *CheckConsistencyTool) Label() string { return "一致性kiểm tra" }
 
-// Công cụ chỉ đọc (chỉ thêm sự kiện checkpoint, không thay đổi trạng thái), có thể được điều phối đồng thời.
+// 只读công cụ（仅追加 checkpoint sự kiện，không改trạng thái），可đượcđồng thời调度.
 func (t *CheckConsistencyTool) ReadOnly(_ json.RawMessage) bool        { return true }
 func (t *CheckConsistencyTool) ConcurrencySafe(_ json.RawMessage) bool { return true }
 
 func (t *CheckConsistencyTool) Schema() map[string]any {
 	return schema.Object(
-		schema.Property("chapter", schema.Int("Số chương cần kiểm tra")).Required(),
+		schema.Property("chapter", schema.Int("要kiểm trachương号")).Required(),
 	)
 }
 
@@ -50,7 +50,7 @@ func (t *CheckConsistencyTool) Execute(_ context.Context, args json.RawMessage) 
 
 	result := map[string]any{"chapter": a.Chapter}
 
-	// Nội dung chương
+	// chương内容
 	content, wordCount, err := t.store.Drafts.LoadChapterContent(a.Chapter)
 	if err != nil {
 		return nil, fmt.Errorf("load chapter content: %w: %w", errs.ErrStoreRead, err)
@@ -61,7 +61,7 @@ func (t *CheckConsistencyTool) Execute(_ context.Context, args json.RawMessage) 
 	result["content"] = content
 	result["word_count"] = wordCount
 
-	// Dữ liệu đối chiếu: giữ lại dữ liệu kiểm tra nhất quán toàn cục, tránh tải lại dữ liệu cửa sổ đã có trong novel_context
+	// 对照dữ liệu:保留全局性一致性kiểm tradữ liệu，避免lặp lạitải novel_context đã有窗口dữ liệu
 	if rules, _ := t.store.World.LoadWorldRules(); len(rules) > 0 {
 		result["world_rules"] = rules
 	}

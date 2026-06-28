@@ -9,25 +9,25 @@ import (
 	"strings"
 )
 
-// LoadOptions là tham số đầu vào của Load.
+// LoadOptions 是 Load nhậptham số.
 //
-// Tập tin không tồn tại không tính là lỗi, loader bỏ qua âm thầm; phân tích thất bại không chặn, conflicts do parser ghi vào Parsed.Conflicts.
+// tệpkhông存在không算lỗi，loader 静默跳过;解析失败không阻断，conflicts 由 parser ghi Parsed.Conflicts.
 type LoadOptions struct {
-	// RulesFS là cây con assets/rules. Quy ước thư mục gốc chứa trực tiếp default.md.
-	// Thường lấy qua fs.Sub(embedFS, "rules"); nil nghĩa là bỏ qua quy tắc tích hợp.
+	// RulesFS 是 assets/rules 子树.约定根thư mục直接chứa default.md.
+	// 通常通过 fs.Sub(embedFS, "rules") 得到;nil 表示跳过内置规则.
 	RulesFS fs.FS
 
-	// HomeRulesDir là thư mục ~/.ainovel/rules/; loader quét tất cả .md cấp gốc bên dưới (merge theo thứ tự từ điển tên tập tin). Rỗng nghĩa là bỏ qua.
+	// HomeRulesDir 是 ~/.ainovel/rules/ thư mục;loader 扫描其下所有顶层 .md（tệp名字典序合并）.空表示跳过.
 	HomeRulesDir string
 
-	// ProjectRulesDir là thư mục ./.ainovel/rules/ (phản chiếu toàn cục, cũng quét tất cả .md cấp gốc bên dưới). Rỗng nghĩa là bỏ qua.
+	// ProjectRulesDir 是 ./.ainovel/rules/ thư mục（镜像全局，同样扫描其下所有顶层 .md）.空表示跳过.
 	ProjectRulesDir string
 }
 
-// Load đọc theo thứ tự Default → Global → Project, trả về danh sách Parsed đã sắp xếp tăng dần.
+// Load 按 Default → Global → Project 顺序đọc，trả về升序排好 Parsed 列表.
 //
-// Sau khi nhận giá trị trả về, merger chỉ cần merge theo thứ tự danh sách, cái sau ghi đè cái trước.
-// Không đưa vào tải hai giai đoạn — các lớp mở rộng như Genre/Learned không mở lỗ trước khi thực sự có nội dung.
+// merger nhậntrả về值sau只需按列表顺序合并即可，sau者覆盖trước者.
+// không引入二阶段tải——Genre / Learned 等扩展层在真有内容trướckhông开洞.
 func Load(opts LoadOptions) []Parsed {
 	var layers []Parsed
 	if p, ok := readFromFS(opts.RulesFS, "default.md", SourceDefault, "assets/rules/default.md"); ok {
@@ -38,33 +38,33 @@ func Load(opts LoadOptions) []Parsed {
 	return layers
 }
 
-// readFromFS đọc và phân tích từ fs.FS; tập tin không tồn tại trả về (Parsed{}, false).
-// displayPath dùng cho Parsed.Source (để hiển thị dưới dạng "assets/rules/..." trong sources/conflicts).
+// readFromFS từ fs.FS đọc并解析;tệpkhông存在trả về (Parsed{}, false).
+// displayPath 用于 Parsed.Source（便于在 sources/conflicts 里显示为 "assets/rules/..."）.
 func readFromFS(fsys fs.FS, name string, kind SourceKind, displayPath string) (Parsed, bool) {
 	if fsys == nil {
 		return Parsed{}, false
 	}
 	data, err := fs.ReadFile(fsys, name)
 	if err != nil {
-		// Tập tin không tồn tại bỏ qua âm thầm; lỗi khác cũng không chặn (thiết kế loader không báo lỗi)
+		// tệpkhông存在静默跳过;其他lỗi也không阻断（loader 设计上không报错）
 		if errors.Is(err, fs.ErrNotExist) || os.IsNotExist(err) {
 			return Parsed{}, false
 		}
-		// Ít lỗi IO: phơi bày dưới dạng parse_error, tránh âm thầm
+		// 极少数 IO lỗi:作为 parse_error 暴露，避免静默
 		return Parsed{
 			Source: displayPath,
 			Kind:   kind,
 			Conflicts: []Conflict{{
 				Source: displayPath,
 				Kind:   ConflictParseError,
-				Detail: "Đọc thất bại: " + err.Error(),
+				Detail: "đọc失败: " + err.Error(),
 			}},
 		}, true
 	}
 	return Parse(displayPath, kind, data), true
 }
 
-// readFromDisk đọc và phân tích từ đường dẫn tuyệt đối; đường dẫn rỗng hoặc tập tin không tồn tại trả về (Parsed{}, false).
+// readFromDisk từ绝对đường dẫnđọc并解析;空đường dẫn或tệpkhông存在trả về (Parsed{}, false).
 func readFromDisk(absPath string, kind SourceKind) (Parsed, bool) {
 	if strings.TrimSpace(absPath) == "" {
 		return Parsed{}, false
@@ -80,21 +80,21 @@ func readFromDisk(absPath string, kind SourceKind) (Parsed, bool) {
 			Conflicts: []Conflict{{
 				Source: absPath,
 				Kind:   ConflictParseError,
-				Detail: "Đọc thất bại: " + err.Error(),
+				Detail: "đọc失败: " + err.Error(),
 			}},
 		}, true
 	}
 	return Parse(absPath, kind, data), true
 }
 
-// readDirFromDisk quét tất cả tập tin .md cấp gốc trong thư mục (thứ tự từ điển tên tập tin), phân tích từng cái thành Parsed.
-// Thứ tự từ điển đảm bảo thứ tự merge của nhiều tập tin cùng cấp ổn định, dễ dự đoán (cái sau ghi đè cái trước).
-// Bỏ qua thư mục con và tập tin ẩn/tạm của trình soạn thảo bắt đầu bằng . (như macOS ._x.md, emacs .#x.md),
-// tránh đưa nội dung nhị phân của tập tin bẩn vào LLM như văn bản ưu tiên.
-// Đường dẫn rỗng hoặc thư mục không tồn tại trả về nil (bỏ qua âm thầm, nhất quán với thiếu tập tin đơn);
-// Thư mục tồn tại nhưng đọc thất bại (quyền / đường dẫn thực chất là tập tin) phơi bày ConflictParseError, không âm thầm nuốt lỗi —
-// nhất quán với hợp đồng dung thứ của readFromFS / readFromDisk.
-// Không đệ quy thư mục con — giữ phẳng, tránh đưa vào cấp bậc ẩn.
+// readDirFromDisk 扫描thư mục下所有顶层 .md tệp（tệp名字典序），逐个解析为 Parsed.
+// 字典序保证同层多tệp合并顺序稳定,可预期（sau者覆盖trước者）.
+// 跳过子thư mụcvới . 开头隐藏/编辑器临时tệp（如 macOS ._x.md,emacs .#x.md），
+// 避免把脏tệp二进制内容当成偏好正文注入 LLM.
+// 空đường dẫn或thư mụckhông存在trả về nil（静默跳过，với单tệp缺失一致）;
+// thư mục存在但读失败（quyền / đường dẫn其实是tệp）暴露 ConflictParseError，không静默吞错——
+// với readFromFS / readFromDisk 容错契约保持一致.
+// khôngđệ quy子thư mục——保持扁平，避免引入隐式层级.
 func readDirFromDisk(dir string, kind SourceKind) []Parsed {
 	if strings.TrimSpace(dir) == "" {
 		return nil
@@ -110,7 +110,7 @@ func readDirFromDisk(dir string, kind SourceKind) []Parsed {
 			Conflicts: []Conflict{{
 				Source: dir,
 				Kind:   ConflictParseError,
-				Detail: "Đọc thư mục quy tắc thất bại: " + err.Error(),
+				Detail: "规则thư mụcđọc失败: " + err.Error(),
 			}},
 		}}
 	}
@@ -131,12 +131,12 @@ func readDirFromDisk(dir string, kind SourceKind) []Parsed {
 	return out
 }
 
-// ainovelDirName là tên dotdir chung của ainovel ở cả hai cấp user/project.
-// Toàn cục ~/.ainovel/rules/ và dự án ./.ainovel/rules/ đối xứng qua đây.
+// ainovelDirName 是 ainovel 在 user / project 两级共用 dotdir 名.
+// 全局 ~/.ainovel/rules/ với项目 ./.ainovel/rules/ 由此对称.
 const ainovelDirName = ".ainovel"
 
-// DefaultProjectRulesDir ghép đường dẫn tuyệt đối của ./.ainovel/rules/ (dựa trên thư mục dự án đã cho).
-// Bên gọi truyền thư mục gốc dự án, tránh phụ thuộc cwd bên trong loader; phản chiếu DefaultHomeRulesDir.
+// DefaultProjectRulesDir 拼出 ./.ainovel/rules/ 绝对đường dẫn（基于给定项目thư mục）.
+// 调用方传入项目根，避免在 loader nội bộ依赖 cwd;镜像 DefaultHomeRulesDir.
 func DefaultProjectRulesDir(projectDir string) string {
 	if projectDir == "" {
 		return ""
@@ -144,8 +144,8 @@ func DefaultProjectRulesDir(projectDir string) string {
 	return filepath.Join(projectDir, ainovelDirName, "rules")
 }
 
-// DefaultHomeRulesDir ghép đường dẫn tuyệt đối của thư mục ~/.ainovel/rules/.
-// Phân tích home thất bại trả về chuỗi rỗng (bên gọi dựa vào đó để bỏ qua nguồn này).
+// DefaultHomeRulesDir 拼出 ~/.ainovel/rules/ thư mục绝对đường dẫn.
+// home 解析失败trả về空串（调用方据此跳过该来源）.
 func DefaultHomeRulesDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -154,49 +154,49 @@ func DefaultHomeRulesDir() string {
 	return filepath.Join(home, ainovelDirName, "rules")
 }
 
-// homeRulesReadme là ghi chú ghi vào ~/.ainovel/rules/README.txt khi hướng dẫn lần đầu.
-// Cố ý dùng hậu tố .txt thay vì .md — loader chỉ quét .md, ghi chú này sẽ không bị đưa vào LLM như quy tắc.
-const homeRulesReadme = `Đây đặt ưu tiên viết toàn cục, có hiệu lực xuyên suốt mọi sách.
+// homeRulesReadme 是首次引导时ghi ~/.ainovel/rules/README.txt 说明.
+// 刻意用 .txt sau缀而非 .md——loader 只扫描 .md，这份说明không会được当成规则注入 LLM.
+const homeRulesReadme = `这里放全局写作偏好，跨所有书生效。
 
-Đơn giản nhất: tạo một tập tin .md (như my-style.md), viết ưu thích bằng lời nói thường —
-không cần bất kỳ định dạng nào, không cần YAML:
+最简单：新建一个 .md 文件（如 my-style.md），用大白话写偏好就行——
+不需要任何格式、不需要 YAML：
 
-    # Nhân vật
-    - Nhân vật chính Lâm Trần đừng viết thành thánh nữ, ngoài lạnh trong nóng là được
-    # Phong cách
-    - Dùng nhiều cảm nhận cơ thể (đốt ngón tay trắng bệch) thay thế nhãn cảm xúc (căng thẳng)
-    - Đối thoại đừng quá trang trọng
+    # 角色
+    - 主角林尘别写成圣母，外冷内热即可
+    # 风格
+    - 多用身体感知（指节发白）替代情绪标签（紧张）
+    - 对话别太书面
 
-Những thứ này sẽ được giao nguyên trạng cho editor để xem xét theo ngữ nghĩa. Nhiều .md merge theo thứ tự từ điển tên tập tin;
-tập tin ẩn bắt đầu bằng dấu chấm, tập tin không phải .md đều bị bỏ qua (vì vậy README.txt này không bị coi là quy tắc).
+这些会原样交给 editor 按语义审阅。多个 .md 按文件名字典序合并；
+点开头的隐藏文件、非 .md 文件都会被忽略（所以这份 README.txt 不会被当成规则）。
 
-Nâng cao (tùy chọn): muốn kiểm tra cơ học cứng, xác định như "số từ / từ cấm",
-có thể thêm một đoạn YAML front matter ở đầu tập tin — commit_chapter sẽ đếm từng từ, báo lỗi cưỡng bức:
+进阶（可选）：想要"字数 / 禁词"这类硬性、确定的机械检查，
+可在文件顶部加一段 YAML front matter——commit_chapter 会逐字计数、强制报错：
 
     ---
-    chapter_words: 3000-6000          # Phạm vi số từ chương
-    forbidden_phrases: ["đến mức nào đó"]  # Cụm từ cấm, xuất hiện là báo lỗi
-    fatigue_words: {không_nhịn: 1}           # Từ mệt mỏi, vượt ngưỡng mỗi chương thì cảnh báo
+    chapter_words: 3000-6000          # 章节字数范围
+    forbidden_phrases: ["某种程度上"]  # 禁用短语，出现即报错
+    fatigue_words: {不禁: 1}           # 疲劳词，每章超阈值告警
     ---
-    (Phía dưới viết ưu thích lời nói thường như bình thường)
+    （下面照常写大白话偏好）
 
-Không viết cũng không sao: cơ sở cơ học của câu sáo AI phổ biến, từ mệt mỏi đã tích hợp sẵn, dùng ngay.
+不写也没关系：常见 AI 套句、疲劳词的机械基线已内置，开箱即用。
 
-Ưu tiên nạp (cao → thấp): ./.ainovel/rules/*.md (sách này) > ~/.ainovel/rules/*.md (ở đây) > mặc định tích hợp
+加载优先级（高 → 低）：./.ainovel/rules/*.md（本书） > ~/.ainovel/rules/*.md（这里） > 内置默认
 `
 
-// EnsureHomeRulesDir cố gắng tạo thư mục ~/.ainovel/rules/ và ghi README.txt hướng dẫn,
-// để người dùng phát hiện điểm mở rộng ưu tiên toàn cục này, biết cách viết.
-// nice-to-have, không phải đường dẫn quan trọng: phân tích home thất bại hoặc ghi lỗi đều âm thầm bỏ qua, tuyệt đối không chặn khởi động.
+// EnsureHomeRulesDir 尽力tạo ~/.ainovel/rules/ thư mục并ghi README.txt 引导，
+// 让用户发现这个全局偏好扩展点,知道怎么写.
+// nice-to-have，非关键đường dẫn:home 解析失败或ghi出错都静默吞掉，绝không阻断khởi động.
 func EnsureHomeRulesDir() {
 	if dir := DefaultHomeRulesDir(); dir != "" {
 		_ = ensureRulesDirAt(dir)
 	}
 }
 
-// ensureRulesDirAt tạo thư mục và ghi README.txt thành mẫu hướng dẫn hiện tại, là lõi kiểm thử được của EnsureHomeRulesDir.
-// README.txt là tập tin hướng dẫn do hệ thống tạo (ưu tiên người dùng ghi trong *.md, nó không bị loader nạp), mỗi lần đều ghi đè thành
-// mẫu mới nhất — không giữ nội dung cũ, nên không cần bất kỳ logic tương thích phiên bản nào.
+// ensureRulesDirAt tạothư mục并把 README.txt 写成hiện tại引导模板，是 EnsureHomeRulesDir 可测内核.
+// README.txt 是系统生成引导tệp（用户偏好写在 *.md，它khôngđược loader tải），每次都覆盖为
+// 最新模板——không保留旧内容，也就khôngcần任何版本兼容logic.
 func ensureRulesDirAt(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -204,14 +204,14 @@ func ensureRulesDirAt(dir string) error {
 	return os.WriteFile(filepath.Join(dir, "README.txt"), []byte(homeRulesReadme), 0o644)
 }
 
-// DefaultOptions cấu trúc LoadOptions thông dụng dựa trên thư mục làm việc hiện tại.
+// DefaultOptions 根据hiện tại工作thư mục构造常用 LoadOptions.
 //
-// Phù hợp để Host gọi một lần khi khởi động, để ContextTool / CommitChapterTool tái sử dụng cùng một cấu hình.
-// Khi phân tích cwd thất bại, ProjectRulesDir để trống (loader sẽ bỏ qua nguồn này).
+// 适合 Host khởi động时调用一次，让 ContextTool / CommitChapterTool 复用同一份cấu hình.
+// 解析 cwd 失败时 ProjectRulesDir 留空（loader 会跳过该来源）.
 //
-// Ngữ nghĩa đường dẫn: ProjectRulesDir gắn với **thư mục làm việc hiện tại (cwd)** chứ không phải outputDir.
-// Người dùng cd đến thư mục khác để khởi động viết sách khác, ./.ainovel/rules/ tự nhiên theo cwd; nếu cần chia sẻ liên sách,
-// đặt vào ~/.ainovel/rules/ thư mục toàn cục là được (tất cả .md bên dưới đều sẽ được nạp).
+// đường dẫn语义:ProjectRulesDir 绑定 **hiện tại工作thư mục（cwd）** 而非 outputDir.
+// 用户 cd 到không同thư mụckhởi động写không同书，./.ainovel/rules/ 自然跟着 cwd 走;如需跨书共享，
+// 放 ~/.ainovel/rules/ 全局thư mục即可（其下所有 .md 都会đượctải）.
 func DefaultOptions(rulesFS fs.FS) LoadOptions {
 	cwd, _ := os.Getwd()
 	return LoadOptions{

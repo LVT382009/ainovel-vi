@@ -3,18 +3,18 @@ package domain
 import (
 	"fmt"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/errs"
 )
 
-// Quy tắc chuyển trạng thái (bản tối thiểu)
+// trạng thái迁移规则（最小版）
 //
-// Phase biểu thị giai đoạn lớn, áp dụng ràng buộc “chỉ tiến không lùi”:
+// Phase 表示大阶段，采用“只trước进khôngquay lại”约束:
 //
 //	init -> premise -> outline -> writing -> complete
 //	  \---------> outline ------^
 //	  \-----------------> writing
 //
-// Flow biểu thị quy trình đang hoạt động, cho phép chuyển đổi trong kỳ viết, nhưng không cho phép nhảy bất thường rõ ràng:
+// Flow 表示hiện tạihoạt động流程，允许在写作期内切换，但không允许明显反常跳转:
 //
 //	writing   -> reviewing / rewriting / polishing / steering / writing
 //	reviewing -> writing / rewriting / polishing / steering / reviewing
@@ -22,7 +22,7 @@ import (
 //	polishing -> writing / steering / polishing
 //	steering  -> writing / reviewing / rewriting / polishing / steering
 //
-// Trạng thái rỗng (giá trị 0) được xem là “chưa khởi tạo”, cho phép chuyển đến bất kỳ trạng thái hợp lệ nào không rỗng.
+// 空trạng thái（零值）视为“chưa初始化”，允许迁移到任意合法非空trạng thái.
 
 var phaseOrder = map[Phase]int{
 	PhaseInit:     1,
@@ -32,8 +32,8 @@ var phaseOrder = map[Phase]int{
 	PhaseComplete: 5,
 }
 
-// CanTransitionPhase xác định Phase có cho phép chuyển không.
-// Quy tắc giữ đơn giản: cho phép chuyển đồng dạng, cho phép tiến, không cho phép lùi.
+// CanTransitionPhase 判断 Phase 是否允许迁移.
+// 规则保持简单:允许同态迁移,允许trước进，không允许quay lại.
 func CanTransitionPhase(from, to Phase) bool {
 	if to == "" {
 		return false
@@ -49,7 +49,7 @@ func CanTransitionPhase(from, to Phase) bool {
 	return toOrder >= fromOrder
 }
 
-// ValidatePhaseTransition kiểm tra chuyển Phase có hợp lệ không.
+// ValidatePhaseTransition 校验 Phase 迁移是否合法.
 func ValidatePhaseTransition(from, to Phase) error {
 	if CanTransitionPhase(from, to) {
 		return nil
@@ -57,7 +57,7 @@ func ValidatePhaseTransition(from, to Phase) error {
 	return fmt.Errorf("invalid phase transition: %q -> %q: %w", from, to, errs.ErrPhaseTransition)
 }
 
-// CanTransitionFlow xác định FlowState có cho phép chuyển không.
+// CanTransitionFlow 判断 FlowState 是否允许迁移.
 func CanTransitionFlow(from, to FlowState) bool {
 	if to == "" {
 		return false
@@ -82,7 +82,7 @@ func CanTransitionFlow(from, to FlowState) bool {
 	}
 }
 
-// ValidateFlowTransition kiểm tra chuyển FlowState có hợp lệ không.
+// ValidateFlowTransition 校验 FlowState 迁移是否合法.
 func ValidateFlowTransition(from, to FlowState) error {
 	if CanTransitionFlow(from, to) {
 		return nil

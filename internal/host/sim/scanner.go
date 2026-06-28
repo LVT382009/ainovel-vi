@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/utils"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/utils"
 )
 
 type scannedSource struct {
@@ -72,8 +72,8 @@ func scanSources(root string) ([]scannedSource, error) {
 				ModTime:      info.ModTime().Format(time.RFC3339),
 			},
 			absPath: path,
-			// Dấu vân tay tính trên byte gốc (định danh tệp, khử trùng lặp gia tăng ổn định); content giải mã cho
-			// LLM phân tích — tài liệu GBK đọc trực tiếp như UTF-8 sẽ thành ký tự loạn, hồ sơ sẽ bị âm thầm cho rác.
+			// 指纹算在原始字节上（tệp身份，增量loại trùng lặp稳定）;content 解码sau供
+			// LLM 分析——GBK 语料直接当 UTF-8 读是乱码，画像会được静默喂垃圾.
 			content: utils.DecodeText(data),
 		})
 		return nil

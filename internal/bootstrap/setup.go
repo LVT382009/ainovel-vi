@@ -9,24 +9,24 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/ainovel-vi/ainovel-cli/internal/rules"
-	"github.com/ainovel-vi/ainovel-cli/internal/utils"
+	"github.com/voocel/ainovel-cli/internal/rules"
+	"github.com/voocel/ainovel-cli/internal/utils"
 )
 
-// exampleConfig là mẫu có chú thích được ghi vào ~/.ainovel/config.example.jsonc sau khi hướng dẫn.
-// Nguồn dữ liệu duy nhất: nhúng trực tiếp config.example.jsonc cùng thư mục, tránh lệch khỏi mẫu tài liệu.
+// exampleConfig 是引导saughi ~/.ainovel/config.example.jsonc 带注释模板.
+// 单一dữ liệu源:直接嵌入同thư mục config.example.jsonc，避免với文档样本trôi dạt.
 //
 //go:embed config.example.jsonc
 var exampleConfig string
 
-// NeedsSetup kiểm tra có cần hướng dẫn lần đầu hay không (kích hoạt khi tệp cấu hình không tồn tại).
+// NeedsSetup kiểm tra是否cần首次引导（cấu hìnhtệpkhông存在时kích hoạt）.
 func NeedsSetup(flagPath string) bool {
 	if flagPath != "" {
 		_, err := os.Stat(flagPath)
 		return os.IsNotExist(err)
 	}
 	if p := DefaultConfigPath(); p != "" {
-		_, err := os.Stat(p); err == nil {
+		if _, err := os.Stat(p); err == nil {
 			return false
 		}
 	}
@@ -39,9 +39,9 @@ func NeedsSetup(flagPath string) bool {
 type setupProvider struct {
 	name           string
 	label          string
-	baseURL        string // base_url được điền trước
-	needType       bool   // Proxy tùy chỉnh cần hỏi thêm type base_url
-	apiKeyOptional bool   // true nghĩa là API Key được để trống
+	baseURL        string // 预填 base_url
+	needType       bool   // 自定义代理cần额外问 type 和 base_url
+	apiKeyOptional bool   // true 表示 API Key 允许留空
 }
 
 var setupProviders = []setupProvider{
@@ -58,16 +58,16 @@ var setupProviders = []setupProvider{
 	{name: "custom", label: "Custom Proxy", needType: true, apiKeyOptional: true},
 }
 
-// RunSetup chạy hướng dẫn lần đầu, trả về cấu hình đã tạo.
+// RunSetup 运行首次引导，trả về生成cấu hình.
 func RunSetup() (Config, error) {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("99")).
-		Render("Không phát hiện tệp cấu hình, bắt đầu thiết lập khởi tạo..."))
-	fmt.Fprintf(os.Stderr, "  Đường dẫn tệp cấu hình: %s\n", lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Render(DefaultConfigPath()))
-	fmt.Fprintf(os.Stderr, "  Sau khi hoàn tất, bạn có thể chỉnh sửa tệp này bất cứ lúc nào để điều chỉnh cài đặt nâng cao.\n")
+		Render("chưa检测到cấu hìnhtệp，bắt đầu初始化设置..."))
+	fmt.Fprintf(os.Stderr, "  cấu hìnhtệpđường dẫn:%s\n", lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Render(DefaultConfigPath()))
+	fmt.Fprintf(os.Stderr, "  hoàn thànhsau可随时编辑该tệp调整高级设置.\n")
 	fmt.Fprintln(os.Stderr)
 
-	// Bước 1: Chọn Provider
+	// Step 1: 选择 Provider
 	sp, err := runProviderSelect()
 	if err != nil {
 		return Config{}, err
@@ -77,9 +77,9 @@ func RunSetup() (Config, error) {
 	var pc ProviderConfig
 	printStepDone("Provider", sp.label)
 
-	// Proxy tùy chỉnh: hỏi thêm tên và loại giao thức API
+	// 自定义代理:额外问名称和 API 协议kiểu
 	if sp.needType {
-		providerName, err = runTextInput("Tên Provider", "my-proxy")
+		providerName, err = runTextInput("Provider 名称", "my-proxy")
 		if err != nil {
 			return Config{}, err
 		}
@@ -90,10 +90,10 @@ func RunSetup() (Config, error) {
 		pc.Type = providerType
 	}
 
-	// Bước 2: Nhập API Key
+	// Step 2: nhập API Key
 	var apiKey string
 	if sp.apiKeyOptional {
-		apiKey, err = runOptionalTextInput("[2/4] API Key (có thể để trống)", "Để trống nghĩa là không sử dụng API Key")
+		apiKey, err = runOptionalTextInput("[2/4] API Key（可留空）", "留空表示không使用 API Key")
 	} else {
 		apiKey, err = runTextInput("[2/4] API Key", "sk-xxx")
 	}
@@ -102,18 +102,18 @@ func RunSetup() (Config, error) {
 	}
 	pc.APIKey = apiKey
 	if apiKey == "" {
-		printStepDone("API Key", "Chưa thiết lập")
+		printStepDone("API Key", "chưa设置")
 	} else {
 		printStepDone("API Key", maskKey(apiKey))
 	}
 
-	// Bước 3: Base URL (nhấn Enter để sử dụng địa chỉ mặc định chính thức)
+	// Step 3: Base URL（直接回车使用官方mặc định地址）
 	baseDefault := sp.baseURL
-	baseHint := "Để trống sử dụng địa chỉ chính thức"
+	baseHint := "留空使用官方地址"
 	if baseDefault != "" {
 		baseHint = baseDefault
 	}
-	baseURL, err := runTextInputWithDefault("[3/4] Base URL (nhấn Enter để dùng mặc định, người dùng proxy điền địa chỉ proxy)", baseHint, baseDefault)
+	baseURL, err := runTextInputWithDefault("[3/4] Base URL（直接回车使用mặc định，代理用户填写代理地址）", baseHint, baseDefault)
 	if err != nil {
 		return Config{}, err
 	}
@@ -121,11 +121,11 @@ func RunSetup() (Config, error) {
 	if baseURL != "" {
 		printStepDone("Base URL", baseURL)
 	} else {
-		printStepDone("Base URL", "Mặc định")
+		printStepDone("Base URL", "mặc định")
 	}
 
-	// Bước 4: Tên mô hình (bắt buộc)
-	modelName, err := runTextInput("[4/4] Tên mô hình", "Ví dụ: gpt-4o / claude-sonnet-4 / gemini-2.5-pro")
+	// Step 4: model名（必填）
+	modelName, err := runTextInput("[4/4] model名称", "例如:gpt-4o / claude-sonnet-4 / gemini-2.5-pro")
 	if err != nil {
 		return Config{}, err
 	}
@@ -139,25 +139,25 @@ func RunSetup() (Config, error) {
 		Style:     "default",
 	}
 
-	// Lưu
+	// lưu
 	path := DefaultConfigPath()
 	if err := SaveConfig(path, cfg); err != nil {
 		return cfg, fmt.Errorf("save config: %w", err)
 	}
 
-	// Tạo mẫu chú thích
+	// 生成注释模板
 	saveExampleConfig()
 
-	// Thư mục tùy chọn toàn cục được tạo thống nhất bởi luồng khởi động (runWithConfig), ở đây chỉ lấy đường dẫn để hiển thị
+	// 全局偏好thư mục由khởi động流程（runWithConfig）统一tạo，这里仅取đường dẫn用于gợi ý
 	rulesDir := rules.DefaultHomeRulesDir()
 
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintf(os.Stderr, "%s Cấu hình đã được lưu vào %s\n",
+	fmt.Fprintf(os.Stderr, "%s cấu hìnhđãlưu到 %s\n",
 		lipgloss.NewStyle().Foreground(lipgloss.Color("42")).Render("✓"), path)
-	fmt.Fprintf(os.Stderr, "  Mô hình mặc định: %s\n", modelName)
-	fmt.Fprintln(os.Stderr, "  Nếu cần cấu hình mô hình khác theo vai trò, chỉ cần chỉnh sửa tệp cấu hình.")
+	fmt.Fprintf(os.Stderr, "  mặc địnhmodel:%s\n", modelName)
+	fmt.Fprintln(os.Stderr, "  如需按nhân vậtcấu hìnhkhông同model，编辑cấu hìnhtệp即可.")
 	if rulesDir != "" {
-		fmt.Fprintf(os.Stderr, "  Tùy chọn viết toàn cục có thể đặt trong tệp .md dưới %s (xem README.txt trong đó)\n", rulesDir)
+		fmt.Fprintf(os.Stderr, "  全局写作偏好可放 %s 下 .md tệp（见其trong README.txt）\n", rulesDir)
 	}
 	fmt.Fprintln(os.Stderr)
 
@@ -172,7 +172,7 @@ func saveExampleConfig() {
 	_ = os.WriteFile(filepath.Join(dir, "config.example.jsonc"), []byte(exampleConfig), 0o644)
 }
 
-// printStepDone in dòng xác nhận hoàn thành một bước.
+// printStepDone 打印一步hoàn thành确认行.
 func printStepDone(label, value string) {
 	fmt.Fprintf(os.Stderr, "  %s %s: %s\n",
 		lipgloss.NewStyle().Foreground(lipgloss.Color("42")).Render("✓"),
@@ -187,11 +187,11 @@ func maskKey(key string) string {
 	return key[:4] + "****" + key[len(key)-4:]
 }
 
-// ---------- Thành phần TUI ----------
+// ---------- TUI 组件 ----------
 
 func runProviderSelect() (setupProvider, error) {
 	m := setupSelectModel{
-		title: "[1/4] Chọn Provider",
+		title: "[1/4] 选择 Provider",
 		items: setupProviders,
 	}
 	p := tea.NewProgram(m, tea.WithOutput(os.Stderr))
@@ -207,14 +207,14 @@ func runProviderSelect() (setupProvider, error) {
 }
 
 var apiTypeOptions = []setupProvider{
-	{name: "openai", label: "Tương thích OpenAI"},
-	{name: "anthropic", label: "Tương thích Anthropic"},
-	{name: "gemini", label: "Tương thích Gemini"},
+	{name: "openai", label: "OpenAI 兼容"},
+	{name: "anthropic", label: "Anthropic 兼容"},
+	{name: "gemini", label: "Gemini 兼容"},
 }
 
 func runTypeSelect() (string, error) {
 	m := setupSelectModel{
-		title: "Loại giao thức API",
+		title: "API 协议kiểu",
 		items: apiTypeOptions,
 	}
 	p := tea.NewProgram(m, tea.WithOutput(os.Stderr))
@@ -264,7 +264,7 @@ func runTextInputWithDefault(label, placeholder, defaultValue string) (string, e
 	return utils.CleanInputLine(result.value), nil
 }
 
-// ---------- Bộ chọn ----------
+// ---------- 选择器 ----------
 
 var (
 	setupCursorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("212"))
@@ -316,17 +316,17 @@ func (m setupSelectModel) View() string {
 		}
 		b.WriteString(cursor + label + "\n")
 	}
-	b.WriteString(setupDimStyle.Render("\n  ↑↓ Chọn  Enter Xác nhận  Esc Hủy"))
+	b.WriteString(setupDimStyle.Render("\n  ↑↓ 选择  Enter 确认  Esc 取消"))
 	return b.String()
 }
 
-// ---------- Nhập văn bản ----------
+// ---------- văn bảnnhập ----------
 
 type setupInputModel struct {
 	label        string
 	placeholder  string
-	defaultValue string // Giá trị mặc định sử dụng khi nhấn Enter trực tiếp
-	allowEmpty   bool   // Cho phép nhập giá trị trống
+	defaultValue string // 直接回车时使用mặc định值
+	allowEmpty   bool   // 允许直接nhập空值
 	value        string
 	cancelled    bool
 }
@@ -351,8 +351,7 @@ func (m setupInputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		default:
 			if msg.Type == tea.KeyRunes {
 				m.value += utils.CleanInputRunes(msg.Runes)
-			}
-			if msg.Type == tea.KeySpace {
+			} else if msg.Type == tea.KeySpace {
 				m.value += " "
 			}
 		}
@@ -372,7 +371,7 @@ func (m setupInputModel) View() string {
 		b.WriteString(m.value)
 		b.WriteString(setupCursorStyle.Render("▌"))
 	}
-	b.WriteString(setupDimStyle.Render("  (Enter Xác nhận, Esc Hủy)"))
+	b.WriteString(setupDimStyle.Render("  (Enter 确认, Esc 取消)"))
 	b.WriteString("\n")
 	return b.String()
 }

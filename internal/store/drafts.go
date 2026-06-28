@@ -7,20 +7,20 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// DraftStore quản lý chuong y tuong, ban thao va ban dinh.
+// DraftStore 管理chương构思,草稿和终稿.
 type DraftStore struct{ io *IO }
 
 func NewDraftStore(io *IO) *DraftStore { return &DraftStore{io: io} }
 
-// SaveChapterPlan luu chuong y tuong vao drafts/{ch}.plan.json.
+// SaveChapterPlan lưuchương构思到 drafts/{ch}.plan.json.
 func (s *DraftStore) SaveChapterPlan(plan domain.ChapterPlan) error {
 	return s.io.WriteJSON(fmt.Sprintf("drafts/%02d.plan.json", plan.Chapter), plan)
 }
 
-// LoadChapterPlan doc chuong y tuong.
+// LoadChapterPlan đọcchương构思.
 func (s *DraftStore) LoadChapterPlan(chapter int) (*domain.ChapterPlan, error) {
 	var plan domain.ChapterPlan
 	if err := s.io.ReadJSON(fmt.Sprintf("drafts/%02d.plan.json", chapter), &plan); err != nil {
@@ -32,12 +32,12 @@ func (s *DraftStore) LoadChapterPlan(chapter int) (*domain.ChapterPlan, error) {
 	return &plan, nil
 }
 
-// SaveDraft luu toan bo ban thao chuong vao drafts/{ch}.draft.md.
+// SaveDraft lưu整章草稿到 drafts/{ch}.draft.md.
 func (s *DraftStore) SaveDraft(chapter int, content string) error {
 	return s.io.WriteMarkdown(fmt.Sprintf("drafts/%02d.draft.md", chapter), content)
 }
 
-// AppendDraft noi them noi dung vao ban thao hien co (che do tiep viet).
+// AppendDraft 追加内容到现有草稿（续写模式）.
 func (s *DraftStore) AppendDraft(chapter int, content string) error {
 	rel := fmt.Sprintf("drafts/%02d.draft.md", chapter)
 	return s.io.WithWriteLock(func() error {
@@ -55,7 +55,7 @@ func (s *DraftStore) AppendDraft(chapter int, content string) error {
 	})
 }
 
-// LoadDraft doc toan bo ban thao chuong.
+// LoadDraft đọc整章草稿.
 func (s *DraftStore) LoadDraft(chapter int) (string, error) {
 	data, err := s.io.ReadFile(fmt.Sprintf("drafts/%02d.draft.md", chapter))
 	if os.IsNotExist(err) {
@@ -67,7 +67,7 @@ func (s *DraftStore) LoadDraft(chapter int) (string, error) {
 	return string(data), nil
 }
 
-// LoadChapterContent tai ban thao chuong va so luong tu.
+// LoadChapterContent tảichương草稿正文及字数.
 func (s *DraftStore) LoadChapterContent(chapter int) (string, int, error) {
 	draft, err := s.LoadDraft(chapter)
 	if err != nil {
@@ -79,12 +79,12 @@ func (s *DraftStore) LoadChapterContent(chapter int) (string, int, error) {
 	return "", 0, nil
 }
 
-// SaveFinalChapter luu noi dung chuong cuoi vao chapters/{ch}.md.
+// SaveFinalChapter lưu最终chương正文到 chapters/{ch}.md.
 func (s *DraftStore) SaveFinalChapter(chapter int, content string) error {
 	return s.io.WriteMarkdown(fmt.Sprintf("chapters/%02d.md", chapter), content)
 }
 
-// LoadChapterText doc ban dinh da gui da duoc.
+// LoadChapterText đọcđãnộp终稿原文.
 func (s *DraftStore) LoadChapterText(chapter int) (string, error) {
 	data, err := s.io.ReadFile(fmt.Sprintf("chapters/%02d.md", chapter))
 	if os.IsNotExist(err) {
@@ -96,7 +96,7 @@ func (s *DraftStore) LoadChapterText(chapter int) (string, error) {
 	return string(data), nil
 }
 
-// LoadChapterRange doc doan ban dinh trong pham vi chi dinh.
+// LoadChapterRange đọc指定范围终稿原文片段.
 func (s *DraftStore) LoadChapterRange(from, to, maxRunes int) (map[int]string, error) {
 	result := make(map[int]string)
 	for ch := from; ch <= to; ch++ {
@@ -120,8 +120,8 @@ func (s *DraftStore) LoadChapterRange(from, to, maxRunes int) (map[int]string, e
 
 var dialogueRe = regexp.MustCompile(`"[^"]*"`)
 
-// ExtractDialogue trich doan thoai cua nhan vat chi dinh tu cac chuong da gui.
-// maxCompletedChapter duoc truyen tu phan goi, tranh phu thuoc lien vung.
+// ExtractDialogue từđãnộpchươngtrong提取指定nhân vậthội thoại片段.
+// maxCompletedChapter 由调用方传入，避免liên miền依赖.
 func (s *DraftStore) ExtractDialogue(characterName string, aliases []string, maxSamples, maxCompletedChapter int) []string {
 	if maxSamples <= 0 {
 		maxSamples = 5
@@ -163,8 +163,8 @@ func (s *DraftStore) ExtractDialogue(characterName string, aliases []string, max
 	return samples
 }
 
-// ExtractStyleAnchors trich doan van dai dien tu cac chuong da gui lam diem neo phong cach.
-// maxCompletedChapter duoc truyen tu phan goi, tranh phu thuoc lien vung.
+// ExtractStyleAnchors từđãnộpchươngtrong提取代表性段落作为风格锚点.
+// maxCompletedChapter 由调用方传入，避免liên miền依赖.
 func (s *DraftStore) ExtractStyleAnchors(maxAnchors, maxCompletedChapter int) []string {
 	if maxAnchors <= 0 {
 		maxAnchors = 5

@@ -4,28 +4,27 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// maxDirectives là giới hạn dung lượng của chỉ dẫn dài hạn: ngăn tình trạng treo máy hàng tháng
-// khiến phong bì kéo theo một chuỗi can thiệp lịch sử dài (biến thể làm phồng ngữ cảnh).
-// Vượt giới hạn do coordinator quyết định remove trước để hợp nhất yêu cầu cũ.
+// maxDirectives 是长效指令容量上限:防止挂机数月sau信封拖着一长串历史干预
+// （大信封撑上下文变体）.超限由 coordinator 裁定先 remove 合并旧要求.
 const maxDirectives = 20
 
-// DirectivesStore quản lý chỉ dẫn sáng tác dài hạn của người dùng (meta/user_directives.json).
+// DirectivesStore 管理用户长效创作指令（meta/user_directives.json）.
 type DirectivesStore struct{ io *IO }
 
 func NewDirectivesStore(io *IO) *DirectivesStore { return &DirectivesStore{io: io} }
 
-// Load đọc toàn bộ chỉ dẫn dài hạn. Trả về danh sách rỗng khi tệp không tồn tại.
+// Load đọc全部长效指令.tệpkhông存在时trả về空列表.
 func (s *DirectivesStore) Load() ([]domain.UserDirective, error) {
 	s.io.mu.RLock()
 	defer s.io.mu.RUnlock()
 	return s.loadUnlocked()
 }
 
-// Add bổ sung một chỉ dẫn dài hạn và trả về danh sách đầy đủ đã cập nhật.
-// Không bổ sung trùng lặp khi Text trùng khớp hoàn toàn (lũy đẳng); trả về lỗi khi vượt giới hạn dung lượng.
+// Add 追加一条长效指令并trả vềcập nhậtsau全量列表.
+// Text vớiđã有条目完全相同时khônglặp lại追加（幂等）;超过容量上限时trả vềlỗi.
 func (s *DirectivesStore) Add(d domain.UserDirective) ([]domain.UserDirective, error) {
 	var list []domain.UserDirective
 	err := s.io.WithWriteLock(func() error {
@@ -40,7 +39,7 @@ func (s *DirectivesStore) Add(d domain.UserDirective) ([]domain.UserDirective, e
 			}
 		}
 		if len(existing) >= maxDirectives {
-			return fmt.Errorf("chỉ dẫn dài hạn đã đạt giới hạn %d mục, hãy dùng remove để xóa hoặc hợp nhất yêu cầu cũ trước khi thêm", maxDirectives)
+			return fmt.Errorf("长效指令đã达上限 %d 条，请先用 remove xóa或合并旧要求再添加", maxDirectives)
 		}
 		list = append(existing, d)
 		return s.io.WriteJSONUnlocked("meta/user_directives.json", list)
@@ -51,7 +50,7 @@ func (s *DirectivesStore) Add(d domain.UserDirective) ([]domain.UserDirective, e
 	return list, nil
 }
 
-// Remove xóa một chỉ dẫn dài hạn theo số thứ tự 1-based và trả về danh sách đầy đủ đã cập nhật.
+// Remove 按 1-based 序号xóa一条长效指令并trả vềcập nhậtsau全量列表.
 func (s *DirectivesStore) Remove(index int) ([]domain.UserDirective, error) {
 	var list []domain.UserDirective
 	err := s.io.WithWriteLock(func() error {
@@ -60,7 +59,7 @@ func (s *DirectivesStore) Remove(index int) ([]domain.UserDirective, error) {
 			return err
 		}
 		if index < 1 || index > len(existing) {
-			return fmt.Errorf("số thứ tự %d vượt phạm vi (hiện có %d mục)", index, len(existing))
+			return fmt.Errorf("序号 %d 超出范围（hiện tại共 %d 条）", index, len(existing))
 		}
 		list = append(existing[:index-1], existing[index:]...)
 		return s.io.WriteJSONUnlocked("meta/user_directives.json", list)

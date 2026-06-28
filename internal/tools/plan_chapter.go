@@ -6,12 +6,12 @@ import (
 	"fmt"
 
 	"github.com/voocel/agentcore/schema"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// PlanChapterTool lưu ý tưởng chuong, Agent tự quyết định mức độ chi tiết khi quy hoạch.
+// PlanChapterTool lưuchương构思，Agent 自主决定规划粒度.
 type PlanChapterTool struct {
 	store *store.Store
 }
@@ -22,30 +22,30 @@ func NewPlanChapterTool(store *store.Store) *PlanChapterTool {
 
 func (t *PlanChapterTool) Name() string { return "plan_chapter" }
 func (t *PlanChapterTool) Description() string {
-	return "Lưu ý tưởng viết chuong. Agent tự quyết định mức độ chi tiết khi quy hoạch, khong ép phân chia cảnh"
+	return "lưuchương写作构思.Agent 自主决定规划粒度，không强制cảnh拆分"
 }
-func (t *PlanChapterTool) Label() string { return "quy hoach chuong" }
+func (t *PlanChapterTool) Label() string { return "规划chương" }
 
-// Cong cu viet, cam bo sung.
+// 写công cụ，禁止đồng thời.
 func (t *PlanChapterTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *PlanChapterTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *PlanChapterTool) Schema() map[string]any {
 	return schema.Object(
-		schema.Property("chapter", schema.Int("so chuong")).Required(),
-		schema.Property("title", schema.String("tieu de chuong")).Required(),
-		schema.Property("goal", schema.String("muc tieu chuong nay")).Required(),
-		schema.Property("conflict", schema.String("xung dot cot loi")).Required(),
-		schema.Property("hook", schema.String("moc cuoi chuong")).Required(),
-		schema.Property("emotion_arc", schema.String("cong xuc cam")),
-		schema.Property("notes", schema.String("ghi chu tu do (bat ky dieu gi ban can nho khi viet)")),
-		schema.Property("required_beats", schema.Array("muc day chuyen can hoan tat trong chuong nay", schema.String(""))),
-		schema.Property("forbidden_moves", schema.Array("nhung day chuyen khong duoc xay ra trong chuong nay", schema.String(""))),
-		schema.Property("continuity_checks", schema.Array("diem lien tuc can dac biet kiem tra trong chuong nay", schema.String(""))),
-		schema.Property("evaluation_focus", schema.Array("Editor muc kiem tra trong tam", schema.String(""))),
-		schema.Property("emotion_target", schema.String("tuy chon: cam xuc ban muon doc chu yeo cam nhan trong chuong nay")),
-		schema.Property("payoff_points", schema.Array("tuy chon: diem cot truyen hoac diem thanh toan ma chuong-chu-yeu muon dap ung", schema.String(""))),
-		schema.Property("hook_goal", schema.String("tuy chon: mong muon doc hoac tiem an muc tieu o cuoi chuong")),
+		schema.Property("chapter", schema.Int("chương号")).Required(),
+		schema.Property("title", schema.String("chương标题")).Required(),
+		schema.Property("goal", schema.String("本章目标")).Required(),
+		schema.Property("conflict", schema.String("核心冲突")).Required(),
+		schema.Property("hook", schema.String("章末钩子")).Required(),
+		schema.Property("emotion_arc", schema.String("情绪曲线")),
+		schema.Property("notes", schema.String("自由备忘（任何你觉得写作时cần记住东西）")),
+		schema.Property("required_beats", schema.Array("本章phảihoàn thành推进项", schema.String(""))),
+		schema.Property("forbidden_moves", schema.Array("本章明确không能发生推进", schema.String(""))),
+		schema.Property("continuity_checks", schema.Array("本章需特别核对连续性点", schema.String(""))),
+		schema.Property("evaluation_focus", schema.Array("Editor 重点kiểm tra项", schema.String(""))),
+		schema.Property("emotion_target", schema.String("可选:本章希望读者主要感受到情绪")),
+		schema.Property("payoff_points", schema.Array("可选:关键章希望回应情节点或兑现点", schema.String(""))),
+		schema.Property("hook_goal", schema.String("可选:章末希望驱动追读欲望或悬念目标")),
 	)
 }
 
@@ -62,10 +62,13 @@ func (t *PlanChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 			"chapter":   plan.Chapter,
 			"skipped":   true,
 			"completed": true,
-			"reason":    fmt.Sprintf("Chuong %d da nop hoan thanh, khong the quy hoach lai", plan.Chapter),
+			"reason":    fmt.Sprintf("第 %d 章đãnộphoàn thành，không能重新规划", plan.Chapter),
 		})
 	}
 	if err := t.store.Progress.ValidateChapterWork(plan.Chapter); err != nil {
+		return nil, err
+	}
+	if err := EnsureChapterExpanded(t.store, plan.Chapter); err != nil {
 		return nil, err
 	}
 
@@ -86,7 +89,7 @@ func (t *PlanChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 	return json.Marshal(map[string]any{
 		"planned":   true,
 		"chapter":   plan.Chapter,
-		"next_step": "Lap tuc goi draft_chapter(chapter=so chuong nay, content=chuoi van ban day du) de viet noi dung, khong quy hoach lai cung chuong",
+		"next_step": "立即调用 draft_chapter(chapter=本chương号, content=完整正文字符串) ghi正文，không要lặp lại规划同一章",
 	})
 }
 

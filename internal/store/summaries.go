@@ -4,25 +4,25 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// SummaryStore quản lý tóm tắt chương, chuỗi, tập.
+// SummaryStore 管理chương,弧,卷tóm tắt.
 type SummaryStore struct {
 	io      *IO
-	outline *OutlineStore // phụ thuộc chỉ đọc, dùng để lấy số lượng chuỗi/tập
+	outline *OutlineStore // 只读依赖，用于获取弧/卷数量
 }
 
 func NewSummaryStore(io *IO, outline *OutlineStore) *SummaryStore {
 	return &SummaryStore{io: io, outline: outline}
 }
 
-// SaveSummary lưu tóm tắt chương vào summaries/{ch}.json.
+// SaveSummary lưuchươngtóm tắt到 summaries/{ch}.json.
 func (s *SummaryStore) SaveSummary(sum domain.ChapterSummary) error {
 	return s.io.WriteJSON(fmt.Sprintf("summaries/%02d.json", sum.Chapter), sum)
 }
 
-// LoadSummary đọc tóm tắt của chương chỉ định.
+// LoadSummary đọc指定chươngtóm tắt.
 func (s *SummaryStore) LoadSummary(chapter int) (*domain.ChapterSummary, error) {
 	var sum domain.ChapterSummary
 	if err := s.io.ReadJSON(fmt.Sprintf("summaries/%02d.json", chapter), &sum); err != nil {
@@ -34,7 +34,7 @@ func (s *SummaryStore) LoadSummary(chapter int) (*domain.ChapterSummary, error) 
 	return &sum, nil
 }
 
-// LoadRecentSummaries tải tóm tắt của count chương gần nhất trước chương current.
+// LoadRecentSummaries tải current 章之trước最近 count 章tóm tắt.
 func (s *SummaryStore) LoadRecentSummaries(current, count int) ([]domain.ChapterSummary, error) {
 	var result []domain.ChapterSummary
 	start := max(current-count, 1)
@@ -50,24 +50,24 @@ func (s *SummaryStore) LoadRecentSummaries(current, count int) ([]domain.Chapter
 	return result, nil
 }
 
-// SaveArcSummary lưu tóm tắt cấp chuỗi.
+// SaveArcSummary lưu弧级tóm tắt.
 func (s *SummaryStore) SaveArcSummary(sum domain.ArcSummary) error {
 	return s.io.WriteJSON(fmt.Sprintf("summaries/arc-v%02da%02d.json", sum.Volume, sum.Arc), sum)
 }
 
-// HasArcSummary kiểm tra chuỗi chỉ định đã lưu tóm tắt chưa. Lỗi đọc coi như "chưa lưu".
+// HasArcSummary kiểm tra指定弧是否đãlưutóm tắt.读失败按"chưalưu"xử lý.
 func (s *SummaryStore) HasArcSummary(volume, arc int) bool {
 	sum, err := s.LoadArcSummary(volume, arc)
 	return err == nil && sum != nil
 }
 
-// HasVolumeSummary kiểm tra tập chỉ định đã lưu tóm tắt chưa. Lỗi đọc coi như "chưa lưu".
+// HasVolumeSummary kiểm tra指定卷是否đãlưutóm tắt.读失败按"chưalưu"xử lý.
 func (s *SummaryStore) HasVolumeSummary(volume int) bool {
 	sum, err := s.LoadVolumeSummary(volume)
 	return err == nil && sum != nil
 }
 
-// LoadArcSummary đọc tóm tắt của chuỗi chỉ định.
+// LoadArcSummary đọc指定弧tóm tắt.
 func (s *SummaryStore) LoadArcSummary(volume, arc int) (*domain.ArcSummary, error) {
 	var sum domain.ArcSummary
 	if err := s.io.ReadJSON(fmt.Sprintf("summaries/arc-v%02da%02d.json", volume, arc), &sum); err != nil {
@@ -79,7 +79,7 @@ func (s *SummaryStore) LoadArcSummary(volume, arc int) (*domain.ArcSummary, erro
 	return &sum, nil
 }
 
-// LoadArcSummaries tải tất cả tóm tắt chuỗi đã có trong một tập.
+// LoadArcSummaries tải一卷内所有đã有弧tóm tắt.
 func (s *SummaryStore) LoadArcSummaries(volume int) ([]domain.ArcSummary, error) {
 	maxArc := s.arcCountForVolume(volume)
 	var result []domain.ArcSummary
@@ -95,12 +95,12 @@ func (s *SummaryStore) LoadArcSummaries(volume int) ([]domain.ArcSummary, error)
 	return result, nil
 }
 
-// SaveVolumeSummary lưu tóm tắt cấp tập.
+// SaveVolumeSummary lưu卷级tóm tắt.
 func (s *SummaryStore) SaveVolumeSummary(sum domain.VolumeSummary) error {
 	return s.io.WriteJSON(fmt.Sprintf("summaries/vol-v%02d.json", sum.Volume), sum)
 }
 
-// LoadVolumeSummary đọc tóm tắt của tập chỉ định.
+// LoadVolumeSummary đọc指定卷tóm tắt.
 func (s *SummaryStore) LoadVolumeSummary(volume int) (*domain.VolumeSummary, error) {
 	var sum domain.VolumeSummary
 	if err := s.io.ReadJSON(fmt.Sprintf("summaries/vol-v%02d.json", volume), &sum); err != nil {
@@ -112,7 +112,7 @@ func (s *SummaryStore) LoadVolumeSummary(volume int) (*domain.VolumeSummary, err
 	return &sum, nil
 }
 
-// LoadAllVolumeSummaries tải tất cả tóm tắt tập đã có.
+// LoadAllVolumeSummaries tải所有đã有卷tóm tắt.
 func (s *SummaryStore) LoadAllVolumeSummaries() ([]domain.VolumeSummary, error) {
 	maxVol := s.volumeCount()
 	var result []domain.VolumeSummary
@@ -128,7 +128,7 @@ func (s *SummaryStore) LoadAllVolumeSummaries() ([]domain.VolumeSummary, error) 
 	return result, nil
 }
 
-// FindCharacterAppearances tìm hàng loạt số chương xuất hiện cuối cùng của nhiều nhân vật.
+// FindCharacterAppearances 批量查找多个nhân vật最sauxuất hiệnchương号.
 func (s *SummaryStore) FindCharacterAppearances(names []string, endChapter, recentWindow int) map[string]int {
 	result := make(map[string]int, len(names))
 	remaining := make(map[string]struct{}, len(names))

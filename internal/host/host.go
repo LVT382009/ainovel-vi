@@ -13,43 +13,42 @@ import (
 
 	"github.com/voocel/agentcore"
 	corecontext "github.com/voocel/agentcore/context"
-	"github.com/ainovel-vi/ainovel-cli/assets"
-	"github.com/ainovel-vi/ainovel-cli/internal/agents"
-	"github.com/ainovel-vi/ainovel-cli/internal/agents/ctxpack"
-	"github.com/ainovel-vi/ainovel-cli/internal/bootstrap"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/host/exp"
-	"github.com/ainovel-vi/ainovel-cli/internal/host/flow"
-	"github.com/ainovel-vi/ainovel-cli/internal/host/imp"
-	"github.com/ainovel-vi/ainovel-cli/internal/host/sim"
-	modelreg "github.com/ainovel-vi/ainovel-cli/internal/models"
-	"github.com/ainovel-vi/ainovel-cli/internal/notify"
-	"github.com/ainovel-vi/ainovel-cli/internal/rules"
-	storepkg "github.com/ainovel-vi/ainovel-cli/internal/store"
-	"github.com/ainovel-vi/ainovel-cli/internal/tools"
+	"github.com/voocel/ainovel-cli/assets"
+	"github.com/voocel/ainovel-cli/internal/agents"
+	"github.com/voocel/ainovel-cli/internal/agents/ctxpack"
+	"github.com/voocel/ainovel-cli/internal/bootstrap"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/host/exp"
+	"github.com/voocel/ainovel-cli/internal/host/flow"
+	"github.com/voocel/ainovel-cli/internal/host/imp"
+	"github.com/voocel/ainovel-cli/internal/host/sim"
+	modelreg "github.com/voocel/ainovel-cli/internal/models"
+	"github.com/voocel/ainovel-cli/internal/notify"
+	"github.com/voocel/ainovel-cli/internal/rules"
+	storepkg "github.com/voocel/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/tools"
 )
 
-// Host là lớp vỏ mỏng thời gian chạy.
-// Trách nhiệm: khởi động/phục hồi/chèn can thiệp/xuất chiếu sự kiện/quản lý mô hình.
-// Không ra quyết định điều phối nào, không tự động tiếp tục khi rảnh.
+// Host 是运行时薄外壳.
+// 职责:khởi động/khôi phục/干预注入/sự kiện投影/model管理.
+// không做任何调度决策，không做空闲续跑.
 type Host struct {
 	cfg               bootstrap.Config
 	bundle            assets.Bundle
 	store             *storepkg.Store
 	models            *bootstrap.ModelSet
 	coordinator       *agentcore.Agent
-	coordinatorCtxMgr *corecontext.ContextEngine // Khi chuyển mô hình default/coordinator thì liên động SetContextWindow + SetReserveTokens
-	thinkingApplier   agents.ApplyThinking       // /model điều chỉnh cường độ suy nghĩ thì liên động live agent (coordinator + sub-agent)
+	coordinatorCtxMgr *corecontext.ContextEngine // 切 default/coordinator model时联动 SetContextWindow + SetReserveTokens
+	thinkingApplier   agents.ApplyThinking       // /model 调思考强度时联动 live agent（coordinator + 子代理）
 	askUser           *tools.AskUserTool
 	writerRestore     *ctxpack.WriterRestorePack
 	observer          *observer
 	router            *flow.Dispatcher
-	routerDetach      func()
 	usage             *UsageTracker
-	usageCancel       context.CancelFunc // Dừng autoSaveLoop và kích hoạt flush lần cuối
-	budget            *BudgetSentinel    // Chính sách ngân sách; nil nếu chưa bật (phương thức nil an toàn)
+	usageCancel       context.CancelFunc // 停掉 autoSaveLoop 并kích hoạt最sau一次 flush
+	budget            *BudgetSentinel    // 预算政策;chưa启用为 nil（phương thức nil an toàn）
 	budgetDetach      func()
-	notifier          *notify.Notifier // Cảnh báo không giám sát; nil nếu chưa bật (Send nil an toàn)
+	notifier          *notify.Notifier // không có人值守告警;chưa启用为 nil（Send nil an toàn）
 
 	events   chan Event
 	streamCh chan string
@@ -57,7 +56,7 @@ type Host struct {
 
 	mu         sync.Mutex
 	lifecycle  lifecycle
-	cocreating bool // Đánh dấu chiếm đóng đồng sáng tạo giai đoạn: chặn can thiệp đồng thời import/simulate/continue trong cửa sổ paused
+	cocreating bool // 阶段共创占用:paused 窗口内堵住 import/simulate/continue đồng thời介入
 	closeOnce  sync.Once
 }
 
@@ -78,7 +77,7 @@ func New(cfg bootstrap.Config, bundle assets.Bundle) (*Host, error) {
 	}
 	slog.Info("khởi động", "module", "boot", "provider", cfg.Provider, "model", cfg.ModelName, "output", cfg.OutputDir)
 
-	// Khởi động goroutine hậu trường làm mới metadata mô hình từ OpenRouter (cửa sổ/giá), cache đĩa 24h.
+	// 起sau台 goroutine từ OpenRouter 刷新model元dữ liệu（窗口/价格），磁盘bộ đệm 24h.
 	modelreg.StartPricingRefresh(modelreg.DefaultRegistry(), bootstrap.DefaultConfigDir())
 
 	store := storepkg.NewStore(cfg.OutputDir)
@@ -90,32 +89,41 @@ func New(cfg bootstrap.Config, bundle assets.Bundle) (*Host, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create models: %w", err)
 	}
-	slog.Info("mô hình sẵn sàng", "module", "boot", "summary", models.Summary())
+	slog.Info("model就绪", "module", "boot", "summary", models.Summary())
 
 	usage := NewUsageTracker(models, store)
-	// Ưu tiên đọc meta/usage.json; các trường hợp sau sẽ dùng sessions/*.jsonl hồi_fill một lần:
-	//   - Tệp không tồn tại (lần đầu nâng cấp lên phiên bản có lưu trữ)
-	//   - Phiên bản schema không khớp (sau nâng cấp tương lai sẽ bỏ định dạng cũ)
-	//   - Tệp tồn tại nhưng hỏng / lỗi IO (không để dữ liệu xấu khiến tổng tích lũy vĩnh viễn bằng 0)
-	// Hồi_fill xong lập tức SaveNow, cố kết quả, lần khởi động sau Load trúng ngay.
+	// 优先读 meta/usage.json;以下情况都走 sessions/*.jsonl 一次性回填:
+	//   - tệpkhông存在（首次nâng cấp到带持久化版本）
+	//   - schema 版本khôngkhớp（chưa来nâng cấpsau丢弃旧格式）
+	//   - tệp存在但损坏 / IO lỗi（không能让坏dữ liệu让累计永久归零）
+	// 回填完立即 SaveNow，把kết quả固化下来，下次khởi động直接 Load 命trong.
 	loaded, loadErr := usage.LoadFromStore()
 	if loadErr != nil {
-		slog.Warn("tải usage thất bại, sẽ thử hồi_fill từ sessions", "module", "usage", "err", loadErr)
+		slog.Warn("usage tải失败，sẽ尝试từ sessions 回填", "module", "usage", "err", loadErr)
 	}
 	if !loaded {
 		if n, err := usage.ReplaySessions(cfg.OutputDir); err != nil {
-			slog.Warn("usage replay thất bại", "module", "usage", "err", err)
+			slog.Warn("usage replay 失败", "module", "usage", "err", err)
 		} else if n > 0 {
-			slog.Info("usage hồi_fill từ session hoàn thành", "module", "usage", "messages", n)
+			slog.Info("usage từ session 回填hoàn thành", "module", "usage", "messages", n)
 			if err := usage.SaveNow(); err != nil {
-				slog.Warn("lưu usage thất bại sau hồi_fill", "module", "usage", "err", err)
+				slog.Warn("usage 回填saulưu失败", "module", "usage", "err", err)
 			}
 		}
 	}
 	usageCtx, usageCancel := context.WithCancel(context.Background())
 	usage.StartAutoSave(usageCtx)
 
-	coordinator, askUser, restore, coordinatorCtxMgr, applyThinking := agents.BuildCoordinator(cfg, store, models, bundle, usage.Record)
+	var router *flow.Dispatcher
+	var budget *BudgetSentinel
+	coordinator, askUser, restore, coordinatorCtxMgr, applyThinking := agents.BuildCoordinator(cfg, store, models, bundle, usage.Record, func(string) {
+		if budget != nil && budget.HandleBoundary() {
+			return
+		}
+		if router != nil {
+			router.Dispatch()
+		}
+	})
 	store.Signals.ClearStaleSignals()
 
 	h := &Host{
@@ -139,51 +147,52 @@ func New(cfg bootstrap.Config, bundle assets.Bundle) (*Host, error) {
 	if cfg.Notify.IsEnabled() {
 		h.notifier = notify.New(cfg.Notify.Command, cfg.Notify.Events)
 	}
-	// Đăng ký lính gác ngân sách phải trước Dispatcher: cùng một sự kiện ranh giới sub-agent, Abort và FollowUp
-	// cạnh tranh, Sentinel đặt Abort trước khiến phân phối của Dispatcher tự nhiên trượt, tầng định tuyến không nhận ngân sách.
+	// 预算哨兵订阅子代理边界sự kiệnthực thi停机;Dispatcher 由công cụthực thi链đồng bộkích hoạt，
+	// không再通过sự kiện订阅抢占下一轮model调用.
 	if sentinel := NewBudgetSentinel(cfg.Budget,
 		func() float64 { c, _, _, _, _ := usage.Totals(); return c },
 		func(reason string) { h.abortWithEvent(reason, "error") },
 		func(level, summary string) {
 			h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: summary, Level: level})
-			h.notifier.Send(notify.Notification{Kind: "budget", Level: level, Title: "ainovel: ngân sách", Body: summary})
+			h.notifier.Send(notify.Notification{Kind: "budget", Level: level, Title: "ainovel: 预算", Body: summary})
 		},
 	); sentinel != nil {
 		h.budget = sentinel
+		budget = sentinel
 		usage.SetOnCost(sentinel.OnCost)
 		h.budgetDetach = coordinator.Subscribe(sentinel.HandleEvent)
-		// Cảnh báo vùng mù tính phí: mô hình không báo usage thì chi phí luôn 0, ngân sách không bao giờ kích hoạt — cầu chì chưa nối phải báo người.
+		// 计费盲区告警:modelkhông报 usage 时成本恒 0，预算永khôngkích hoạt——保险丝没接上phải喊人.
 		usage.SetOnMissingUsage(func() {
-			const blind = "vùng mù ngân sách: mô hình không trả về dữ liệu usage, thống kê chi phí bằng 0, giới hạn ngân sách không kích hoạt (mô hình tùy chỉnh vui lòng xác nhận giá trong registry hoặc include_usage upstream)"
+			const blind = "预算盲区: modelchưatrả về usage dữ liệu，成本统计为 0，预算上限không会kích hoạt（自定义model请确认注册表价格或上游 include_usage）"
 			h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: blind, Level: "warn"})
-			h.notifier.Send(notify.Notification{Kind: "budget", Level: "warn", Title: "ainovel: ngân sách", Body: blind})
+			h.notifier.Send(notify.Notification{Kind: "budget", Level: "warn", Title: "ainovel: 预算", Body: blind})
 		})
 	}
 	h.router = flow.NewDispatcher(coordinator, store)
-	// Cảnh báo lệnh lặp: thuần telemetry, khi treo máy "mô hình có thể đang quay tại chỗ" đáng báo người xem.
-	// Luồng sự kiện và notify phát thành cặp — notify chỉ là bản sao ngoại màn của sự kiện nội màn (kiến trúc §2.3).
+	router = h.router
+	// lặp lại指令告警:纯 telemetry，挂机时"model可能在原地打转"值得喊人看一眼.
+	// sự kiện流với notify 成对发出——notify 只是屏内sự kiện离屏副本（架构 §2.3）.
 	h.router.SetOnRepeat(func(agent, task string, n int) {
-		body := fmt.Sprintf("Cùng một lệnh đã được ban hành lần thứ %d (%s): %s", n, agent, task)
-		h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "lệnh lặp: " + body, Level: "warn"})
-		h.notifier.Send(notify.Notification{Kind: "repeat", Level: "warn", Title: "ainovel: lệnh lặp", Body: body})
+		body := fmt.Sprintf("同一指令đã第 %d 次下达（%s）:%s", n, agent, task)
+		h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "指令lặp lại: " + body, Level: "warn"})
+		h.notifier.Send(notify.Notification{Kind: "repeat", Level: "warn", Title: "ainovel: 指令lặp lại", Body: body})
 	})
-	h.routerDetach = h.router.Attach()
 
 	if err := store.RunMeta.Init(cfg.Style, cfg.Provider, cfg.ModelName); err != nil {
-		slog.Error("khởi tạo metadata chạy thất bại", "module", "boot", "err", err)
+		slog.Error("初始化运行元信息失败", "module", "boot", "err", err)
 	}
 
 	return h, nil
 }
 
-// ── Vòng đời ──
+// ── 生命周期 ──
 
-// Start chế độ mới: khởi tạo tiến độ và khởi động vòng lặp dài coordinator.
+// Start 新建模式:初始化进度并khởi động coordinator 长vòng lặp.
 func (h *Host) Start(prompt string) error {
 	return h.StartPrepared(BuildStartPrompt(prompt))
 }
 
-// StartPrepared sử dụng prompt khởi động đã biên soạn hoàn chỉnh để bắt đầu sáng tác.
+// StartPrepared 使用đãđiều phốihoàn thànhkhởi động prompt bắt đầu创作.
 func (h *Host) StartPrepared(promptText string) error {
 	h.mu.Lock()
 	if h.lifecycle == lifecycleRunning {
@@ -192,7 +201,7 @@ func (h *Host) StartPrepared(promptText string) error {
 	}
 	if h.cocreating {
 		h.mu.Unlock()
-		return fmt.Errorf("đồng sáng tạo giai đoạn đang diễn ra, vui lòng kết thúc đồng sáng tạo trước")
+		return fmt.Errorf("阶段共创进行trong，请先kết thúc共创")
 	}
 	h.mu.Unlock()
 
@@ -210,17 +219,17 @@ func (h *Host) StartPrepared(promptText string) error {
 		return fmt.Errorf("init progress: %w", err)
 	}
 
-	slog.Info("bắt đầu sáng tác", "module", "host", "prompt_len", len(promptText))
-	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "bắt đầu sáng tác", Level: "info"})
+	slog.Info("bắt đầu创作", "module", "host", "prompt_len", len(promptText))
+	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "bắt đầu创作", Level: "info"})
 	h.observer.setAborting(false)
-	// Trước tiên đặt lại theo dõi lặp và bật định tuyến, rồi khởi động Prompt, tránh sự kiện vòng đầu đến trước Enable
+	// 先重置lặp lại追踪并启用路由，再khởi động Prompt，避免首轮sự kiện先于 Enable 抵达
 	h.router.ResetRepeat()
 	h.router.Enable()
 	if err := h.coordinator.Prompt(context.Background(), promptText); err != nil {
 		return fmt.Errorf("prompt: %w", err)
 	}
-	// Chủ động phân phối lệnh đầu tiên: nếu đã vào giai đoạn viết (Phase=Writing), Host ban hành ngay;
-	// Giai đoạn quy hoạch Route trả nil, không tác dụng phụ.
+	// 主动派发一次首条指令:若đã进入写作阶段（Phase=Writing），Host 立即下达;
+	// 规划阶段 Route trả về nil，không có副作用.
 	h.router.Dispatch()
 
 	h.mu.Lock()
@@ -230,7 +239,7 @@ func (h *Host) StartPrepared(promptText string) error {
 	return nil
 }
 
-// Resume chế độ phục hồi: từ checkpoint + progress tạo resume prompt và khởi động.
+// Resume khôi phục模式:từ checkpoint + progress 生成 resume prompt 并khởi động.
 func (h *Host) Resume() (string, error) {
 	h.mu.Lock()
 	if h.lifecycle == lifecycleRunning {
@@ -239,7 +248,7 @@ func (h *Host) Resume() (string, error) {
 	}
 	if h.cocreating {
 		h.mu.Unlock()
-		return "", fmt.Errorf("đồng sáng tạo giai đoạn đang diễn ra, vui lòng kết thúc đồng sáng tạo trước")
+		return "", fmt.Errorf("阶段共创进行trong，请先kết thúc共创")
 	}
 	h.mu.Unlock()
 
@@ -248,17 +257,17 @@ func (h *Host) Resume() (string, error) {
 		return "", err
 	}
 	if label == "" {
-		return "", nil // chế độ mới, không phục hồi
+		return "", nil // 新建模式，không cókhôi phục
 	}
 	if err := h.budget.Refuse(); err != nil {
 		return "", err
 	}
 
-	slog.Info("phục hồi sáng tác", "module", "host", "label", label)
-	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "phục hồi sáng tác: " + label, Level: "info"})
+	slog.Info("khôi phục创作", "module", "host", "label", label)
+	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "khôi phục创作: " + label, Level: "info"})
 	for _, w := range h.store.CheckConsistency() {
-		slog.Warn("cảnh báo nhất quán", "module", "host", "detail", w)
-		h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "cảnh báo nhất quán: " + w, Level: "warn"})
+		slog.Warn("一致性告警", "module", "host", "detail", w)
+		h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "一致性告警: " + w, Level: "warn"})
 	}
 	h.refreshWriterRestore()
 	h.observer.setAborting(false)
@@ -267,7 +276,7 @@ func (h *Host) Resume() (string, error) {
 	if err := h.coordinator.Prompt(context.Background(), prompt); err != nil {
 		return "", fmt.Errorf("resume prompt: %w", err)
 	}
-	// Chủ động phân phối lệnh đầu tiên, tránh Coordinator chỉ trả văn bản cho resume prompt và StopGuard chặn lặp lại.
+	// 主动派发一次首条指令，避免 Coordinator 对khôi phục prompt 只回文字而 StopGuard 反复chặn.
 	h.router.Dispatch()
 
 	h.mu.Lock()
@@ -277,15 +286,15 @@ func (h *Host) Resume() (string, error) {
 	return label, nil
 }
 
-// interventionMsg đóng gói văn bản người dùng thành tin nhắn can thiệp Coordinator có thể nhận diện.
-// Steer và Continue dùng chung framing: lệnh người dùng từ cả hai đầu vào đều mang tiền tố `[can thiệp người dùng]`,
-// mới kích hoạt ổn định phân loại can thiệp của coordinator.md. Nếu không, văn bản trần của Continue sẽ vượt qua quy tắc định tuyến,
-// Coordinator mất neo phân loại và sai lệch điều phối sub-agent (từng dẫn đến "sửa chuong đã viết" bị phân cho writer va chạm bảo vệ edit_chapter).
+// interventionMsg 把用户văn bản包装成 Coordinator 可识别干预消息.
+// Steer với Continue 共用同一 framing:两条入口用户指令都带 `[用户干预]` trước缀，
+// 才能稳定kích hoạt coordinator.md 干预分类.否则 Continue 裸văn bản会绕过路由规则，
+// Coordinator 失去分类锚点而误派子代理（曾导致"改đã写chương"được派给 writer 撞 edit_chapter 守卫）.
 func interventionMsg(text string) agentcore.Message {
-	return agentcore.UserMsg("[can thiệp người dùng] " + text)
+	return agentcore.UserMsg("[用户干预] " + text)
 }
 
-// Continue tiếp tục với prompt chỉ định. Gọi khi người dùng nhập vào ô nhập sau khi dừng.
+// Continue 用指定 prompt 继续.停机sau用户在nhập框nhập时调用.
 func (h *Host) Continue(text string) error {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -294,18 +303,18 @@ func (h *Host) Continue(text string) error {
 	h.mu.Lock()
 	if h.cocreating {
 		h.mu.Unlock()
-		return fmt.Errorf("đồng sáng tạo giai đoạn đang diễn ra, vui lòng kết thúc đồng sáng tạo trước")
+		return fmt.Errorf("阶段共创进行trong，请先kết thúc共创")
 	}
 	running := h.lifecycle == lifecycleRunning
 	h.mu.Unlock()
 
-	h.emitEvent(Event{Time: time.Now(), Category: "USER", Summary: "[tiếp tục] " + text, Level: "info"})
+	h.emitEvent(Event{Time: time.Now(), Category: "USER", Summary: "[继续] " + text, Level: "info"})
 
 	if running {
 		h.coordinator.FollowUp(interventionMsg(text))
 		return nil
 	}
-	// Sau khi dừng → chèn và tự phục hồi (phục hồi run cũng bị ràng buộc trước ngân sách)
+	// 停机sau → 注入并自动khôi phục（khôi phục run 也受预算tiên quyết约束）
 	if err := h.budget.Refuse(); err != nil {
 		return err
 	}
@@ -322,33 +331,33 @@ func (h *Host) Continue(text string) error {
 	return nil
 }
 
-// Steer gửi can thiệp người dùng.
+// Steer nộp用户干预.
 func (h *Host) Steer(text string) {
 	h.mu.Lock()
 	running := h.lifecycle == lifecycleRunning
 	h.mu.Unlock()
 
-	h.emitEvent(Event{Time: time.Now(), Category: "USER", Summary: "[can thiệp người dùng] " + text, Level: "info"})
+	h.emitEvent(Event{Time: time.Now(), Category: "USER", Summary: "[用户干预] " + text, Level: "info"})
 
 	msg := interventionMsg(text)
 	if running {
 		if _, err := h.coordinator.Inject(msg); err != nil {
-			slog.Error("steer inject thất bại", "module", "host", "err", err)
+			slog.Error("steer inject 失败", "module", "host", "err", err)
 		}
 		return
 	}
-	// Dừng máy: lưu trữ cho lần khởi động tiếp theo + phản hồi trạng thái hệ thống ("đã lưu" là gợi ý hệ thống ngoài sự kiện USER)
+	// 停机:持久化待下次khởi động + 反馈系统trạng thái（"đãlưu"是 USER sự kiện之外系统gợi ý）
 	_ = h.store.RunMeta.SetPendingSteer(text)
-	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "can thiệp đã lưu, sẽ hiệu lực khi khởi động lần sau", Level: "info"})
+	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "干预đãlưu，下次khởi động时生效", Level: "info"})
 }
 
-// Abort tạm dừng coordinator hiện tại.
+// Abort tạm dừnghiện tại coordinator.
 func (h *Host) Abort() bool {
-	return h.abortWithEvent("người dùng tạm dừng sáng tác hiện tại", "warn")
+	return h.abortWithEvent("用户手动tạm dừnghiện tại创作", "warn")
 }
 
-// abortWithEvent thực hiện tạm dừng với sự kiện nguyên nhân chỉ định. Dừng ngân sách và tạm dừng thủ công dùng chung cơ chế dừng,
-// chỉ khác văn bản sự kiện (dừng ngân sách = lệnh Abort người dùng đã ký trước, ngữ nghĩa tương đương tạm dừng thủ công).
+// abortWithEvent 以指定原因sự kiệnthực thitạm dừng.预算停机với手动tạm dừng共用同一停机机制，
+// 仅sự kiện文案không同（预算停机=用户预先签署 Abort 指令，语义等同手动tạm dừng）.
 func (h *Host) abortWithEvent(summary, level string) bool {
 	h.mu.Lock()
 	running := h.lifecycle == lifecycleRunning
@@ -359,27 +368,23 @@ func (h *Host) abortWithEvent(summary, level string) bool {
 	if !running {
 		return false
 	}
-	// Đặt cờ phải trước coordinator.Abort: cancel truyền sẽ lập tức gây sự kiện stream init / subagent
-	// thất bại, observer dùng cờ này nhận diện là nhiễu abort phát sinh và triệt tiêu.
+	// 置位phải在 coordinator.Abort 之trước:cancel 传播会立刻引发 stream init / subagent
+	// 失败sự kiện，observer 凭此标志识别为 abort 衍生噪声并抑制.
 	h.observer.setAborting(true)
 	h.coordinator.Abort()
 	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: summary, Level: level})
 	return true
 }
 
-// Close chấm dứt coordinator và đóng kênh sự kiện.
+// Close dừng coordinator 并đóngsự kiện通道.
 //
-// Ngữ nghĩa lưu trữ Usage: trước hủy autoSaveLoop (nó tự flush trạng thái dirty lần cuối),
-// rồi bổ sung một lần SaveNow đồng bộ kết thúc. Khoảng trống đã biết: sau AbortSilent nếu vẫn có LLM
-// đang gọi về, OnMessage → Record được kích hoạt sẽ cập nhật bộ nhớ nhưng**sẽ không được lưu trữ**. Phần
-// "vài trăm token cuối" bị mất này sẽ được session jsonl replay tự động bổ hồi khi khởi động lần sau.
+// Usage 持久化语义:先取消 autoSaveLoop（它自行 flush 最sau一次 dirty trạng thái），
+// 再补一次đồng bộ SaveNow 收尾.đã知缺口:AbortSilent 之sau若仍有 in-flight LLM
+// 调用回来，kích hoạt OnMessage → Record 会cập nhật内存但**không会được持久化**.这部分
+// "最末几百 token" 丢失在下次khởi động时会由 session jsonl replay 自动补回.
 func (h *Host) Close() {
 	h.observer.setAborting(true)
 	h.coordinator.AbortSilent()
-	if h.routerDetach != nil {
-		h.routerDetach()
-		h.routerDetach = nil
-	}
 	if h.budgetDetach != nil {
 		h.budgetDetach()
 		h.budgetDetach = nil
@@ -389,7 +394,7 @@ func (h *Host) Close() {
 		h.usageCancel = nil
 	}
 	if err := h.usage.SaveNow(); err != nil {
-		slog.Warn("usage thất bại ghi đĩa trước thoát", "module", "usage", "err", err)
+		slog.Warn("usage 退出trướcghi xuống失败", "module", "usage", "err", err)
 	}
 	h.closeOnce.Do(func() {
 		close(h.done)
@@ -398,14 +403,14 @@ func (h *Host) Close() {
 	})
 }
 
-// waitDone chờ coordinator dừng và phát sự kiện trạng thái cuối.
+// waitDone chờ coordinator 停机đồng thời布终态sự kiện.
 //
-// Không tự tiếp tục. Run kết thúc = Host vào trạng thái cuối:
-//   - Phase=Complete  → đánh dấu completed, phát sự kiện "sáng tác hoàn thành"
-//   - Khác            → đánh dấu idle, phát sự kiện "Coordinator dừng"
+// không做任何续跑.Run kết thúc = Host 进入终态:
+//   - Phase=Complete  → 标记 completed，发"创作hoàn thành"sự kiện
+//   - 其它            → 标记 idle，发"Coordinator dừng"sự kiện
 //
-// Người dùng muốn tiếp tục sáng tác chỉ có hai đường: Continue thủ công (chèn khi dừng) hoặc khởi động lại tiến trình đi Resume.
-// Xem docs/architecture.md §13.3, §8.3.
+// 用户要继续创作只有两条đường dẫn:手动 Continue（停机注入）或重启进程走 Resume.
+// 见 docs/architecture.md §13.3,§8.3.
 func (h *Host) waitDone() {
 	h.coordinator.WaitForIdle()
 	h.observer.finalize()
@@ -414,12 +419,12 @@ func (h *Host) waitDone() {
 	progress, _ := h.store.Progress.Load()
 	if progress != nil && progress.Phase == domain.PhaseComplete {
 		h.lifecycle = lifecycleCompleted
-		summary := fmt.Sprintf("sáng tác hoàn thành: %d chuong %d chữ", len(progress.CompletedChapters), progress.TotalWordCount)
+		summary := fmt.Sprintf("创作hoàn thành: %d 章 %d 字", len(progress.CompletedChapters), progress.TotalWordCount)
 		h.mu.Unlock()
 		slog.Info(summary, "module", "host")
 		h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: summary, Level: "success"})
 		h.notifier.Send(notify.Notification{
-			Kind: "run_end", Level: "info", Title: "ainovel: sáng tác hoàn thành",
+			Kind: "run_end", Level: "info", Title: "ainovel: 创作hoàn thành",
 			Body: h.runEndBody(progress.NovelName, summary),
 		})
 	} else {
@@ -435,11 +440,11 @@ func (h *Host) waitDone() {
 		}
 		h.mu.Unlock()
 		if wasRunning {
-			summary := fmt.Sprintf("Coordinator dừng (đã hoàn thành %d chuong)", completed)
+			summary := fmt.Sprintf("Coordinator dừng (đãhoàn thành %d 章)", completed)
 			slog.Warn(summary, "module", "host")
 			h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: summary, Level: "warn"})
 			h.notifier.Send(notify.Notification{
-				Kind: "run_end", Level: "warn", Title: "ainovel: sáng tác dừng",
+				Kind: "run_end", Level: "warn", Title: "ainovel: 创作dừng",
 				Body: h.runEndBody(name, summary),
 			})
 		}
@@ -451,22 +456,22 @@ func (h *Host) waitDone() {
 	}
 }
 
-// runEndBody đóng gói nội dung thông báo run_end: tên truyện + tóm tắt tiến độ + chi phí tích lũy.
+// runEndBody 组装 run_end 通知正文:书名 + 进度tóm tắt + 累计花费.
 func (h *Host) runEndBody(novelName, summary string) string {
 	if name := strings.TrimSpace(novelName); name != "" {
-		summary = "«" + name + "»" + summary
+		summary = "" + name + "" + summary
 	}
 	cost, _, _, _, _ := h.usage.Totals()
 	if cost > 0 {
-		summary += fmt.Sprintf(" · chi phí $%.2f", cost)
+		summary += fmt.Sprintf(" · 花费 $%.2f", cost)
 	}
 	return summary
 }
 
-// ── Kênh ──
+// ── 通道 ──
 
-// StreamClearSentinel gửi đơn qua streamCh để ám chỉ "xóa sạch round streaming hiện tại".
-// Không dùng kênh clearCh riêng — kênh kép vô trình tự khiến header ✻ thường rơi xuống cuối round trước.
+// StreamClearSentinel 通过 streamCh 单条gửi以示意"清空hiện tại流式 round".
+// không再用独立 clearCh —— 双通道không có序导致 ✻ header 时常落到上一个 round 末尾.
 const StreamClearSentinel = "\x00\x00CLEAR\x00\x00"
 
 func (h *Host) Events() <-chan Event        { return h.events }
@@ -475,13 +480,13 @@ func (h *Host) Done() <-chan struct{}       { return h.done }
 func (h *Host) Dir() string                 { return h.store.Dir() }
 func (h *Host) AskUser() *tools.AskUserTool { return h.askUser }
 
-// ── Phát sự kiện ──
+// ── sự kiện发射 ──
 
 func (h *Host) emitEvent(ev Event) {
 	defer func() { recover() }()
-	// Đầu vào slog duy nhất cho mọi sự kiện. Sự kiện agentcore do observer dịch và sự kiện
-	// SYSTEM do Host tự phát (Start/Abort/Resume…) đều ghi nhật ký tại đây, tránh ESC abort và
-	// chấm dứt bên ngoài không thể phân biệt trên tui.log.
+	// 所有sự kiện唯一 slog 入口.observer 翻译 agentcore sự kiện和 Host 自发
+	// SYSTEM sự kiện（Start/Abort/Resume…）都在这里落nhật ký，避免 ESC abort vớibên ngoài
+	// dừng在 tui.log 上không có法区分.
 	if ev.Summary != "" || ev.Detail != "" {
 		level := slog.LevelInfo
 		switch ev.Level {
@@ -490,7 +495,7 @@ func (h *Host) emitEvent(ev Event) {
 		case "error":
 			level = slog.LevelError
 		}
-		// Nhật ký ghi Detail đầy đủ (dùng kiểm tra, không cắt); Detail rỗng mới lùi về Summary.
+		// nhật ký记完整 Detail（排查用，không截断）;Detail 为空才quay lại到 Summary.
 		msg := ev.Detail
 		if msg == "" {
 			msg = ev.Summary
@@ -532,11 +537,11 @@ func (h *Host) emitDelta(delta string) {
 }
 
 func (h *Host) emitClear() {
-	// Đi "sentinel" qua streamCh, đảm bảo với emitDelta trong cùng một kênh gửi tuần tự đến TUI.
+	// 通过 streamCh 走"sentinel"，保证với emitDelta 在同一条通道里有序送达 TUI.
 	h.emitDelta(StreamClearSentinel)
 }
 
-// ── Snapshot (tổng hợp trạng thái TUI) ──
+// ── Snapshot (TUI trạng thái聚合) ──
 
 func (h *Host) Snapshot() UISnapshot {
 	h.mu.Lock()
@@ -544,7 +549,7 @@ func (h *Host) Snapshot() UISnapshot {
 	provider, model, _ := h.models.CurrentSelection("default")
 	h.mu.Unlock()
 
-	// Giải động cửa sổ ngữ cảnh của mô hình hiện tại, sau khi /model chuyển lần Snapshot tiếp theo tự phản ánh
+	// 动态解析hiện tạimodel上下文窗口，/model 切换sau下一次 Snapshot 自动反映
 	modelWindow, _ := h.cfg.ResolveContextWindow(model)
 	cost, tokIn, tokOut, cacheRead, cacheWrite := h.usage.Totals()
 	saved := h.usage.SavedUSD()
@@ -619,7 +624,7 @@ func (h *Host) Snapshot() UISnapshot {
 		snap.RewriteReason = progress.RewriteReason
 		snap.Layered = progress.Layered
 		if progress.CurrentVolume > 0 {
-			snap.CurrentVolumeArc = fmt.Sprintf("Tap%d·Chuoi%d", progress.CurrentVolume, progress.CurrentArc)
+			snap.CurrentVolumeArc = fmt.Sprintf("第%d卷·第%d弧", progress.CurrentVolume, progress.CurrentArc)
 		}
 	}
 	if snap.NovelName == "" {
@@ -635,7 +640,7 @@ func (h *Host) Snapshot() UISnapshot {
 	h.fillContextStatus(&snap)
 	snap.StatusLabel = deriveStatusLabel(snap)
 
-	// Nhãn phục hồi
+	// khôi phục标签
 	if _, label, err := buildResumePrompt(h.store); err == nil && label != "" {
 		snap.RecoveryLabel = label
 	}
@@ -645,7 +650,7 @@ func (h *Host) Snapshot() UISnapshot {
 	return snap
 }
 
-// fillContextStatus điền thông tin sức khỏe ngữ cảnh Coordinator.
+// fillContextStatus 填充 Coordinator 上下文健康度信息.
 func (h *Host) fillContextStatus(snap *UISnapshot) {
 	if h.coordinator == nil {
 		return
@@ -676,7 +681,7 @@ func (h *Host) fillContextStatus(snap *UISnapshot) {
 	}
 }
 
-// fillDetails điền khu vực chi tiết: bối cảnh, nhan vat, commit/review/tóm tắt gần đây.
+// fillDetails 填充详情区:设定,nhân vật,最近 commit/review/tóm tắt.
 func (h *Host) fillDetails(snap *UISnapshot, progress *domain.Progress) {
 	if premise, _ := h.store.Outline.LoadPremise(); premise != "" {
 		snap.Premise = truncate(premise, 80)
@@ -706,7 +711,7 @@ func (h *Host) fillDetails(snap *UISnapshot, progress *domain.Progress) {
 		for _, c := range chars {
 			label := c.Name
 			if c.Role != "" {
-				label += " (" + c.Role + ")"
+				label += "（" + c.Role + "）"
 			}
 			snap.Characters = append(snap.Characters, label)
 		}
@@ -717,7 +722,7 @@ func (h *Host) fillDetails(snap *UISnapshot, progress *domain.Progress) {
 		for _, e := range recent {
 			label := e.Name
 			if e.BriefRole != "" {
-				label += " (" + e.BriefRole + ")"
+				label += "（" + e.BriefRole + "）"
 			}
 			snap.RecentSupporting = append(snap.RecentSupporting, label)
 		}
@@ -725,16 +730,16 @@ func (h *Host) fillDetails(snap *UISnapshot, progress *domain.Progress) {
 	if progress != nil && len(progress.CompletedChapters) > 0 {
 		lastCh := progress.CompletedChapters[len(progress.CompletedChapters)-1]
 		wc := progress.ChapterWordCounts[lastCh]
-		snap.LastCommitSummary = fmt.Sprintf("Chuong%d %d chữ", lastCh, wc)
+		snap.LastCommitSummary = fmt.Sprintf("第%d章 %d字", lastCh, wc)
 	}
 	currentCh := 1
 	if progress != nil && len(progress.CompletedChapters) > 0 {
 		currentCh = progress.CompletedChapters[len(progress.CompletedChapters)-1]
 	}
 	if review, err := h.store.World.LoadLastReview(currentCh); err == nil && review != nil {
-		snap.LastReviewSummary = fmt.Sprintf("verdict=%s %d vấn đề", review.Verdict, len(review.Issues))
+		snap.LastReviewSummary = fmt.Sprintf("verdict=%s %d个问题", review.Verdict, len(review.Issues))
 		if len(review.AffectedChapters) > 0 {
-			snap.LastReviewSummary += fmt.Sprintf(" ảnh hưởng %v", review.AffectedChapters)
+			snap.LastReviewSummary += fmt.Sprintf(" 影响%v", review.AffectedChapters)
 		}
 	}
 	if cp := h.store.Checkpoints.LatestGlobal(); cp != nil {
@@ -745,7 +750,7 @@ func (h *Host) fillDetails(snap *UISnapshot, progress *domain.Progress) {
 			ch := progress.CompletedChapters[i]
 			if summary, err := h.store.Summaries.LoadSummary(ch); err == nil && summary != nil {
 				snap.RecentSummaries = append(snap.RecentSummaries,
-					fmt.Sprintf("Chuong%d: %s", ch, truncate(summary.Summary, 50)))
+					fmt.Sprintf("第%d章: %s", ch, truncate(summary.Summary, 50)))
 			}
 		}
 	}
@@ -766,7 +771,7 @@ func deriveStatusLabel(s UISnapshot) string {
 	}
 }
 
-// ── Quản lý mô hình ──
+// ── model管理 ──
 
 func (h *Host) ConfiguredProviders() []string {
 	h.mu.Lock()
@@ -810,12 +815,14 @@ func (h *Host) SwitchModel(role, provider, model string) error {
 		rc.Model = model
 		h.cfg.Roles[role] = rc
 	}
+	h.normalizeThinkingLocked(role)
 	if path := bootstrap.DefaultConfigPath(); path != "" {
 		if err := bootstrap.SaveConfig(path, h.cfg); err != nil {
-			slog.Warn("lưu cấu hình thất bại", "module", "host", "err", err)
+			slog.Warn("lưucấu hình失败", "module", "host", "err", err)
 		}
 	}
-	// Khi chuyển sang mô hình chưa đăng ký, in một cảnh báo warn, nhắc người dùng đã dùng 128k dự phòng — truyện dài dễ bị nén sớm.
+	h.applyThinkingLocked(role)
+	// 切到chưa登记model时打一行 warn，gợi ý用户走了 128k phòng hờ——长篇容易được提trước压缩.
 	logRole := role
 	if logRole == "" {
 		logRole = "default"
@@ -823,24 +830,24 @@ func (h *Host) SwitchModel(role, provider, model string) error {
 	window, source := h.cfg.ResolveContextWindow(model)
 	bootstrap.LogContextWindowChoice(logRole, model, window, source)
 
-	// Khi chuyển sang default/coordinator, liên động cửa sổ và reserve của coordinator engine.
-	// writer/architect/editor đi qua ContextManagerFactory tự tái tạo theo mô hình mới, không cần liên động.
-	// Không liên động sẽ dẫn đến: khi chuyển 1M→128k coordinator engine vẫn tính threshold theo 1M,
-	// message tích lũy vượt 128k thì API báo lỗi; khi chuyển 128k→1M thì ngưỡng bị ghim ở 96k, lãng phí ngữ cảnh dài.
+	// 切到 default/coordinator 时，联动 coordinator engine 窗口với reserve.
+	// writer/architect/editor 走 ContextManagerFactory 自动按新model重建，khôngcần联动.
+	// không联动会导致:1M→128k 切换时 coordinator engine 仍按 1M 算 threshold，
+	// 累积 messages 超过 128k 就 API 报错;128k→1M 时阈值được钉在 96k，浪费长上下文.
 	//
-	// Quan trọng: phải dùng models.CurrentSelection("coordinator") lấy mô hình "coordinator thực tế sử dụng"
-	// tính cửa sổ — thay vì trực tiếp dùng model mục tiêu chuyển. Khi người dùng cấu hình roles.coordinator mô hình riêng,
-	// chuyển default không ảnh hưởng mô hình thực tế của coordinator; dùng cửa sổ mục tiêu chuyển SetContextWindow sẽ sai
-	// điều chỉnh ngưỡng coordinator đến giá trị không liên quan (ví dụ: default chuyển mô hình 1M sẽ kéo ngưỡng
-	// coordinator engine 200k lên 891k, viết vượt 200k trực tiếp nổ API).
+	// 关键:phải用 models.CurrentSelection("coordinator") 拿"coordinator 实际使用"model
+	// 算窗口——而không是直接用切换目标 model.当用户配了 roles.coordinator 单独model时，
+	// 切 default không影响 coordinator 实际model;用切换目标窗口去 SetContextWindow 会错
+	// 把 coordinator 阈值调到không相干值（例:default 切 1M model时把 200k  coordinator
+	// engine 阈值拉到 891k，写超 200k 直接爆 API）.
 	if h.coordinatorCtxMgr != nil && (role == "" || role == "default" || role == "coordinator") {
 		_, coordinatorModel, _ := h.models.CurrentSelection("coordinator")
 		coordinatorWindow, coordSource := h.cfg.ResolveContextWindow(coordinatorModel)
 		h.coordinator.SetContextWindow(coordinatorWindow)
 		h.coordinatorCtxMgr.SetContextWindow(coordinatorWindow)
 		h.coordinatorCtxMgr.SetReserveTokens(bootstrap.CompactReserveTokens(coordinatorWindow))
-		// Khi mô hình thực tế của coordinator khác với mục tiêu chuyển (người dùng chuyển default nhưng coordinator có role riêng),
-		// LogContextWindowChoice ở trên in cửa sổ của default, không nhất quán với giá trị thực tế hiệu lực; bổ sung một dòng.
+		// coordinator 实际modelvới切换目标không同（用户切 default 但 coordinator 有专属 role）时，
+		// 上面 LogContextWindowChoice 打是 default 窗口，với实际生效值không一致;补一行.
 		if coordinatorModel != model {
 			bootstrap.LogContextWindowChoice("coordinator", coordinatorModel, coordinatorWindow, coordSource)
 		}
@@ -849,25 +856,82 @@ func (h *Host) SwitchModel(role, provider, model string) error {
 	h.emitEvent(Event{
 		Time:     time.Now(),
 		Category: "SYSTEM",
-		Summary:  fmt.Sprintf("mô hình đã chuyển: %s → %s/%s", role, provider, model),
+		Summary:  fmt.Sprintf("modelđã切换:%s → %s/%s", role, provider, model),
 		Level:    "info",
 	})
 	return nil
 }
 
-// concreteThinkingRoles là các role cụ thể có thể áp dụng cường độ suy nghĩ (phù hợp với định tuyến agents.ApplyThinking).
-// Khi gọi default, theo từng role ResolveThinking áp dụng lại từng cái.
+// concreteThinkingRoles 是可应用思考强度具体nhân vật（với agents.ApplyThinking 路由一致）.
+// 调 default 时按各nhân vật ResolveThinking 逐个重新应用.
 var concreteThinkingRoles = []string{"coordinator", "architect", "writer", "editor"}
 
-// CurrentThinking trả về chuỗi gốc cường độ suy nghĩ đang hiệu lực của role (dùng cho bảng /model đồng bộ giá trị hiện tại).
+// CurrentThinking trả về某nhân vậthiện tại生效思考强度原始串（供 /model 面板đồng bộhiện tại值）.
 func (h *Host) CurrentThinking(role string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.cfg.ResolveThinking(strings.ToLower(strings.TrimSpace(role)))
 }
 
-// SetRoleThinking đặt cường độ suy nghĩ cho role (hoặc default): kiểm tra→lưu trữ→liên động live agent→sự kiện.
-// Cấu trúc phản chiếu SwitchModel; trực giao với lựa chọn mô hình, có thể điều chỉnh riêng. level rỗng = không ghi đè (kế thừa).
+func (h *Host) AvailableThinking(role string) []agentcore.ThinkingLevel {
+	h.mu.Lock()
+	model := h.models.ForRole(strings.ToLower(strings.TrimSpace(role)))
+	h.mu.Unlock()
+	return agents.AvailableThinkingForModel(model)
+}
+
+func (h *Host) normalizeThinkingLocked(role string) agentcore.ThinkingLevel {
+	role = strings.ToLower(strings.TrimSpace(role))
+	if role == "" || role == "default" {
+		parsed, _ := agents.ParseThinkingLevel(h.cfg.Thinking)
+		for _, r := range concreteThinkingRoles {
+			resolved, ok := agents.ResolveThinkingForModel(h.models.ForRole(r), parsed)
+			if !ok || resolved != parsed {
+				h.cfg.Thinking = string(resolved)
+				return resolved
+			}
+		}
+		h.cfg.Thinking = string(parsed)
+		return parsed
+	}
+
+	_, hasRoleThinking := h.cfg.Roles[role]
+	hasRoleThinking = hasRoleThinking && h.cfg.Roles[role].Thinking != ""
+	parsed, _ := agents.ParseThinkingLevel(h.cfg.ResolveThinking(role))
+	resolved, _ := agents.ResolveThinkingForModel(h.models.ForRole(role), parsed)
+	if !hasRoleThinking {
+		if resolved != parsed {
+			h.cfg.Thinking = string(resolved)
+		}
+		return resolved
+	}
+	if h.cfg.Roles == nil {
+		h.cfg.Roles = make(map[string]bootstrap.RoleConfig)
+	}
+	rc := h.cfg.Roles[role]
+	rc.Thinking = string(resolved)
+	h.cfg.Roles[role] = rc
+	return resolved
+}
+
+func (h *Host) applyThinkingLocked(role string) {
+	if h.thinkingApplier == nil {
+		return
+	}
+	role = strings.ToLower(strings.TrimSpace(role))
+	if role == "" || role == "default" {
+		for _, r := range concreteThinkingRoles {
+			lv, _ := agents.ParseThinkingLevel(h.cfg.ResolveThinking(r))
+			h.thinkingApplier(r, lv)
+		}
+		return
+	}
+	lv, _ := agents.ParseThinkingLevel(h.cfg.ResolveThinking(role))
+	h.thinkingApplier(role, lv)
+}
+
+// SetRoleThinking 设置某nhân vật（或 default）思考强度:校验→持久化→联动 live agent→sự kiện.
+// 镜像 SwitchModel cấu trúc;vớimodel选择正交，可单独调整.level 为空 = không覆盖（继承）.
 func (h *Host) SetRoleThinking(role, level string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -877,8 +941,17 @@ func (h *Host) SetRoleThinking(role, level string) error {
 		return err
 	}
 	role = strings.ToLower(strings.TrimSpace(role))
-
-	// Lưu trữ: role cụ thể ghi Roles[role].Thinking, default/"" ghi Thinking cấp gốc.
+	if role == "" || role == "default" {
+		for _, r := range concreteThinkingRoles {
+			if resolved, ok := agents.ResolveThinkingForModel(h.models.ForRole(r), parsed); !ok || resolved != parsed {
+				parsed = resolved
+				break
+			}
+		}
+	} else {
+		parsed, _ = agents.ResolveThinkingForModel(h.models.ForRole(role), parsed)
+	}
+	// 持久化:具体nhân vật写 Roles[role].Thinking，default/"" 写顶层 Thinking.
 	if role == "" || role == "default" {
 		h.cfg.Thinking = string(parsed)
 	} else {
@@ -891,22 +964,13 @@ func (h *Host) SetRoleThinking(role, level string) error {
 	}
 	if path := bootstrap.DefaultConfigPath(); path != "" {
 		if err := bootstrap.SaveConfig(path, h.cfg); err != nil {
-			slog.Warn("lưu cấu hình thất bại", "module", "host", "err", err)
+			slog.Warn("lưucấu hình失败", "module", "host", "err", err)
 		}
 	}
 
-	// Liên động live: role cụ thể áp dụng trực tiếp; default thì duyệt các role cụ thể theo ResolveThinking áp dụng lại
-	// (đã bị ghi đè cấp role thì giữ nguyên, chưa ghi đè thì nhận mặc định mới).
-	if h.thinkingApplier != nil {
-		if role == "" || role == "default" {
-			for _, r := range concreteThinkingRoles {
-				lv, _ := agents.ParseThinkingLevel(h.cfg.ResolveThinking(r))
-				h.thinkingApplier(r, lv)
-			}
-		} else {
-			h.thinkingApplier(role, parsed)
-		}
-	}
+	// 联动 live:具体nhân vật直接应用;default 则遍历各具体nhân vật按 ResolveThinking 重新应用
+	// （đãđượcnhân vật级覆盖保留自身，chưa覆盖吃上新mặc định）.
+	h.applyThinkingLocked(role)
 
 	logRole := role
 	if logRole == "" {
@@ -914,18 +978,18 @@ func (h *Host) SetRoleThinking(role, level string) error {
 	}
 	shown := string(parsed)
 	if shown == "" {
-		shown = "mặc định(kế thừa)"
+		shown = "mặc định(继承)"
 	}
 	h.emitEvent(Event{
 		Time:     time.Now(),
 		Category: "SYSTEM",
-		Summary:  fmt.Sprintf("cường độ suy nghĩ đã chuyển: %s → %s", logRole, shown),
+		Summary:  fmt.Sprintf("思考强度đã切换:%s → %s", logRole, shown),
 		Level:    "info",
 	})
 	return nil
 }
 
-// ── Phát lại sự kiện ──
+// ── sự kiện回放 ──
 
 func (h *Host) ReplayQueue(afterSeq int64) ([]domain.RuntimeQueueItem, error) {
 	if h.store == nil || h.store.Runtime == nil {
@@ -934,32 +998,30 @@ func (h *Host) ReplayQueue(afterSeq int64) ([]domain.RuntimeQueueItem, error) {
 	return h.store.Runtime.LoadQueueAfter(afterSeq)
 }
 
-// ── Đồng sáng tạo ──
+// ── 共创 ──
 
-// CoCreateStream đồng sáng tạo khởi động nguội: làm rõ nhu cầu từ đầu, tạo lệnh sáng tác cho cả cuốn sách.
+// CoCreateStream 冷khởi động共创:từ零澄清需求，产出整本书创作指令.
 func (h *Host) CoCreateStream(ctx context.Context, history []CoCreateMessage, onProgress func(kind, text string)) (CoCreateReply, error) {
 	return coCreateStream(ctx, h.models, h.store.Sessions, coCreateSystemPrompt, history, onProgress)
 }
 
-// StageCoCreateStream đồng sáng tạo giai đoạn: trên cơ sở nội dung đã viết, quy hoạch hướng tiếp theo.
-// Gợi ý hệ thống = prompt giai đoạn + tóm tắt trạng thái câu chuyện hiện tại, để trợ lý biết "đã viết gì".
+// StageCoCreateStream 阶段共创:在đã写内容cơ bản上规划tiếp theo方向.
+// 系统gợi ý = 阶段 prompt + hiện tạinên事trạng tháitóm tắt，让助手知道"đã经写了什么".
 func (h *Host) StageCoCreateStream(ctx context.Context, history []CoCreateMessage, onProgress func(kind, text string)) (CoCreateReply, error) {
 	return coCreateStream(ctx, h.models, h.store.Sessions, stageSystemPrompt(h.store), history, onProgress)
 }
 
-// stagePlanPrefix đóng gói "tóm tắt hướng tiếp theo" do đồng sáng tạo tạo ra thành một can thiệp quy hoạch giai đoạn, giao Coordinator phán định.
-// Chỉ dán đánh dấu sự thật [quy hoạch giai đoạn] + trình bày trung tính, không viết chết "cách triển khai" — định tuyến cụ thể (compass / architect /
-// save_directive) giao cho tiêu chí「quy hoạch giai đoạn」của coordinator.md, tránh với prompt tạo nguồn chân lý thứ hai,
-// cũng không chặn yêu cầu kiểu phong cách đi directive (giữ "phân loại phán định thuộc LLM"). Continue tiếp chồng tiền tố [can thiệp người dùng].
-const stagePlanPrefix = "[quy hoạch giai đoạn] Tôi tạm dừng sáng tác, cùng trợ lý đồng sáng tạo sắp xếp hướng tiếp theo dưới đây, vui lòng theo phân loại can thiệp của bạn phán định cách triển khai, rồi tiếp tục sáng tác. Hướng tiếp theo như sau:
+// stagePlanPrefix 把共创产出"tiếp theo方向 brief"包装成一条阶段规划干预，交 Coordinator 裁定.
+// 只贴 [阶段规划] 事实标记 + trong性陈述，không写死"怎么落地"——具体路由（compass / architect /
+// save_directive）交给 coordinator.md 「阶段规划」判据，避免với prompt 形成第二真相源,
+// 也không堵死风格类要求走 directive（守"分类裁定归 LLM"）.Continue 再叠加 [用户干预] trước缀.
+const stagePlanPrefix = "[阶段规划] 我tạm dừng创作，和共创助手一起梳理了下面tiếp theo方向，请按你干预分类裁定如何落地，然sau继续创作.tiếp theo方向如下:\n\n"
 
-"
-
-// PauseForCoCreate vào đồng sáng tạo giai đoạn: đặt đánh dấu chiếm đóng đồng sáng tạo, nếu đang chạy thì cũng tạm dừng coordinator.
-// Trả false nghĩa là không thể vào (sách đã hoàn thành toàn bộ hoặc đang trong đồng sáng tạo), bên gọi bỏ qua được.
-// Đánh dấu chiếm đóng chặn can thiệp đồng thời import/simulate/start/resume/continue trong cửa sổ đồng sáng tạo —
-// Sau khi tạm dừng khi đang chạy lifecycle=paused, loại trừ ==running hiện có mất hiệu lực, dựa vào đánh dấu này bù thiếu;
-// Đã dừng (idle/paused) cũng cho phép vào, sau khi quy hoạch xong qua Continue tiếp chạy.
+// PauseForCoCreate 进入阶段共创:置共创占用标记，运行trong则一并tạm dừng coordinator.
+// trả về false 表示không có法进入（全书đãhoàn thành或đã在共创trong），调用方忽略即可.
+// 占用标记在共创窗口内堵住 import/simulate/start/resume/continue đồng thời介入——
+// 运行trongtạm dừngsau lifecycle=paused，现有 ==running độc quyền失效，靠该标记补缺;
+// đãdừng（idle/paused）也允许进入，规划完经 Continue 续跑.
 func (h *Host) PauseForCoCreate() bool {
 	h.mu.Lock()
 	if h.cocreating || h.lifecycle == lifecycleCompleted {
@@ -970,20 +1032,20 @@ func (h *Host) PauseForCoCreate() bool {
 	running := h.lifecycle == lifecycleRunning
 	h.mu.Unlock()
 
-	// Đang chạy tái sử dụng abortWithEvent dừng máy (running→paused + setAborting + Abort + sự kiện), cùng thứ tự với
-	// tạm dừng thủ công, không chép lại; đã dừng (idle/paused) chỉ đặt đánh dấu, sau khi quy hoạch xong qua Continue tiếp chạy.
+	// 运行trong复用 abortWithEvent 停机（running→paused + setAborting + Abort + sự kiện），với手动
+	// tạm dừng同序,không另抄一遍;đãdừng（idle/paused）只置标记，规划完经 Continue 续跑.
 	if running {
-		h.abortWithEvent("vào đồng sáng tạo giai đoạn, sáng tác đã tạm dừng", "info")
+		h.abortWithEvent("进入阶段共创，创作đãtạm dừng", "info")
 	} else {
-		h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "vào đồng sáng tạo giai đoạn", Level: "info"})
+		h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "进入阶段共创", Level: "info"})
 	}
 	return true
 }
 
-// ResumeFromCoCreate kết thúc đồng sáng tạo giai đoạn: đưa hướng tiếp sau do đồng sáng tạo tạo ra làm can thiệp chèn và phục hồi sáng tác.
-// Xóa đánh dấu chiếm đóng rồi tái sử dụng đường chèn khi dừng máy của Continue (chịu ràng buộc trước ngân sách).
-// Chú: draft rỗng thì trả về sớm, không xóa đánh dấu là cố ý (đồng sáng tạo chưa kết thúc); canStart() bên TUI
-// dùng cùng tiêu chí "không rỗng" với đây, đảm bảo đường này không thể đến, cocreating sẽ không rò rỉ vì vậy.
+// ResumeFromCoCreate kết thúc阶段共创:把共创产出tiếp theo方向作为干预注入并khôi phục创作.
+// 清占用标记sau复用 Continue 停机注入đường dẫn（受预算tiên quyết约束）.
+// 注:draft 为空时提trướctrả về,không清标记是有意（共创尚chưakết thúc）;TUI 侧 canStart() 守卫
+// với此处用同一"非空"判据，保证该đường dẫnkhông可达，cocreating không会因此泄漏.
 func (h *Host) ResumeFromCoCreate(draft string) error {
 	draft = strings.TrimSpace(draft)
 	if draft == "" {
@@ -997,16 +1059,16 @@ func (h *Host) ResumeFromCoCreate(draft string) error {
 	h.cocreating = false
 	h.mu.Unlock()
 
-	// Abort của PauseForCoCreate là bất đồng bộ: trước khi phục hồi chờ run cũ hội tụ, trở về tiền đề "dừng máy thật"
-	// nhất quán với Continue sau tạm dừng thủ công, tránh điều hướng lệnh tiếp chạy steer vào run cũ đang thoát. Khi vào
-	// đồng sáng tạo ở trạng thái không chạy (chưa Abort) thì coordinator vốn idle, WaitForIdle trả về ngay.
+	// PauseForCoCreate  Abort 是bất đồng bộ:khôi phụctrước等旧 run 收敛，回到với手动tạm dừngsau Continue
+	// 一致"真停机"trước提，避免把续跑指令 steer 进正在退出旧 run.非运行态进共创（chưa
+	// Abort）时 coordinator 本就 idle，WaitForIdle 立即trả về.
 	h.coordinator.WaitForIdle()
 
-	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "đồng sáng tạo giai đoạn hoàn thành, đã chèn hướng tiếp sau và phục hồi sáng tác", Level: "info"})
+	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "阶段共创hoàn thành，đã注入tiếp theo方向并khôi phục创作", Level: "info"})
 	return h.Continue(stagePlanPrefix + draft)
 }
 
-// CancelCoCreate từ bỏ đồng sáng tạo giai đoạn: xóa đánh dấu chiếm đóng, giữ trạng thái tạm dừng (người dùng có thể tiếp tục trong ô nhập hoặc khởi động lại Resume).
+// CancelCoCreate 放弃阶段共创:清占用标记，保持tạm dừng态（用户可在nhập框继续或重启 Resume）.
 func (h *Host) CancelCoCreate() {
 	h.mu.Lock()
 	if !h.cocreating {
@@ -1015,10 +1077,10 @@ func (h *Host) CancelCoCreate() {
 	}
 	h.cocreating = false
 	h.mu.Unlock()
-	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "đã thoát đồng sáng tạo giai đoạn, sáng tác giữ tạm dừng (có thể tiếp tục trong ô nhập)", Level: "info"})
+	h.emitEvent(Event{Time: time.Now(), Category: "SYSTEM", Summary: "đã退出阶段共创，创作保持tạm dừng（可在nhập框继续）", Level: "info"})
 }
 
-// ── Công cụ ──
+// ── công cụ ──
 
 func (h *Host) refreshWriterRestore() {
 	if h.writerRestore != nil {
@@ -1034,11 +1096,11 @@ func truncate(s string, maxRunes int) string {
 	return string(runes[:maxRunes]) + "..."
 }
 
-// ImportFrom khởi động một lần nhập tiểu thuyết bên ngoài suy ngược: cắt phân → suy ngược foundation → phân tích từng chuong ghi xuống đĩa.
-// Loại trừ với Coordinator; sau khi nhập xong bên gọi có thể Resume() tiếp viết ngay.
-// Kênh sự kiện trả về do imp.Run đóng, bên gọi chịu trách tiêu thụ (đầy thì vứt bỏ tránh chặn goroutine phân tích).
+// ImportFrom khởi động一次bên ngoài小说反推导入:切分 → 反推 foundation → 逐章分析ghi xuống.
+// với Coordinator độc quyền;导入hoàn thànhsau调用方可立即 Resume() 续写.
+// trả vềsự kiện通道由 imp.Run đóng，调用方负责消费（满则丢弃以防chặn分析协程）.
 func (h *Host) ImportFrom(ctx context.Context, opts imp.Options) (<-chan imp.Event, error) {
-	if err := h.guardExclusive("nhập"); err != nil {
+	if err := h.guardExclusive("导入"); err != nil {
 		return nil, err
 	}
 
@@ -1055,9 +1117,9 @@ func (h *Host) ImportFrom(ctx context.Context, opts imp.Options) (<-chan imp.Eve
 	return imp.Run(ctx, deps, opts)
 }
 
-// Simulate đọc thư mục simulate và tạo hoặc cập nhật gia tăng chân dung mô phỏng.
+// Simulate đọc simulate thư mục并生成或增量cập nhật仿写画像.
 func (h *Host) Simulate(ctx context.Context) (<-chan sim.Event, error) {
-	if err := h.guardExclusive("tạo chân dung mô phỏng"); err != nil {
+	if err := h.guardExclusive("生成仿写画像"); err != nil {
 		return nil, err
 	}
 
@@ -1076,33 +1138,33 @@ func (h *Host) Simulate(ctx context.Context) (<-chan sim.Event, error) {
 	return sim.Run(ctx, deps, sim.Options{SourceDir: filepath.Join(wd, "simulate")})
 }
 
-// ImportSimulationProfile nhập chân dung mô phỏng đã tạo trước đó.
+// ImportSimulationProfile 导入此trước生成仿写画像.
 func (h *Host) ImportSimulationProfile(ctx context.Context, path string) (<-chan sim.Event, error) {
-	if err := h.guardExclusive("nhập chân dung mô phỏng"); err != nil {
+	if err := h.guardExclusive("导入仿写画像"); err != nil {
 		return nil, err
 	}
 	return sim.RunImport(ctx, h.store, path)
 }
 
-// guardExclusive kiểm tra chiếm đóng độc quyền: từ chối đầu vào sẽ sửa trạng thái khi coordinator đang chạy hoặc trong cửa sổ đồng sáng tạo giai đoạn
-// (import/simulate). Bù khoảng trống đồng thời chỉ kiểm tra ==running trong thời gian paused.
+// guardExclusive kiểm tra独占占用:coordinator 运行trong或阶段共创窗口内时拒绝会改写trạng thái入口
+// （import/simulate）.补上 paused 期间只查 ==running đồng thời缺口.
 func (h *Host) guardExclusive(action string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	switch {
 	case h.lifecycle == lifecycleRunning:
-		return fmt.Errorf("coordinator đang chạy, vui lòng tạm dừng trước rồi %s", action)
+		return fmt.Errorf("coordinator 运行trong，请先tạm dừngsau再%s", action)
 	case h.cocreating:
-		return fmt.Errorf("đồng sáng tạo giai đoạn đang diễn ra, vui lòng kết thúc đồng sáng tạo trước rồi %s", action)
+		return fmt.Errorf("阶段共创进行trong，请先kết thúc共创sau再%s", action)
 	}
 	return nil
 }
 
-// Export xuất chuong đã hoàn thành thành tệp bên ngoài (hiện chỉ hỗ trợ TXT).
+// Export 导出đãhoàn thànhchương为bên ngoàitệp（hiện tại仅支持 TXT）.
 //
-// Khác với ImportFrom: xuất là thao tác chỉ đọc (không động Progress / Checkpoint),
-// nên** không yêu cầu Coordinator rảnh** — giữa lúc viết cũng có thể bất cứ lúc nào xuất "thành phẩm giai đoạn hiện tại".
-// Chỉ đọc Progress.CompletedChapters + bản thảo cuối chuong + dai cuong + ảnh chụp nhất quán premise.
+// với ImportFrom không同:导出是只读操作（không动 Progress / Checkpoint），
+// 因此**không要求 Coordinator 空闲**——写作trong途也可以随时导出"现阶段成品".
+// 只读到 Progress.CompletedChapters + chương终稿 + đại cương + premise 一致快照.
 func (h *Host) Export(ctx context.Context, opts exp.Options) (*exp.Result, error) {
 	return exp.Run(ctx, exp.Deps{Store: h.store}, opts)
 }

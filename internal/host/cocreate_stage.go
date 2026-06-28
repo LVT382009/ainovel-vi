@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// buildStoryStateSummary tổng hợp tóm tắt tinh giản tình trạng truyện hiện tại, giúp trợ lý sáng tạo giai đoạn hiểu "đã viết gì".
-// Tái sử dụng điểm truy cập store, chỉ lấy sự kiện cấp cao cần cho hướng quy hoạch (tiến độ / la bàn / tập gần nhất / nhân vật chính / tiềm ẩn hoạt động);
-// Không kéo văn bản chính, không truyền toàn bộ JSON novel_context — sáng tạo cùng là hội thoại, cần tóm tắt đọc được, không phải ngữ cảnh viết.
-// Bất kỳ mục nào thiếu đều bỏ qua (best-effort), trả về chuỗi rống biểu thị chưa có tiến độ khả dụng.
+// buildStoryStateSummary 组装一段精简nên事现状tóm tắt，供阶段共创助手了解"đã经写了什么".
+// 复用 store 访问点，只取规划方向所需高层事实（进度 / 罗盘 / 最近卷 / 主要人物 / hoạt độngtiềm ẩn）;
+// không拉正文,không喂 novel_context 全量 JSON——共创是hội thoại，要是可读概览，không是写作上下文.
+// 任一项缺失都跳过（best-effort），trả về空串表示尚không có可用进度.
 func buildStoryStateSummary(s *store.Store) string {
 	if s == nil {
 		return ""
@@ -19,37 +19,37 @@ func buildStoryStateSummary(s *store.Store) string {
 
 	if progress, _ := s.Progress.Load(); progress != nil {
 		if name := strings.TrimSpace(progress.NovelName); name != "" {
-			fmt.Fprintf(&b, "- Tên sách: 《%s》\n", name)
+			fmt.Fprintf(&b, "- 书名:%s\n", name)
 		}
-		fmt.Fprintf(&b, "- Tiến độ: Đã hoàn thành %d chương", len(progress.CompletedChapters))
+		fmt.Fprintf(&b, "- 进度:đãhoàn thành %d 章", len(progress.CompletedChapters))
 		if progress.TotalChapters > 0 {
-			fmt.Fprintf(&b, " / Quy hoạch %d chương", progress.TotalChapters)
+			fmt.Fprintf(&b, " / 规划 %d 章", progress.TotalChapters)
 		}
-		fmt.Fprintf(&b, ", khoảng %d từ, chương tiếp theo là chương %d\n", progress.TotalWordCount, progress.NextChapter())
+		fmt.Fprintf(&b, "，约 %d 字，下一章为第 %d 章\n", progress.TotalWordCount, progress.NextChapter())
 		if progress.Layered && progress.CurrentVolume > 0 {
-			fmt.Fprintf(&b, "- Vị trí hiện tại: Tập %d, Chuỗi %d\n", progress.CurrentVolume, progress.CurrentArc)
+			fmt.Fprintf(&b, "- hiện tại位置:第 %d 卷 第 %d 弧\n", progress.CurrentVolume, progress.CurrentArc)
 		}
 	}
 
 	if compass, _ := s.Outline.LoadCompass(); compass != nil {
 		if dir := strings.TrimSpace(compass.EndingDirection); dir != "" {
-			fmt.Fprintf(&b, "- Hướng kết thúc: %s\n", dir)
+			fmt.Fprintf(&b, "- 终局方向:%s\n", dir)
 		}
 		if compass.EstimatedScale != "" {
-			fmt.Fprintf(&b, "- Quy mô ước tính: %s\n", compass.EstimatedScale)
+			fmt.Fprintf(&b, "- 预估规模:%s\n", compass.EstimatedScale)
 		}
 		if len(compass.OpenThreads) > 0 {
-			fmt.Fprintf(&b, "- Chuỗi dài hoạt động: %s\n", strings.Join(compass.OpenThreads, "; "))
+			fmt.Fprintf(&b, "- hoạt động长线:%s\n", strings.Join(compass.OpenThreads, ";"))
 		}
 	}
 
-	// Tóm tắt tập gần nhất, để trợ lý biết truyện vừa đi đến đâu
+	// 最近一卷tóm tắt，让助手知道nên事刚走到哪
 	if vols, _ := s.Summaries.LoadAllVolumeSummaries(); len(vols) > 0 {
 		last := vols[len(vols)-1]
-		fmt.Fprintf(&b, "- Gần đây 《%s》: %s\n", last.Title, truncate(last.Summary, 200))
+		fmt.Fprintf(&b, "- 最近%s:%s\n", last.Title, truncate(last.Summary, 200))
 	}
 
-	// Nhân vật chính (core/important), tối đa 8 người
+	// 主要人物（core/important），最多 8 个
 	if chars, _ := s.Characters.Load(); len(chars) > 0 {
 		var names []string
 		for _, c := range chars {
@@ -66,11 +66,11 @@ func buildStoryStateSummary(s *store.Store) string {
 			}
 		}
 		if len(names) > 0 {
-			fmt.Fprintf(&b, "- Nhân vật chính: %s\n", strings.Join(names, ", "))
+			fmt.Fprintf(&b, "- 主要人物:%s\n", strings.Join(names, ","))
 		}
 	}
 
-	// Tiềm ẩn chưa thu thập, tối đa 6 mục
+	// chưa收tiềm ẩn，最多 6 条
 	if fs, _ := s.World.LoadActiveForeshadow(); len(fs) > 0 {
 		var items []string
 		for _, f := range fs {
@@ -79,18 +79,18 @@ func buildStoryStateSummary(s *store.Store) string {
 				break
 			}
 		}
-		fmt.Fprintf(&b, "- Tiềm ẩn chưa thu thập: %s\n", strings.Join(items, "; "))
+		fmt.Fprintf(&b, "- chưa收tiềm ẩn:%s\n", strings.Join(items, ";"))
 	}
 
 	return strings.TrimSpace(b.String())
 }
 
-// stageSystemPrompt tổng hợp đầy đủ prompt hệ thống sáng tạo cùng giai đoạn: prompt giai đoạn + tóm tắt trạng thái truyện hiện tại.
-// Tóm tắt được gắn như phụ lục dữ liệu ở cuối (dùng ngăn cách với quy cách định dạng), phản hồi chỉ dẫn "tiến độ xem dưới" trong prompt.
+// stageSystemPrompt 组装阶段共创完整系统gợi ý:阶段 prompt + hiện tạinên事trạng tháitóm tắt.
+// tóm tắt作为dữ liệu附录挂在末尾（用分隔线với格式规范隔开），呼应 prompt 里"进度见下方"指引.
 func stageSystemPrompt(s *store.Store) string {
 	prompt := stageCoCreateSystemPrompt
 	if summary := buildStoryStateSummary(s); summary != "" {
-		prompt += "\n\n---\n## Trạng thái truyện hiện tại\n（Dưới đây là tóm tắt khách quan của nội dung đã viết, để bạn tham khảo khi quy hoạch bước tiếp theo, đừng chép nguyên văn trong <draft>）\n" + summary
+		prompt += "\n\n---\n## hiện tạinên事trạng thái\n（以下是đã写内容客观tóm tắt，供你规划tiếp theo时参照，không要在 <draft> 里照抄原文）\n" + summary
 	}
 	return prompt
 }

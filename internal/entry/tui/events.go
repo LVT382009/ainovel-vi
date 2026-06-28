@@ -5,18 +5,18 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/ainovel-vi/ainovel-cli/internal/diag"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/entry/startup"
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/diag"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/entry/startup"
+	"github.com/voocel/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// Loại tin nhắn
+// 消息kiểu
 type (
 	eventMsg       host.Event
 	snapshotMsg    host.UISnapshot
-	doneMsg        struct{ complete bool } // complete=true toàn sách hoàn thành, false dừng do lỗi
+	doneMsg        struct{ complete bool } // complete=true 全书hoàn thành，false 出错dừng
 	abortResultMsg struct{ stopped bool }
 	bootstrapMsg   struct {
 		replay  []domain.RuntimeQueueItem
@@ -26,7 +26,7 @@ type (
 	reportLoadedMsg struct {
 		reqID      int
 		report     diag.Report
-		exportPath string // Đường dẫn tuyệt đối tệp chẩn đoán đã ẩn dữ liệu nhạy cảm; rỗng = xuất thất bại
+		exportPath string // 脱敏诊断tệp绝对đường dẫn;空 = 导出失败
 		finishedAt time.Time
 	}
 	askUserMsg       askUserRequest
@@ -36,7 +36,7 @@ type (
 		kind  string // host.CoCreateProgressThinking | host.CoCreateProgressReply
 		text  string
 	}
-	// cocreateStreamItem là payload nội bộ của deltaCh, delivers kind dòng chảy và text tích lũy đến TUI.
+	// cocreateStreamItem 是 deltaCh nội bộ载荷，把流式 kind với累积văn bản一起送达 TUI.
 	cocreateStreamItem struct {
 		kind string
 		text string
@@ -49,15 +49,15 @@ type (
 	steerResultMsg     struct{}
 	continueResultMsg  struct{ err error }
 	spinnerTickMsg     time.Time
-	toolSpinnerTickMsg time.Time // Tick spinner công cụ dòng sự kiện độc lập (nhanh hơn, độc lập với thanh toolbar/bar sao)
-	cursorTickMsg      time.Time // Tick con trỏ dòng chảy độc lập
-	streamDeltaMsg     string    // Token dòng chảy tăng dần
-	streamClearMsg     struct{}  // Xóa bộ đệm dòng chảy (bắt đầu tin nhắn mới)
-	streamFlushTickMsg struct{}  // Làm mới tiết lưu bảng dòng chảy 60fps (gom delta cấp token)
-	quitResetMsg       struct{}  // Đặt lại thời gian chờ Ctrl+C kép
+	toolSpinnerTickMsg time.Time // sự kiện流công cụ spinner 独立 tick（更快,独立于顶栏/星星）
+	cursorTickMsg      time.Time // 流式光标独立 tick
+	streamDeltaMsg     string    // 流式 token 增量
+	streamClearMsg     struct{}  // 清空流式缓冲（新消息bắt đầu）
+	streamFlushTickMsg struct{}  // 60fps 节流刷新流式面板（合并 token 级 delta）
+	quitResetMsg       struct{}  // 双次 Ctrl+C hết giờ重置
 )
 
-// --- Hàm Cmd ---
+// --- Cmd hàm ---
 
 func listenEvents(rt *host.Host) tea.Cmd {
 	return func() tea.Msg {
@@ -122,7 +122,7 @@ func runCoCreate(rt *host.Host, state *cocreateState) tea.Cmd {
 	state.cancel = cancel
 	state.deltaCh = make(chan cocreateStreamItem, 64)
 	state.doneCh = make(chan cocreateDoneMsg, 1)
-	// Cộng tạo giai đoạn kèm tóm tắt trạng thái truyện, xuất "brief hướng tiếp"; khởi lạnh làm rõ yêu cầu từ đầu. Cả hai có chữ ký nhất quán.
+	// 阶段共创带nên事trạng tháitóm tắt,产出"tiếp theo方向 brief";冷khởi độngtừ零澄清需求.两者签名一致.
 	stream := rt.CoCreateStream
 	if state.stage {
 		stream = rt.StageCoCreateStream
@@ -148,8 +148,8 @@ func listenCoCreateDelta(state *cocreateState) tea.Cmd {
 	if state == nil || state.deltaCh == nil {
 		return nil
 	}
-	// Nắm tham chiếu cục bộ channel: tránh khi state.deltaCh bị gán lại sau đó
-	// closure listen cũ đọc nhầm channel mới (dù quy trình hiện tại không kích hoạt, để lại vì bẫy bảo trì không nên có).
+	// 抓取 channel 局部引用:避免tiếp theo state.deltaCh được reassign 时
+	// 旧 listen 闭包错读新 channel（虽然hiện tại流程khôngkích hoạt，留作维护陷阱khôngnên）.
 	reqID := state.reqID
 	ch := state.deltaCh
 	return func() tea.Msg {
@@ -191,8 +191,8 @@ func continueRuntime(rt *host.Host, text string) tea.Cmd {
 	}
 }
 
-// resumeFromCoCreate chèn brief hướng tiếp từ cộng tạo giai đoạn và phục hồi sáng tác.
-// Tái dùng continueResultMsg: thành công tức nối listenDone chạy tiếp, thất bại hiện lại lỗi.
+// resumeFromCoCreate 把阶段共创产出tiếp theo方向 brief 注入并khôi phục创作.
+// 复用 continueResultMsg:成功即接 listenDone 续跑，失败回显lỗi.
 func resumeFromCoCreate(rt *host.Host, draft string) tea.Cmd {
 	return func() tea.Msg {
 		err := rt.ResumeFromCoCreate(draft)
@@ -200,7 +200,7 @@ func resumeFromCoCreate(rt *host.Host, draft string) tea.Cmd {
 	}
 }
 
-// cancelCoCreate bỏ cộng tạo giai đoạn: xóa đánh dấu chiếm, giữ tạm dừng. Sự kiện quay lại qua kênh events, không cần trả về tin nhắn.
+// cancelCoCreate 放弃阶段共创:清占用标记,保持tạm dừng.sự kiện经 events 通道回流，không có需trả về消息.
 func cancelCoCreate(rt *host.Host) tea.Cmd {
 	return func() tea.Msg {
 		rt.CancelCoCreate()
@@ -217,9 +217,9 @@ func abortRuntime(rt *host.Host) tea.Cmd {
 func loadReport(dir string, reqID int) tea.Cmd {
 	return func() tea.Msg {
 		s := store.NewStore(dir)
-		// Diagnose = chẩn đoán sáng tác + phát hiện runtime, Finding runtime cũng vào báo cáo trên màn hình.
+		// Diagnose = 创作诊断 + 运行时检测，运行时 Finding 也进屏上报告.
 		rep, rc := diag.Diagnose(s)
-		// Tái dùng rep+rc ghi tệp chẩn đoán đã ẩn dữ liệu nhạy cảm (xuất thất bại không ảnh hưởng báo cáo trên màn hình).
+		// 复用 rep+rc 写出脱敏诊断tệp（导出失败không影响屏上报告）.
 		exportPath, _ := diag.WriteExport(s, rep, rc)
 		return reportLoadedMsg{
 			reqID:      reqID,
@@ -236,7 +236,7 @@ func tickSpinner() tea.Cmd {
 	})
 }
 
-// tickToolSpinner điều khiển spinner dòng "đang xử lý" của dòng sự kiện. Độc lập với tickSpinner, nhịp nhanh hơn (150ms).
+// tickToolSpinner 驱动sự kiện流"进行trong"行 spinner.独立于 tickSpinner，节奏更快（150ms）.
 func tickToolSpinner() tea.Cmd {
 	return tea.Tick(150*time.Millisecond, func(t time.Time) tea.Msg {
 		return toolSpinnerTickMsg(t)
@@ -249,9 +249,9 @@ func tickCursor() tea.Cmd {
 	})
 }
 
-// tickStreamFlush điều khiển làm mới tiết lưu bảng dòng chảy. streamDelta không còn render lại ngay mỗi token,
-// mà đánh dirty; tick này mỗi 16ms (~60fps) kiểm tra và gom làm mới một lần, ép "hàng chục lần render toàn lượng
-// mỗi giây" trong giai đoạn LLM streaming tốc độ cao xuống giới hạn 60 lần.
+// tickStreamFlush 驱动流式面板节流刷新.streamDelta không再每个 token 立即重渲，
+// 而是 mark dirty;本 tick 每 16ms（~60fps）kiểm tra并合并刷新一次，把 LLM 高速流式
+// 期"每秒数十次全量重渲"压回 60 次上限.
 func tickStreamFlush() tea.Cmd {
 	return tea.Tick(16*time.Millisecond, func(t time.Time) tea.Msg {
 		return streamFlushTickMsg{}
@@ -264,9 +264,9 @@ func listenStream(rt *host.Host) tea.Cmd {
 		if !ok {
 			return nil
 		}
-		// sentinel được điều phối thành streamClearMsg, đảm bảo đến TUI theo thứ tự emit
-		// trên cùng một kênh với delta bình thường. Với hai kênh, clearCh và streamCh không có thứ tự, ✻ header thường bị
-		// kệ nhầm vào cuối đoạn thinking trước đó.
+		// sentinel 派发为 streamClearMsg，保证với正常 delta 在同一通道里按 emit
+		// 顺序到达 TUI.双通道时 clearCh với streamCh 之间không có序，✻ header 经常được
+		// 错塞到上一段 thinking 末尾.
 		if delta == host.StreamClearSentinel {
 			return streamClearMsg{}
 		}

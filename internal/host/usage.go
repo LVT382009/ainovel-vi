@@ -9,67 +9,70 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/bootstrap"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/models"
-	storepkg "github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/bootstrap"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/models"
+	storepkg "github.com/voocel/ainovel-cli/internal/store"
 )
 
-// recentSampleCap là kích thước cửa sổ trượt: chỉ giữ lại (cacheRead, input) của N lần gọi
-// gần nhất per role, dùng ở cột trái để so sánh "lũy kế vs gần N lần"tỷ lệ trúng,
-// nhận diện "kéo xuống từ đầu" vs "trạng thái ổn địnhtỷ lệ trúng thấp".
+// recentSampleCap 是滑动窗大小:只保留每个 role 最近 N 次调用 (cacheRead, input)
+// 样本，用于在左栏对比"累计 vs 近 N 次"命trong率，识别"trước期拖累"vs"稳态低命trong".
 const recentSampleCap = 10
 
-// UsageTracker lũy kế token vào/ra LLM và chi phí USD của toàn bộ agent trong phiên.
+// UsageTracker 累计整个会话所有 agent  LLM nhập/xuất token với美元成本.
 //
-// Cơ chế hoạt động:
-//   - Mỗi lần callback OnMessage của agent trigger, gọi Record(agentName, msg)
-//   - agentName ánh xạ sang role (architect_* chuẩn hoá thành architect), tra ModelSet xem role đó đang gắn model nào
-//   - Dùng models.DefaultRegistry tra giá model, nhân theo 4 hạng mục: đầu vào không lưu/đầu ra/đọc lưu/viết lưu
-//   - Khi registry không có model đó, quay lại msg.Usage.Cost.Total (provider tự cung cấp, có thể là 0)
-//   - Chuyển model nóng (/model) thì các message sau tự động tính giá theo model mới, message cũ giữ nguyên chi phí cũ
+// 工作机制:
+//   - 每次 agent  OnMessage 回调kích hoạt时调用 Record(agentName, msg)
+//   - agentName ánh xạ到 role（architect_* 归一为 architect），查 ModelSet hiện tại该 role 绑定model
+//   - 用 models.DefaultRegistry 查model价格，按非bộ đệmnhập/xuất/bộ đệm读/bộ đệm写四项累乘
+//   - 注册表không có此model时，退回 msg.Usage.Cost.Total（provider 自带，可能为 0）
+//   - model热切换（/model）tiếp theo消息自动按新model算价，旧消息保留旧成本
 //
-// Đồng thời duy trì chiều per-role (writer/editor/architect/coordinator):
-//   - Input / Output / CacheRead / CacheWrite / Cost / Saved
-//   - recentSampleCap mẫu gần nhất (ring buffer), dùng tính "tỷ lệ lượt trúng gần N lần"
-//   - CacheCapable: ít nhất một lần gọi model đã biết hỗ trợ cache
+// 同时维护 per-role 维度（writer/editor/architect/coordinator）:
+//   - 累计命trongdữ liệu → 整体优化效果
+//   - 滑动窗最近 N 次 → 区分trước期拖累 vs 稳态低命trong
+//   - CacheCapable 标记 → 区分"chưa启用"和"真 0% 命trong"
 //
-// Tất cả tính toán giá trong resolveCost; Record/accumulate chỉ làm cộng gộp dưới khoá.
+// 线程an toàn.
 type UsageTracker struct {
-	modelSet bootstrap.ModelSet
-	store    *storepkg.Store
+	mu       sync.Mutex
+	overall  agentTotals
+	perAgent map[string]*agentTotals // key 为 agentRoleName 归一sau role 名
+	perModel map[string]*agentTotals // key 为 provider/model;provider chưa知时退化为 model
+	modelSet *bootstrap.ModelSet
+	store    *storepkg.Store // 可为 nil（测试cảnh），nil 时所有持久化phương thức静默 noop
 
-	mu                  sync.Mutex
-	overall             agentTotals
-	perAgent            map[string]*agentTotals
-	perModel            map[string]*agentTotals
+	// missingAssistantUsage 累计"收到 assistant 消息但 Usage 为 nil"次数.
+	// 实测下来主要发生在自建 OpenAI 兼容 backend 没在 streaming 末尾按 OpenAI
+	// stream_options.include_usage 协议发那条 final usage chunk 时——partial.Usage
+	// 始终为 nil，所有累计字段全部停在 0.计数器让 UI 能直接告诉用户"是上游không返
+	// usage không是这边坏了"，而không是死磕bộ đệm面板代码.
 	missingAssistantUsage int
-	loggedMissingUsage  bool // chỉ warn một lần cho cả phiên, tránh tui.log bị tràn
+	loggedMissingUsage    bool // 整个会话只 warn 一次，避免 tui.log được刷屏
 
-	// saveCh do Record trigger phi chặn sau khi cộng gộp; autoSaveLoop nghe và ghi đĩa theo debounce.
-	// buffered=1: nhiều lần Record liên tiếp gộp thành một tín hiệu ghi đĩa; đầy thì bỏ, tick sau ghi cùng.
+	// saveCh 由 Record 在累加sau非chặnkích hoạt;autoSaveLoop 监听并按 debounce ghi xuống.
+	// buffered=1:连续多次 Record 折叠为一次ghi xuốngtín hiệu;满了直接丢，下个 tick 一并写.
 	saveCh chan struct{}
 
-	// onCost gọi ngoài khoá với chi phí lũy kế mới nhất sau mỗi lần ghi (BudgetSentinel phát hiện vượt ngưỡng).
-	// Phải đặt qua SetOnCost trước khi Record chạy concurrently, sau đó chỉ đọc.
+	// onCost 在每次记账sau于锁外携带最新累计成本调用（BudgetSentinel 越线检测）.
+	// phải在đồng thời Record bắt đầutrước通过 SetOnCost 设置，之sau只读.
 	onCost func(total float64)
 
-	// onMissingUsage gọi một lần khilần đầu phát hiện "thông điệp assistant không có Usage"
-	// (cùng thời điểm với slog warn). Khi bật ngân sách, đây là vùng mù tính phí —
-	// chi phí luôn 0, ngân sách không bao giờ trigger, phải báo người dùng.
+	// onMissingUsage 在首次发现"assistant 消息không có Usage"时调用一次（với slog warn
+	// 同时机）.预算启用时这意味着计费盲区——成本恒 0,预算永khôngkích hoạt，phải喊人.
 	onMissingUsage func()
 }
 
-// usageSample là mẫu lượt trúng của một lần OnMessage, chỉ ghi tử/mẫu của tỷ lệ trúng.
+// usageSample 是单次 OnMessage 命trong样本，仅ghi chép命trong率分子分母.
 type usageSample struct {
 	CacheRead int
 	Input     int
 }
 
-// agentTotals là bộ đếm lũy kế của một agent.
-//   - Saved là chênh lệch tính ngược "nếu tính theo giá không lưu" dựa trên dữ liệu lượt trúng hiện tại
-//   - CacheCapable chỉ đặt true khi role đó đã qua ít nhất một lần gọi "model đã biết hỗ trợ cache"
-//   - samples là ring buffer dài cố định, recentSampleCap lần đầu trực tiếp append, sau đó xoay vòng theo sampleIdx
+// agentTotals 是一个 agent 累计计数.
+//   - Saved 是按hiện tại命trongdữ liệu反算"如果按非bộ đệm价计费"差额
+//   - CacheCapable 仅在该 role 至少经过一次"đã知支持 cache model"调用sau置 true
+//   - samples 是定长 ring buffer，trước recentSampleCap 次直接追加，之sau按 sampleIdx 轮转
 type agentTotals struct {
 	Input        int
 	Output       int
@@ -82,22 +85,22 @@ type agentTotals struct {
 	sampleIdx    int
 }
 
-// NewUsageTracker tạo một tracker trống; modelSet/store có thể nil.
-func NewUsageTracker(modelSet bootstrap.ModelSet, store *storepkg.Store) *UsageTracker {
+func NewUsageTracker(set *bootstrap.ModelSet, store *storepkg.Store) *UsageTracker {
 	return &UsageTracker{
-		modelSet:  modelSet,
-		store:     store,
-		perAgent:  make(map[string]*agentTotals, 4),
-		perModel:  make(map[string]*agentTotals, 4),
-		saveCh:    make(chan struct{}, 1),
+		modelSet: set,
+		store:    store,
+		perAgent: make(map[string]*agentTotals, 4),
+		perModel: make(map[string]*agentTotals, 4),
+		saveCh:   make(chan struct{}, 1),
 	}
 }
 
-// Record ghi nhận một thông điệp agent vào UsageTracker.
+// Record 把一条 agent 消息分发到累加 / 诊断两条đường dẫn.
 //
-// Chi tiết lắp ghép (giao thứcthượng nguồn đặt usage ở tầng gốc của response), tương lai quy tắc lắp ghép thay đổi cũng không cần sửa ở đây.
-// Yêu cầu chẩn đoán Role=Assistant và Content không rỗng, tránh AbortMsg / khôi phục bất thường / tool /
-// thông điệp user làm bẩn bộ đếm missingAssistantUsage.
+// 累加只看 Usage 是否存在——"哪条消息带 Usage" 是 agentcore/litellm adapter
+// 装配细节（上游协议把 usage 放在响应顶层），chưa来装配规则变了也không用动这里.
+// 诊断要求 Role=Assistant 且 Content 非空，避免 AbortMsg / 异常khôi phục / tool /
+// user 消息污染 missingAssistantUsage 计数.
 func (t *UsageTracker) Record(agentName string, msg agentcore.AgentMessage) {
 	if t == nil {
 		return
@@ -106,10 +109,10 @@ func (t *UsageTracker) Record(agentName string, msg agentcore.AgentMessage) {
 	if !ok {
 		return
 	}
-	if m.Usage == nil && m.Role == agentcore.RoleAssistant && len(m.Content) > 0 {
-		t.flagMissingUsage(agentName)
-	}
 	if m.Usage == nil {
+		if m.Role == agentcore.RoleAssistant && len(m.Content) > 0 {
+			t.flagMissingUsage(agentName)
+		}
 		return
 	}
 	role := agentRoleName(agentName)
@@ -124,8 +127,8 @@ func usageActualModel(u *agentcore.Usage) (provider, modelName string) {
 	return strings.TrimSpace(u.Provider), strings.TrimSpace(u.Model)
 }
 
-// flagMissingUsage đếm một sự kiện "nhận được phản hồi LLM thật nhưng không có usage",
-// cả phiên chỉ log warn một lần để tránh tui.log bị tràn.
+// flagMissingUsage 累计一次"看似真 LLM 响应却没拿到 usage"sự kiện，整会话只打一次
+// warn nhật ký避免 tui.log được刷屏.
 func (t *UsageTracker) flagMissingUsage(agentName string) {
 	t.mu.Lock()
 	t.missingAssistantUsage++
@@ -133,15 +136,17 @@ func (t *UsageTracker) flagMissingUsage(agentName string) {
 	t.loggedMissingUsage = true
 	t.mu.Unlock()
 	if shouldLog {
-		slog.Warn("Phản hồi LLM không kèm dữ liệu usage, bảng cache/chi phí sẽ không có lũy kế — thường do upstream streaming không gửi final chunk theo giao thức OpenAI include_usage",
+		slog.Warn("LLM 响应chưa携带 usage dữ liệu，bộ đệm/成本面板sẽkhông có累计——通常是上游 streaming chưa按 OpenAI include_usage 协议发 final usage chunk",
 			"module", "usage", "agent", agentName)
+		if t.onMissingUsage != nil {
+			t.onMissingUsage()
+		}
 	}
-	if t.onMissingUsage != nil && t.missingAssistantUsage == 1 {
-		t.onMissingUsage()
-	}
+	t.notifyDirty()
 }
 
-// SetOnMissingUsage đăng ký callback khilần đầu phát hiện "thông điệp assistant không có Usage".
+// SetOnMissingUsage 注册"首次发现 usage 缺失"一次性回调.
+// phải在 Host 构造期,đồng thời Record bắt đầutrước调用一次.
 func (t *UsageTracker) SetOnMissingUsage(cb func()) {
 	if t == nil {
 		return
@@ -149,8 +154,8 @@ func (t *UsageTracker) SetOnMissingUsage(cb func()) {
 	t.onMissingUsage = cb
 }
 
-// notifyDirty trigger phi chặn một tín hiệu ghi đĩa, autoSaveLoop sẽ thực tế ghi theo debounce.
-// Kênh tín hiệu buffered=1: nhiều lần Record liên tiếp gộp thành một yêu cầu lưu là đủ.
+// notifyDirty 非chặnkích hoạt一次ghi xuốngtín hiệu，由 autoSaveLoop 按 debounce 实际ghi.
+// tín hiệu通道 buffered=1:连续多次 Record 折叠成一次lưu请求即可.
 func (t *UsageTracker) notifyDirty() {
 	if t == nil || t.saveCh == nil {
 		return
@@ -161,10 +166,10 @@ func (t *UsageTracker) notifyDirty() {
 	}
 }
 
-// accumulate cộng gộp một thông điệp có Usage vào ba nhóm đếm: overall / per-role / per-model.
-// provider/model rỗng nghĩa là "lấy model tương ứng role từ ModelSet hiện tại" (đường dẫn thời gian thực);
-// không rỗng nghĩa là "buộc tính giá theo model chỉ định" (đường replay dùng _meta trong session jsonl).
-// resolveCost thực hiện ngoài khoá (nó chỉ đọc modelSet/Registry), trong khoá chỉ làm phép cộng.
+// accumulate 把一条带 Usage 消息累计到 overall / per-role / per-model 三份计数.
+// provider/model 为空表示"用hiện tại ModelSet 拿 role 对应model"（实时đường dẫn）;非空表示
+// "强制按指定model算价"（replay đường dẫn用 session jsonl 里 _meta）.
+// resolveCost 在锁外thực thi（它只读 modelSet/Registry），锁内只做加法.
 func (t *UsageTracker) accumulate(role, provider, modelName string, u agentcore.Usage) {
 	provider, modelName = t.effectiveModel(role, provider, modelName)
 	cost, saved, capable := t.resolveCost(modelName, u)
@@ -196,8 +201,8 @@ func (t *UsageTracker) accumulate(role, provider, modelName string, u agentcore.
 	}
 }
 
-// SetOnCost đăng ký callback ghi sổ (mang theo chi phí lũy kế mới nhất, gọi ngoài khoá).
-// Phải gọi một lần trong giai đoạn cấu trúc Host, trước khi Record chạy concurrently.
+// SetOnCost 注册记账回调（携带最新累计成本，锁外调用）.
+// phải在 Host 构造期,đồng thời Record bắt đầutrước调用一次.
 func (t *UsageTracker) SetOnCost(cb func(total float64)) {
 	if t == nil {
 		return
@@ -237,14 +242,13 @@ func modelUsageKey(provider, modelName string) string {
 	}
 }
 
-// addUsage cộng dồn token và chi phí của một lần gọi lên một bản totals.
-// Phải gọi trong khiđang giữ UsageTracker.mu.
+// addUsage 把单次调用 token với成本叠加到一份 totals 上.
+// phải在持有 UsageTracker.mu 情况下调用.
 //
-// CacheCapable ưu tiên dùng "thực tế" phán đoán:chỉ cần từng thấy CacheRead hoặc CacheWrite > 0,
-// tức là upstream đã thực sự làm prompt caching. CacheReadCostPer1M của registry chỉ dùng
-// làm fallback, vì model backend tự xây (mimo-v2.5-pro /đại lý trong nước v.v.) thường không
-// nằm trong chỉ mục BerriAI/litellm pricing, nhưng thực tế Usage có đầy đủ dữ liệu cache,
-// UI không nên nhầmphán đoán là "chưa bật".
+// CacheCapable 优先用"事实"判定:只要见过 CacheRead 或 CacheWrite > 0，就证明
+// 上游确实做了 prompt caching.注册表 CacheReadCostPer1M 仅作 fallback，
+// 因为自建 backend model（mimo-v2.5-pro / 国内代理等）通常không在 BerriAI/litellm
+// pricing 索引里，但实际 Usage 里完全有 cache dữ liệu，UI không该误判为"chưa启用".
 func addUsage(t *agentTotals, u agentcore.Usage, cost, saved float64, capable bool) {
 	t.Input += u.Input
 	t.Output += u.Output
@@ -258,7 +262,7 @@ func addUsage(t *agentTotals, u agentcore.Usage, cost, saved float64, capable bo
 	pushSample(t, u.CacheRead, u.Input)
 }
 
-// pushSample đẩy một mẫu vào ring buffer. recentSampleCap lần đầu thuần append, sau đó xoay vòng ghi đè.
+// pushSample 向 ring buffer 推一个样本.trước recentSampleCap 次纯 append，之sau轮转覆盖.
 func pushSample(t *agentTotals, cacheRead, input int) {
 	s := usageSample{CacheRead: cacheRead, Input: input}
 	if len(t.samples) < recentSampleCap {
@@ -269,8 +273,8 @@ func pushSample(t *agentTotals, cacheRead, input int) {
 	t.sampleIdx = (t.sampleIdx + 1) % recentSampleCap
 }
 
-// recentSums trả về tổng cacheRead và input trong cửa sổ trượt, làm tử/mẫu của "tỷ lệ trúng gần N lần".
-// Dùng sum/sum thay vì "trung bình tỷ lệ từng lần" để tránh mẫu nhỏ (input=vài trăm token) khuếc đại nhiễu.
+// recentSums trả về滑动窗内 cacheRead 和 input 总和，作为"近 N 次命trong率"分子分母.
+// 用 sum/sum 而非"单次比率平均"以避免小样本（input=几百 token）放大噪声.
 func recentSums(t *agentTotals) (cacheRead, input int) {
 	for _, s := range t.samples {
 		cacheRead += s.CacheRead
@@ -279,7 +283,7 @@ func recentSums(t *agentTotals) (cacheRead, input int) {
 	return cacheRead, input
 }
 
-// Totals trả về bản chụp của lượng lũy kế.
+// Totals trả về累计总量快照.
 func (t *UsageTracker) Totals() (cost float64, input, output, cacheRead, cacheWrite int) {
 	if t == nil {
 		return 0, 0, 0, 0, 0
@@ -289,7 +293,7 @@ func (t *UsageTracker) Totals() (cost float64, input, output, cacheRead, cacheWr
 	return t.overall.Cost, t.overall.Input, t.overall.Output, t.overall.CacheRead, t.overall.CacheWrite
 }
 
-// SavedUSD trả về số USD lũy kế tiết kiệm được nhờ trúng cache.
+// SavedUSD trả về因bộ đệm命trong节省累计美元数.
 func (t *UsageTracker) SavedUSD() float64 {
 	if t == nil {
 		return 0
@@ -299,7 +303,7 @@ func (t *UsageTracker) SavedUSD() float64 {
 	return t.overall.Saved
 }
 
-// OverallRecent trả về tổng cacheRead, tổng input, và số mẫu trong cửa sổ trượt (≤ recentSampleCap lần).
+// OverallRecent trả về滑动窗内（≤ recentSampleCap 次） cacheRead 总和,input 总和,样本数.
 func (t *UsageTracker) OverallRecent() (cacheRead, input, samples int) {
 	if t == nil {
 		return 0, 0, 0
@@ -310,7 +314,7 @@ func (t *UsageTracker) OverallRecent() (cacheRead, input, samples int) {
 	return r, in, len(t.overall.samples)
 }
 
-// OverallCacheCapable trả về liệu tổng thể đã qua ít nhất một lần model đã biết hỗ trợ cache hay chưa.
+// OverallCacheCapable 整体是否至少经过一次đã知支持 cache model.
 func (t *UsageTracker) OverallCacheCapable() bool {
 	if t == nil {
 		return false
@@ -320,9 +324,9 @@ func (t *UsageTracker) OverallCacheCapable() bool {
 	return t.overall.CacheCapable
 }
 
-// MissingAssistantUsage trả về số lần lũy kế "nhận được thông điệp assistant nhưng Usage nil".
-// Lớn hơn 0 thường nghĩa là upstream streaming không gửi final usage chunk của OpenAI,
-// UI dựa vào đó hiển thịgợi ý chứ không nhầm là bản thân module cache bị hỏng.
+// MissingAssistantUsage trả về累计"收到 assistant 消息但 Usage 为 nil"次数.
+// 大于 0 通常意味着上游 streaming 没发 OpenAI  final usage chunk，
+// UI 据此显示gợi ý而非误以为bộ đệm模块本身坏了.
 func (t *UsageTracker) MissingAssistantUsage() int {
 	if t == nil {
 		return 0
@@ -332,10 +336,10 @@ func (t *UsageTracker) MissingAssistantUsage() int {
 	return t.missingAssistantUsage
 }
 
-// ── Persist ──
+// ── 持久化 ──
 
-// Snapshot chép trạng thái lũy kế hiện tại thành domain.UsageState có thể tuần tự hoá.
-// Sliding window samples không đưa vào snapshot — nó là cửa sổ chẩn đoán ngắn hạn, ý nghĩa xuyên tiến trình không lớn.
+// Snapshot 拷贝hiện tại累计trạng thái为可序列化 domain.UsageState.
+// 滑动窗 samples không进 snapshot——它是短期诊断窗口，跨进程意义không大.
 func (t *UsageTracker) Snapshot() domain.UsageState {
 	if t == nil {
 		return domain.UsageState{}
@@ -359,9 +363,9 @@ func (t *UsageTracker) Snapshot() domain.UsageState {
 	return state
 }
 
-// LoadFromStore đọc bản chụp đã persist từ store.Usage và hồi	fill vào bộ nhớ. Trả về true nghĩa là
-// đã load được trạng thái không rỗng (schema khớp); false nghĩa là không có file hoặc không khả dụng,
-// bên gọi nên tiếp tục đi đường session replay hồi fill một lần.
+// LoadFromStore từ store.Usage đọc持久化快照并回填到内存.trả về true 表示
+// 成功tải到了一份非空（schema khớp）trạng thái;false 表示không cótệp或không可用，调用方
+// 应继续走 session replay 一次性回填.
 func (t *UsageTracker) LoadFromStore() (bool, error) {
 	if t == nil || t.store == nil {
 		return false, nil
@@ -377,7 +381,7 @@ func (t *UsageTracker) LoadFromStore() (bool, error) {
 	return true, nil
 }
 
-// SaveNowngay lập tức ghi snapshot hiện tại xuống đĩa. autoSaveLoop / Close đều ghi qua hàm này.
+// SaveNow 立刻把hiện tại snapshot ghi xuống.autoSaveLoop / Close đường dẫn都通过它写.
 func (t *UsageTracker) SaveNow() error {
 	if t == nil || t.store == nil {
 		return nil
@@ -385,8 +389,8 @@ func (t *UsageTracker) SaveNow() error {
 	return t.store.Usage.Save(t.Snapshot())
 }
 
-// StartAutoSave khởi chạy một goroutine, nghe saveCh + debounce ghi đĩa. Trước khi ctx done
-// sẽ flush trạng thái chưa lưu lần cuối. Closekích hoạt flush + thoát qua ctx cancel.
+// StartAutoSave 起一个 goroutine，监听 saveCh + debounce ghi xuống.ctx done trước会
+// 把最sau一次chưalưutrạng thái flush 出去.Close 通过 cancel ctx kích hoạt flush + 退出.
 func (t *UsageTracker) StartAutoSave(ctx context.Context) {
 	if t == nil || t.store == nil {
 		return
@@ -394,12 +398,12 @@ func (t *UsageTracker) StartAutoSave(ctx context.Context) {
 	go t.autoSaveLoop(ctx)
 }
 
-// autoSaveLoop điều lưu tín hiệu dirty tần suất cao thành ghi đĩa 500ms một lần.
+// autoSaveLoop 把高频 dirty tín hiệu节流为 500ms 一次ghi xuống.
 //
-// Ghi chú thiết kế: 500ms là giá trị kinh nghiệm — mỗi chuong 1-2 LLM turn, ghi đĩa 1-2 lần hoàn toàn chấp nhận được;
-// ngay cả khingười dùng thủ công ctrl+C thoát không kịp trigger timer, đường ctx cancel cũng sẽ flush lần cuối.
-// Crash thật (OS kill -9) sẽ mất lũy kế trong vòng 0.5s gần nhất — nhưng session jsonl upstream vẫn
-// là nguồn sự kiện đầy đủ, lần khởi động sau sẽ	replay từ sessions/ để bùchênh lệch.
+// 设计说明:500ms 是经验值——每章 1-2 个 LLM turn，ghi xuống 1-2 次完全可接受;
+// 即便用户手动 ctrl+C 退出来không及kích hoạt timer，ctx 取消đường dẫn也会 flush 最sau一次.
+// 真正崩溃（OS kill -9）会丢最近 0.5s 内累计——上游 session jsonl 仍是
+// 完整事实，下次khởi động会từ sessions/ replay 修补差额.
 func (t *UsageTracker) autoSaveLoop(ctx context.Context) {
 	const debounce = 500 * time.Millisecond
 	timer := time.NewTimer(time.Hour)
@@ -409,7 +413,7 @@ func (t *UsageTracker) autoSaveLoop(ctx context.Context) {
 	var pending bool
 	flush := func() {
 		if err := t.SaveNow(); err != nil {
-			slog.Warn("Ghi đĩa usage thất bại", "module", "usage", "err", err)
+			slog.Warn("usage ghi xuống失败", "module", "usage", "err", err)
 		}
 		pending = false
 	}
@@ -437,28 +441,36 @@ func (t *UsageTracker) autoSaveLoop(ctx context.Context) {
 	}
 }
 
-// applyState hồi fill bản chụp persist vào bộ nhớ. Chỉ gọi lúc khởi động (LoadFromStore / sau replay),
-// lúc này chưa khởi động autoSaveLoop / Record cũng không chạy concurrent, có thể không cần khoá;
-// nhưng giữ mu phòng trường hợpkiểm tra hoặc tương lai thứ tự gọi thay đổi dẫn đến concurrent.
+// applyState 把持久化快照写回内存.仅在khởi động时调用（LoadFromStore / replay sau），
+// 此时尚chưakhởi động autoSaveLoop / Record 也không会đồng thờikích hoạt，可không持锁;但保留 mu 以防
+// 测试或chưa来调用顺序变化引入đồng thời.
 func (t *UsageTracker) applyState(state domain.UsageState) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.overall = totalsFromState(state.Overall)
-	t.perAgent = make(map[string]*agentTotals, len(state.PerAgent))
-	for role, v := range state.PerAgent {
-		tot := totalsFromState(v)
-		t.perAgent[role] = &tot
+	if state.PerAgent == nil {
+		t.perAgent = make(map[string]*agentTotals, 4)
+	} else {
+		t.perAgent = make(map[string]*agentTotals, len(state.PerAgent))
+		for role, v := range state.PerAgent {
+			tot := totalsFromState(v)
+			t.perAgent[role] = &tot
+		}
 	}
-	t.perModel = make(map[string]*agentTotals, len(state.PerModel))
-	for model, v := range state.PerModel {
-		tot := totalsFromState(v)
-		t.perModel[model] = &tot
+	if state.PerModel == nil {
+		t.perModel = make(map[string]*agentTotals, 4)
+	} else {
+		t.perModel = make(map[string]*agentTotals, len(state.PerModel))
+		for model, v := range state.PerModel {
+			tot := totalsFromState(v)
+			t.perModel[model] = &tot
+		}
 	}
 	t.missingAssistantUsage = state.MissingUsage
 }
 
-// totalsSnapshot chép agentTotals trong bộ nhớ thành domain.AgentUsageTotals có thể persist.
-// Ring buffer samples cố tình không đưa ra — xem ghi chú UsageState.
+// totalsSnapshot 把内存 agentTotals 拷贝成可持久化 domain.AgentUsageTotals.
+// samples ring buffer nên意không带出去——见 UsageState 注释.
 func totalsSnapshot(t *agentTotals) domain.AgentUsageTotals {
 	if t == nil {
 		return domain.AgentUsageTotals{}
@@ -474,9 +486,8 @@ func totalsSnapshot(t *agentTotals) domain.AgentUsageTotals {
 	}
 }
 
-// totalsFromState hồi phục dạng persist thành agentTotals trong bộ nhớ. Samples để trống,
-// sau khi khởi động lại sẽ tích lũy lại từ 0, vài vòng Record sau có thể phục hồi
-// ngữ nghĩa "tỷ lệ trúng gần N lần".
+// totalsFromState 把持久化形态还原为内存 agentTotals.samples 留空，重启sau
+// 重新từ 0 bắt đầu积累，几轮 Record sau即可khôi phục"近 N 次命trong率"语义.
 func totalsFromState(s domain.AgentUsageTotals) agentTotals {
 	return agentTotals{
 		Input:        s.Input,
@@ -489,7 +500,7 @@ func totalsFromState(s domain.AgentUsageTotals) agentTotals {
 	}
 }
 
-// AgentUsage là bản chụplượng dùng lũy kế của một agent (expose cho UI).
+// AgentUsage 是一个 agent 累计用量快照（向 UI 暴露）.
 type AgentUsage struct {
 	Role            string
 	Model           string
@@ -505,7 +516,7 @@ type AgentUsage struct {
 	RecentSamples   int
 }
 
-// PerAgent trả về lượng lũy kế per role. Kết quả sắp giảm dần theo CacheRead, bỏ qua role chưa tiêu token.
+// PerAgent trả về各 role 累计用量.kết quả按 CacheRead 数量降序，chưa消费过 token  role 跳过.
 func (t *UsageTracker) PerAgent() []AgentUsage {
 	if t == nil {
 		return nil
@@ -541,7 +552,7 @@ func (t *UsageTracker) PerAgent() []AgentUsage {
 	return out
 }
 
-// PerModel trả về lượng lũy kế per model. Kết quả sắp giảm dần theo chi phí, thứ hai theo lượng đầu vào.
+// PerModel trả về各model累计用量.kết quả按成本降序，其次按nhập量降序.
 func (t *UsageTracker) PerModel() []AgentUsage {
 	if t == nil {
 		return nil
@@ -573,12 +584,12 @@ func (t *UsageTracker) PerModel() []AgentUsage {
 	return out
 }
 
-// resolveCost đồng thời trả về cost / saved / capable của thông điệp lần này.
-//   - cost: khớp registry thì nhân theo 4 hạng; không khớp thì quay lại cost từ provider
-//   - saved: chỉ khi khớp registry, CacheRead > 0, và InputCost > CacheReadCost thì > 0
-//   - capable: khớp registry và CacheReadCostPer1M của model đó > 0 → đã biết hỗ trợ prompt caching
+// resolveCost 同时trả về本次消息 cost / saved / capable.
+//   - cost: 注册表命trong按 4 项累乘;chưa命trong回落 provider 自带 cost
+//   - saved: 仅注册表命trong,CacheRead > 0,且 InputCost > CacheReadCost 时 > 0
+//   - capable: 注册表命trong且该model CacheReadCostPer1M > 0 → đã知支持 prompt caching
 //
-// modelName ưu tiên dùng giá trị bên gọi truyền vào (khi replay lấy từ _meta.model trong session jsonl).
+// modelName 优先用调用方传入（replay 时来自 session jsonl  _meta.model）.
 func (t *UsageTracker) resolveCost(modelName string, u agentcore.Usage) (cost, saved float64, capable bool) {
 	if entry, ok := models.DefaultRegistry().Resolve(modelName); ok {
 		c := computeCost(u, *entry)
@@ -594,8 +605,8 @@ func (t *UsageTracker) resolveCost(modelName string, u agentcore.Usage) (cost, s
 	return 0, 0, false
 }
 
-// agentRoleName chuẩn hoá tên subagent thành tên role.
-// architect_short/mid/long đều chuyển về architect; những tên khác giữ nguyên.
+// agentRoleName 把 subagent 名字归一到 role 名.
+// architect_short/mid/long 都归到 architect;其他原样trả về.
 func agentRoleName(agentName string) string {
 	if strings.HasPrefix(agentName, "architect_") {
 		return "architect"
@@ -603,16 +614,16 @@ func agentRoleName(agentName string) string {
 	return agentName
 }
 
-// computeCost tính chi phí USD của lần gọi theo đơn giá $/1M tokens.
+// computeCost 按 $/1M tokens 单价计算本次调用美元开销.
 //
-// Tiền đề ngữ nghĩa (do litellm từng provider thống nhất đảm bảo, xem anthropic.go / bedrock.go /
-// openai.go / gemini.go / compat.go điểm lắp Usage):
+// 语义trước提（由 litellm 各 provider 统一保证，参见 anthropic.go / bedrock.go /
+// openai.go / gemini.go / compat.go  Usage 装配点）:
 //
-//	u.Input  = toàn bộ token đầu vào, **bao gồm** CacheRead; không chứa CacheWrite
-//	u.Output = token đầu ra
+//	u.Input  = 全部nhập token，**chứa** CacheRead;không含 CacheWrite
+//	u.Output = xuất token
 //
-// Vì vậy nonCachedInput = u.Input - u.CacheRead hợp lệ với mọi provider.
-// Nhánh dự phòng giữ lại để đối phó khi tương lai có provider trả dữ liệu bẩn không sập.
+// 因此 nonCachedInput = u.Input - u.CacheRead 在所有 provider 都成立.
+// phòng hờ分支保留是为了应对chưa来某个 provider 误返脏dữ liệu时không至于崩.
 func computeCost(u agentcore.Usage, e models.ModelEntry) float64 {
 	nonCachedInput := u.Input - u.CacheRead
 	if nonCachedInput < 0 {
@@ -626,9 +637,9 @@ func computeCost(u agentcore.Usage, e models.ModelEntry) float64 {
 	return c
 }
 
-// computeSaved ước tính số USD tiết kiệm được nhờ CacheRead trúng so với "tính theo giá đầu vào thường".
-// Lưu ý phí CacheWrite không trừ — nó thuộc khoản đầu tư cần thiết "để dọn đường cho lượt trúng sau",
-// lợi nhuận thực tế thu hồi dần qua.CacheRead lũy kế về sau.
+// computeSaved 估算 CacheRead 命trong相对于"按普通nhập价计费"省下美元.
+// 注意 CacheWrite 溢价không抵扣 — 它属于"为tiếp theo命trong铺路"必要投入，
+// 真实收益靠tiếp theo CacheRead 累计thu hồi.
 func computeSaved(u agentcore.Usage, e models.ModelEntry) float64 {
 	if u.CacheRead <= 0 || e.InputCostPer1M <= 0 {
 		return 0

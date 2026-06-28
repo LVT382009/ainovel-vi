@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 type scriptedLLM struct {
@@ -103,7 +103,7 @@ func TestRunnerGeneratesProfileThenSkipsUnchanged(t *testing.T) {
 		if ev.Err != nil {
 			t.Fatalf("rerun errored: %v", ev.Err)
 		}
-		if strings.Contains(ev.Message, "hồ sơ đã cập nhật") {
+		if strings.Contains(ev.Message, "画像đã是最新") {
 			upToDate = true
 		}
 	}

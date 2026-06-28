@@ -6,11 +6,11 @@ import (
 	"fmt"
 
 	"github.com/voocel/agentcore/schema"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// SaveVolumeSummaryTool Lưu tóm tắt cấp tập, Editor gọi khi kết thúc tập.
+// SaveVolumeSummaryTool lưu卷级tóm tắt，Editor 在卷kết thúc时调用.
 type SaveVolumeSummaryTool struct {
 	store *store.Store
 }
@@ -21,20 +21,20 @@ func NewSaveVolumeSummaryTool(store *store.Store) *SaveVolumeSummaryTool {
 
 func (t *SaveVolumeSummaryTool) Name() string { return "save_volume_summary" }
 func (t *SaveVolumeSummaryTool) Description() string {
-	return "Lưu tóm tắt cấp tập (chế độ trường thiên, gọi khi kết thúc tập)"
+	return "lưu卷级tóm tắt（长篇模式，卷kết thúc时调用）"
 }
-func (t *SaveVolumeSummaryTool) Label() string { return "Lưu tóm tắt tập" }
+func (t *SaveVolumeSummaryTool) Label() string { return "lưu卷tóm tắt" }
 
-// Công cụ ghi, cấm đồng thời.
+// 写công cụ，禁止đồng thời.
 func (t *SaveVolumeSummaryTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *SaveVolumeSummaryTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *SaveVolumeSummaryTool) Schema() map[string]any {
 	return schema.Object(
-		schema.Property("volume", schema.Int("Số tập")).Required(),
-		schema.Property("title", schema.String("Tiêu đề tập")).Required(),
-		schema.Property("summary", schema.String("Tóm tắt tập (trong 500 chữ)")).Required(),
-		schema.Property("key_events", schema.Array("Sự kiện chính trong tập", schema.String(""))).Required(),
+		schema.Property("volume", schema.Int("卷号")).Required(),
+		schema.Property("title", schema.String("卷标题")).Required(),
+		schema.Property("summary", schema.String("卷tóm tắt（500字以内）")).Required(),
+		schema.Property("key_events", schema.Array("卷内关键sự kiện", schema.String(""))).Required(),
 	)
 }
 

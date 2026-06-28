@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// --- Các hàm hỗ trợ ---
+// --- 辅助hàm ---
 
 func renderField(label, value string) string {
 	if value == "" {
@@ -48,9 +48,9 @@ func renderContextUsageField(label string, percent float64, tokens, window int) 
 	return fieldLabelStyle.Render(label) + usage + "\n"
 }
 
-// formatContextWindow định dạng số token thành nhãn cửa sổ nhỏ gọn: "128K" / "200K" / "1M" / "2M".
-// 1048576 (2^20) của Gemini v.v. nghĩa kỹ thuật là 1M sẽ hiển thị "1M" thay vì "1.0M".
-// n<=0 trả về chuỗi rỗng, hàm gọi nên dựa vào đó quyết định có hiển thị hay không.
+// formatContextWindow 把 token 数格式化成紧凑窗口标记:"128K" / "200K" / "1M" / "2M".
+// Gemini  1048576 (2^20) 等技术意义上 1M 会展示为 "1M" 而非 "1.0M".
+// n<=0 trả về空串，调用方应据此决定是否展示.
 func formatContextWindow(n int) string {
 	if n <= 0 {
 		return ""
@@ -69,7 +69,7 @@ func formatContextWindow(n int) string {
 	return fmt.Sprintf("%d", n)
 }
 
-// formatCostUSD định dạng chi phí bằng USD. Dưới $0.01 dùng 4 chữ số thập phân, nếu không thì 2 chữ số. 0 trả về chuỗi rỗng.
+// formatCostUSD 格式化美元成本.<$0.01 用 4 位小数，否则 2 位.0 trả về空.
 func formatCostUSD(usd float64) string {
 	if usd <= 0 {
 		return ""

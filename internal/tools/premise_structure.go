@@ -3,25 +3,28 @@ package tools
 import (
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 var premiseHeadingAliases = map[string]string{
-	"Định vị thể loại":       "Định vị thể loại",
-	"Thể loại và giai điệu":  "Thể loại và giai điệu",
-	"Xung đột cốt lõi":       "Xung đột cốt lõi",
-	"Mục tiêu nhân vật chính": "Mục tiêu nhân vật chính",
-	"Hướng kết thúc":         "Hướng kết thúc",
-	"Vùng cấm viết":          "Vùng cấm viết",
-	"Điểm bán khác biệt":     "Điểm bán khác biệt",
-	"Lưỡi câu khác biệt":     "Lưỡi câu khác biệt",
-	"Lời hứa thanh toán cốt lõi": "Lời hứa thanh toán cốt lõi",
-	"Động cơ cốt truyện":     "Động cơ cốt truyện",
-	"Chuỗi quan hệ/phát triển": "Chuỗi quan hệ/phát triển",
-	"Lộ trình thăng tiến":    "Lộ trình thăng tiến",
-	"Nút chuyển giữa kỳ":     "Nút chuyển giữa kỳ",
-	"Đề mô khúc cuối":        "Đề mô khúc cuối",
-	"Tính thích ứng truyện ngắn": "Tính thích ứng truyện ngắn",
+	"题材定位":    "题材定位",
+	"题材和基调":   "题材和基调",
+	"核心冲突":    "核心冲突",
+	"主角目标":    "主角目标",
+	"结局方向":    "终局方向",
+	"终局方向":    "终局方向",
+	"写作禁区":    "写作禁区",
+	"差异化卖点":   "差异化卖点",
+	"差异化钩子":   "差异化钩子",
+	"核心兑现承诺":  "核心兑现承诺",
+	"nên事引擎":    "nên事引擎",
+	"quan hệ/成长主线": "quan hệ/成长主线",
+	"nâng cấpđường dẫn":    "nâng cấpđường dẫn",
+	"trong段转折":    "trong段转折",
+	"trong期转向":    "trong段转折",
+	"终局命题":    "终局命题",
+	"短篇适配性":   "短篇适配性",
+	"本作为什么适合短篇/单卷收束": "短篇适配性",
 }
 
 func parsePremiseSections(premise string) map[string]string {
@@ -94,34 +97,34 @@ func premiseStructure(premise string, tier domain.PlanningTier) map[string]any {
 
 func requiredPremiseHeadings(tier domain.PlanningTier) []string {
 	common := []string{
-		"Thể loại và giai điệu",
-		"Định vị thể loại",
-		"Xung đột cốt lõi",
-		"Mục tiêu nhân vật chính",
-		"Hướng kết thúc",
-		"Vùng cấm viết",
-		"Điểm bán khác biệt",
-		"Lưỡi câu khác biệt",
-		"Lời hứa thanh toán cốt lõi",
+		"题材和基调",
+		"题材定位",
+		"核心冲突",
+		"主角目标",
+		"终局方向",
+		"写作禁区",
+		"差异化卖点",
+		"差异化钩子",
+		"核心兑现承诺",
 	}
 
 	switch tier {
 	case domain.PlanningTierLong:
 		return append(common,
-			"Động cơ cốt truyện",
-			"Chuỗi quan hệ/phát triển",
-			"Lộ trình thăng tiến",
-			"Nút chuyển giữa kỳ",
-			"Đề mô khúc cuối",
+			"nên事引擎",
+			"quan hệ/成长主线",
+			"nâng cấpđường dẫn",
+			"trong段转折",
+			"终局命题",
 		)
 	case domain.PlanningTierMid:
 		return append(common,
-			"Động cơ cốt truyện",
-			"Nút chuyển giữa kỳ",
+			"nên事引擎",
+			"trong段转折",
 		)
 	case domain.PlanningTierShort:
 		return append(common,
-			"Tính thích ứng truyện ngắn",
+			"短篇适配性",
 		)
 	default:
 		return common

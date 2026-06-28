@@ -7,49 +7,48 @@ import (
 	"sync/atomic"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// subagentMaxConsecutiveBlocks: sau khi chặn liên tiếp N lần thì nâng cấp thành dừng hẳn, tránh mô hình yếu lặp vô hạn.
+// subagentMaxConsecutiveBlocks chặn liên tục N lầnsaunâng cấp为dừng，避免弱model死vòng lặp.
 const subagentMaxConsecutiveBlocks = 3
 
-// hardStopReasons là các lý do từ chối trả lời từ provider không thể khôi phục bằng tin nhắn giục.
-// Tiêm "phải commit" vô dụng với chúng, trái lại mỗi lần tạo ra một lần gọi LLM tiêu tốn token,
-// và cuối cùng nâng cấp escalate khiến coordinator điều phối lại toàn bộ SubAgent,
-// cộng thêm nhiều lần lãng phí (thực tế ch02 va safety, một lần viết chương tạo 3 lần điều phối lại
-// 17 lần gọi LLM, tỷ lệ trúng giảm từ 50% xuống 2.8%).
+// hardStopReasons 是không có法用催促消息khôi phục provider 端拒答原因.注入
+// "phải commit" 对它们không có效，反而每次产生一次完整 LLM 调用 token 消耗，
+// 并最终nâng cấp escalate sau让 coordinator 重派整个 SubAgent，叠加多倍浪费
+// （实测 ch02 撞 safety 时一次写章产生 3 次重派 17 次 LLM 调用,命trong率
+// từ 50% 跌到 2.8%）.
 //
-// Lưu ý StopReasonError / StopReasonAborted không cần đưa vào: agentcore trong
-// loop.go khi nhận hai stop reason này sẽ kết thúc run ngay, không gọi StopGuard.
-// Ở đây chỉ liệt kê các ngữ nghĩa từ chối trả lời của provider thực sự đến StopGuard.
-var hardStopReasons map[agentcore.StopReason]struct{}{ 0: {},
-	"safety":          {},
-	"content_filter":  {},
+// 注意 StopReasonError / StopReasonAborted khôngcần列入:agentcore 在
+// loop.go 收到这两种 stop reason 时直接dừng run，根本không会调用 StopGuard.
+// 这里只列那些会真正走到 StopGuard  provider 拒答语义.
+var hardStopReasons = map[agentcore.StopReason]struct{}{
+	"safety":         {},
+	"content_filter": {},
 }
 
-// newCheckpointDeltaGuard tạo một StopGuard:
-// sau baseline nếu chưa xuất hiện checkpoint của step chỉ định, thì từ chối end_turn.
-// baseline do bên gọi tại thời điểm factory chụp, đảm bảo ngữ nghĩa per-run chính xác.
-func newCheckpointDeltaGuard(st *store.Store, agentName string, requiredSteps []string, blockMsg string, baseline int) agentcore.StopGuard {
-	var consecutive atomic.Int32
+// newCheckpointDeltaGuard 构造一个 StopGuard:
+// 在 baseline 之sau若chưa出现指定 step  checkpoint，则拒绝 end_turn.
+// baseline 由调用方在 factory 时刻捕获，保证 per-run 语义正确.
+func newCheckpointDeltaGuard(st *store.Store, agentName string, requiredSteps []string, blockMsg string) agentcore.StopGuard {
+	var baseline int64
+	if cp := st.Checkpoints.LatestGlobal(); cp != nil {
+		baseline = cp.Seq
+	}
 	need := make(map[string]struct{}, len(requiredSteps))
 	for _, s := range requiredSteps {
 		need[s] = struct{}{}
 	}
-
-	return func(ctx context.Context, info agentcore.StopInfo) agentcore.StopDecision {
-		// provider-end từ chối cứng: không lưu vết, không tiêm tin nhắn, trực tiếp nâng cấp kết thúc.
-		if _, yes := hardStopReasons[info.Reason]; yes {
-			slog.Error("subagent stop_guard provider từ chối cứng, nâng cấp kết thúc",
-				"module", "host.reminder", "agent", agentName, "turn", info.TurnIndex, "reason", info.Reason)
+	var consecutive atomic.Int32
+	return func(_ context.Context, info agentcore.StopInfo) agentcore.StopDecision {
+		// không可khôi phụclỗi:直接nâng cấp，không浪费一次催促.
+		if _, hard := hardStopReasons[info.Message.StopReason]; hard {
+			slog.Error("subagent stop_guard 检测到dừng máy không thể khôi phục，立即nâng cấp",
+				"module", "host.reminder", "agent", agentName,
+				"turn", info.TurnIndex, "stop_reason", info.Message.StopReason)
 			return agentcore.StopDecision{Allow: false, Escalate: true}
 		}
-
-		if info.Reason != agentcore.StopReasonEndTurn {
-			return agentcore.StopDecision{Allow: true}
-		}
-
-		// Quét ngược: checkpoint mới ở cuối, gặp <= baseline thì break.
+		// 倒序扫描:新 checkpoint 在尾部，遇到 <= baseline 即可 break.
 		all := st.Checkpoints.All()
 		for i := len(all) - 1; i >= 0; i-- {
 			cp := all[i]
@@ -63,7 +62,7 @@ func newCheckpointDeltaGuard(st *store.Store, agentName string, requiredSteps []
 		}
 		n := consecutive.Add(1)
 		if n > subagentMaxConsecutiveBlocks {
-			slog.Error("subagent stop_guard chặn liên tiếp vượt giới hạn, nâng cấp thành dừng hẳn",
+			slog.Error("subagent stop_guard vượt quá giới hạn chặn liên tục，nâng cấp为dừng",
 				"module", "host.reminder", "agent", agentName, "turn", info.TurnIndex, "consecutive", n)
 			return agentcore.StopDecision{Allow: false, Escalate: true}
 		}
@@ -73,45 +72,44 @@ func newCheckpointDeltaGuard(st *store.Store, agentName string, requiredSteps []
 	}
 }
 
-// NewWriterStopGuard yêu cầu writer trong vòng này phải tạo ít nhất một commit_chapter thành công.
+// NewWriterStopGuard 要求 writer 本轮至少产生一次成功 commit_chapter.
 func NewWriterStopGuard(st *store.Store) agentcore.StopGuard {
 	return newCheckpointDeltaGuard(st, "writer",
 		[]string{"commit"},
-		"Bạn phải gọi commit_chapter để nộp chương này trước khi kết thúc. draft_chapter chỉ lưu bản nháp, không tính hoàn thành.",
+		"你phải调用 commit_chapter nộp本章sau才能kết thúc.draft_chapter 只是lưu草稿，không算hoàn thành.",
 	)
 }
 
-// NewArchitectStopGuard yêu cầu architect trong vòng này phải lưu ít nhất một lần save_foundation.
+// NewArchitectStopGuard 要求 architect 本轮至少ghi xuống一次 save_foundation.
 func NewArchitectStopGuard(st *store.Store) agentcore.StopGuard {
 	return newCheckpointDeltaGuard(st, "architect",
 		[]string{
 			"premise", "outline", "layered_outline", "characters", "world_rules",
 			"expand_arc", "append_volume", "update_compass", "complete_book",
 		},
-		"Bạn phải gọi save_foundation để lưu kết quả xuống đĩa trước khi kết thúc. Chỉ xuất Markdown/JSON thì xem như mất.",
+		"你phải调用 save_foundation sẽ产出ghi xuốngsau才能kết thúc.只xuất Markdown/JSON 文字等于丢失.",
 	)
 }
 
-// NewEditorStopGuard yêu cầu editor trong vòng này phải lưu sản phẩm khớp với "nhiệm vụ" rồi mới kết thúc.
+// NewEditorStopGuard 要求 editor 本轮ghi xuốngvới"任务"khớp产物sau才能kết thúc.
 //
-// Nhận thức nhiệm vụ: khi được điều phối tạo tóm tắt, chỉ save_review (phúc tra) không tính hoàn thành
-// -- phải tạo tóm tắt tương ứng. Nếu không, editor "được điều phối tạo tóm tắt chuỗi nhưng phúc tra trước"
-// sẽ thỏa mãn tiêu chí cũ lỏng lẻo và kết thúc sớm, tóm tắt chuỗi không bao giờ được lưu
-// (kết hợp dispatcher khử trùng vô hiệu từng gây vòng lặp chết liên kết khung chuỗi, xem outline-exhaustion-livelock).
-// Thoát StopAfterTool sẽ bỏ qua StopGuard (loop.go), nên build.go đồng bộ di chuyển save_review ra khỏi dừng cứng,
-// để sau phúc tra có thể tiếp tục đến công cụ tóm tắt, rồi guard này canh gác kết thúc.
+// 任务感知:được派去生成tóm tắt时，仅 save_review（复核）không算hoàn thành——phải产出对应tóm tắt.
+// 否则"được派生成弧tóm tắt却先复核" editor 会满足旧宽松判据提trướckết thúc，弧tóm tắt永khôngghi xuống
+// （配合 dispatcher loại trùng lặp哑火曾导致卷trong骨架弧死vòng lặp，详见 outline-exhaustion-livelock）.
+// StopAfterTool 退出会绕过 StopGuard（loop.go），nên build.go đồng bộ把 save_review 移出硬停，
+// 让复核sau能继续走到tóm tắtcông cụ，再由本 guard 把关收尾.
 func NewEditorStopGuard(st *store.Store, task string) agentcore.StopGuard {
 	switch {
-	case strings.Contains(task, "save_volume_summary") || strings.Contains(task, "tóm tắt tập"):
+	case strings.Contains(task, "save_volume_summary") || strings.Contains(task, "卷tóm tắt"):
 		return newCheckpointDeltaGuard(st, "editor", []string{"volume_summary"},
-			"Nhiệm vụ lần này là tạo tóm tắt tập: bạn phải gọi save_volume_summary lưu xuống đĩa rồi mới kết thúc, save_review phúc tra không tính hoàn thành.")
-	case strings.Contains(task, "save_arc_summary") || strings.Contains(task, "tóm tắt chuỗi"):
+			"本次任务是生成卷tóm tắt:你phải调用 save_volume_summary ghi xuốngsau才能kết thúc，save_review 复核không算hoàn thành.")
+	case strings.Contains(task, "save_arc_summary") || strings.Contains(task, "弧tóm tắt"):
 		return newCheckpointDeltaGuard(st, "editor", []string{"arc_summary"},
-			"Nhiệm vụ lần này là tạo tóm tắt chuỗi: bạn phải gọi save_arc_summary lưu xuống đĩa rồi mới kết thúc, save_review phúc tra không tính hoàn thành.")
+			"本次任务是生成弧tóm tắt:你phải调用 save_arc_summary ghi xuốngsau才能kết thúc，save_review 复核không算hoàn thành.")
 	default:
-		// Phúc tra hoặc nhiệm vụ tạm: chỉ cần lưu một trong review/tóm tắt là được (giữ hành vi lỏng lẻo hiện có).
+		// 评审或临时任务:任一xem xét/tóm tắtghi xuống即可（保持既有宽松行为）.
 		return newCheckpointDeltaGuard(st, "editor",
 			[]string{"review", "arc_summary", "volume_summary"},
-			"Bạn phải gọi một trong save_review / save_arc_summary / save_volume_summary để lưu kết quả xuống đĩa rồi mới kết thúc.")
+			"你phải调用 save_review / save_arc_summary / save_volume_summary 之一ghi xuốngkết quảsau才能kết thúc.")
 	}
 }

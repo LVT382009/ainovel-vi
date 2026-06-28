@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func TestSaveAndLoadRunMeta(t *testing.T) {
@@ -54,8 +54,8 @@ func TestAppendSteerEntry(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// Lần đầu thêm (meta/run.json không tồn tại)
-	e1 := domain.SteerEntry{Input: "Đổi nhân vật chính thành nữ", Timestamp: "2026-03-07T10:01:00+08:00"}
+	// 首次追加（meta/run.json không存在）
+	e1 := domain.SteerEntry{Input: "主角改成女性", Timestamp: "2026-03-07T10:01:00+08:00"}
 	if err := store.RunMeta.AppendSteerEntry(e1); err != nil {
 		t.Fatalf("AppendSteerEntry 1: %v", err)
 	}
@@ -64,12 +64,12 @@ func TestAppendSteerEntry(t *testing.T) {
 	if len(meta.SteerHistory) != 1 {
 		t.Fatalf("expected 1 entry, got %d", len(meta.SteerHistory))
 	}
-	if meta.SteerHistory[0].Input != "Đổi nhân vật chính thành nữ" {
+	if meta.SteerHistory[0].Input != "主角改成女性" {
 		t.Errorf("input mismatch: %s", meta.SteerHistory[0].Input)
 	}
 
-	// Thêm mục thứ hai
-	e2 := domain.SteerEntry{Input: "Thêm tình tiết lật ngầm", Timestamp: "2026-03-07T10:02:00+08:00"}
+	// 追加第二条
+	e2 := domain.SteerEntry{Input: "加入反转", Timestamp: "2026-03-07T10:02:00+08:00"}
 	_ = store.RunMeta.AppendSteerEntry(e2)
 
 	meta, _ = store.RunMeta.Load()
@@ -128,7 +128,7 @@ func TestAppendSteerEntry_PreservesExistingMeta(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// Lưu RunMeta trước
+	// 先lưu RunMeta
 	_ = store.RunMeta.Save(domain.RunMeta{
 		StartedAt: "2026-03-07T10:00:00+08:00",
 		Provider:  "openrouter",
@@ -136,7 +136,7 @@ func TestAppendSteerEntry_PreservesExistingMeta(t *testing.T) {
 		Model:     "gpt-4o",
 	})
 
-	// Thêm Steer không được ghi đè các trường khác
+	// 追加 Steer không应覆盖其他字段
 	_ = store.RunMeta.AppendSteerEntry(domain.SteerEntry{Input: "test", Timestamp: "now"})
 
 	meta, _ := store.RunMeta.Load()
@@ -158,17 +158,17 @@ func TestInitRunMeta_PreservesHistory(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// Tạo RunMeta có lịch sử trước
+	// 先建立带历史 RunMeta
 	_ = store.RunMeta.Save(domain.RunMeta{
 		StartedAt:    "old",
 		Provider:     "openai",
 		Style:        "fantasy",
 		Model:        "old-model",
-		SteerHistory: []domain.SteerEntry{{Input: "Can thiệp lịch sử", Timestamp: "ts"}},
-		PendingSteer: "Chờ xử lý",
+		SteerHistory: []domain.SteerEntry{{Input: "历史干预", Timestamp: "ts"}},
+		PendingSteer: "待xử lý",
 	})
 
-	// InitRunMeta phải giữ lại SteerHistory và PendingSteer
+	// InitRunMeta 应保留 SteerHistory 和 PendingSteer
 	_ = store.RunMeta.Init("suspense", "openrouter", "new-model")
 
 	meta, _ := store.RunMeta.Load()
@@ -181,10 +181,10 @@ func TestInitRunMeta_PreservesHistory(t *testing.T) {
 	if meta.Model != "new-model" {
 		t.Errorf("model should be updated, got %s", meta.Model)
 	}
-	if len(meta.SteerHistory) != 1 || meta.SteerHistory[0].Input != "Can thiệp lịch sử" {
+	if len(meta.SteerHistory) != 1 || meta.SteerHistory[0].Input != "历史干预" {
 		t.Errorf("steer history should be preserved, got %v", meta.SteerHistory)
 	}
-	if meta.PendingSteer != "Chờ xử lý" {
+	if meta.PendingSteer != "待xử lý" {
 		t.Errorf("pending steer should be preserved, got %s", meta.PendingSteer)
 	}
 }
@@ -193,16 +193,16 @@ func TestSetAndClearPendingSteer(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// Cài đặt PendingSteer
-	if err := store.RunMeta.SetPendingSteer("Đổi nhân vật chính thành nữ"); err != nil {
+	// 设置 PendingSteer
+	if err := store.RunMeta.SetPendingSteer("主角改成女性"); err != nil {
 		t.Fatalf("SetPendingSteer: %v", err)
 	}
 	meta, _ := store.RunMeta.Load()
-	if meta.PendingSteer != "Đổi nhân vật chính thành nữ" {
+	if meta.PendingSteer != "主角改成女性" {
 		t.Errorf("expected pending steer, got %s", meta.PendingSteer)
 	}
 
-	// Xóa
+	// 清除
 	if err := store.RunMeta.ClearPendingSteer(); err != nil {
 		t.Fatalf("ClearPendingSteer: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestClearPendingSteer_Noop(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// Gọi trên meta rỗng không báo lỗi
+	// 空 meta 上调用không报错
 	if err := store.RunMeta.ClearPendingSteer(); err != nil {
 		t.Fatalf("ClearPendingSteer on empty: %v", err)
 	}

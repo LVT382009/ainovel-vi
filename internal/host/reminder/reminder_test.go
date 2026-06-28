@@ -2,11 +2,12 @@ package reminder
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 func newTestStore(t *testing.T) *store.Store {
@@ -26,7 +27,7 @@ func TestStopGuard_AllowsStopOnlyWhenComplete(t *testing.T) {
 
 	guard := NewStopGuard(s, nil)
 
-	// Chua Complete: phai chan + inject
+	// 尚chưa Complete:phảichặn + 注入
 	decision := guard(context.Background(), agentcore.StopInfo{TurnIndex: 1})
 	if decision.Allow {
 		t.Fatal("stop must be blocked before Phase=Complete")
@@ -35,7 +36,7 @@ func TestStopGuard_AllowsStopOnlyWhenComplete(t *testing.T) {
 		t.Fatal("inject message required when blocking")
 	}
 
-	// Chuyen sang Complete: cho phep
+	// 转 Complete:放行
 	if err := s.Progress.UpdatePhase(domain.PhaseComplete); err != nil {
 		t.Fatalf("update phase: %v", err)
 	}
@@ -74,22 +75,54 @@ func TestStopGuard_EscalatesAfterTooManyConsecutiveBlocks(t *testing.T) {
 	}
 }
 
-// TestSubAgentGuard_HardStopReasonEscalatesImmediately kiem chung: khi model
-// tra ve safety / content_filter (nhung tu choi khong phuc hoi duoc tu phia
-// provider), StopGuard cua sub-agent phai Escalate ngay lap tuc thay vi inject
-// tin nhan giuc gia.
+func TestStopGuard_DefaultBlockMessageWaitsForHost(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.Progress.Init("test", 3); err != nil {
+		t.Fatalf("init progress: %v", err)
+	}
+	if err := s.Progress.UpdatePhase(domain.PhaseWriting); err != nil {
+		t.Fatalf("update phase: %v", err)
+	}
+
+	decision := NewStopGuard(s, nil)(context.Background(), agentcore.StopInfo{TurnIndex: 1})
+	if !strings.Contains(decision.InjectMessage, "[Host 下达指令]") {
+		t.Fatalf("inject message should point to Host instruction, got %q", decision.InjectMessage)
+	}
+	for _, forbidden := range []string{"查 novel_context", "调子代理"} {
+		if strings.Contains(decision.InjectMessage, forbidden) {
+			t.Fatalf("inject message should not suggest freelance action %q: %q", forbidden, decision.InjectMessage)
+		}
+	}
+}
+
+func TestStopGuard_DefaultBlockMessageAllowsCoordinatorJudgmentWhenNoRoute(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.Progress.Init("test", 3); err != nil {
+		t.Fatalf("init progress: %v", err)
+	}
+
+	decision := NewStopGuard(s, nil)(context.Background(), agentcore.StopInfo{TurnIndex: 1})
+	if strings.Contains(decision.InjectMessage, "[Host 下达指令]") {
+		t.Fatalf("no-route inject should not tell coordinator to wait for Host, got %q", decision.InjectMessage)
+	}
+	if !strings.Contains(decision.InjectMessage, "裁定cảnh") {
+		t.Fatalf("no-route inject should mention coordinator judgment, got %q", decision.InjectMessage)
+	}
+}
+
+// TestSubAgentGuard_HardStopReasonEscalatesImmediately xác minh:modeltrả về
+// safety / content_filter 这类không可khôi phục provider 端拒答时，子代理 StopGuard
+// phải立即 Escalate 而không是注入催促消息.
 //
-// Boi canh lich su: thuc te hy3-preview:free viet chuong 2 bi lien tuc 8 lan
-// stop_reason='safety' tu choi; logic cu lap lai inject "phai commit", model
-// tiep tuc safety, tich luy 3 lan block moi escalate, sau do coordinator lai
-// phan lai writer tong cong 3 lan. Moi lan phan lai la SubAgent moi => cache
-// tien to khoi dong lanh. Sau khi sua, lan safety dau tien escalate ngay,
-// coordinator thay thong bao loi LLM khong phuc hoi duoc, co huong doi
-// duong thay vi phan lai.
+// 历史背景:实测 hy3-preview:free 写第 2 章时连续 8 次 stop_reason='safety'
+// 拒答;旧logic反复注入"phải commit"，model继续 safety，攒到 3 次 block 才 escalate，
+// 之sau coordinator 又重派 writer 总共 3 次.每次重派都是新 SubAgent → bộ đệm
+// trước缀全部冷khởi động.修复sau第一次 safety 立即 escalate，coordinator từ LLM
+// lỗi消息看到không可khôi phục，倾向于换đường dẫn而không是重派.
 //
-// Chi test safety / content_filter: StopReasonError / StopReasonAborted di
-// theo nhanh agentcore loop.go ket thuc run ngay, hoan toan khong goi
-// StopGuard, them vao chi tao ra dead code.
+// 注意只测 safety / content_filter:StopReasonError / StopReasonAborted 走
+// agentcore loop.go 直接dừng run 分支，根本không会调用 StopGuard，列进来反而
+// 引入死代码.
 func TestSubAgentGuard_HardStopReasonEscalatesImmediately(t *testing.T) {
 	cases := []agentcore.StopReason{
 		agentcore.StopReason("safety"),
@@ -114,9 +147,8 @@ func TestSubAgentGuard_HardStopReasonEscalatesImmediately(t *testing.T) {
 	}
 }
 
-// TestSubAgentGuard_NormalStopStillBlocks dam bao hanh vi chan stop_reason
-// binh thuong khong bi anh huong boi nhanh loi cu—LLM tu dung ma khong
-// commit thi van phai giuc.
+// TestSubAgentGuard_NormalStopStillBlocks 确保对正常 stop_reason chặn行为
+// không受硬lỗi旁路影响——LLM 自停且没 commit 时仍然要催.
 func TestSubAgentGuard_NormalStopStillBlocks(t *testing.T) {
 	s := newTestStore(t)
 	guard := NewWriterStopGuard(s)
@@ -136,9 +168,8 @@ func TestSubAgentGuard_NormalStopStillBlocks(t *testing.T) {
 	}
 }
 
-// TestStopGuard_NonConsecutiveTurnResetsCounter kiem chung: khi TurnIndex
-// giua hai lan block khong lien tuc (LLM da thuc hien tool call hoac
-// user resume), bo dem consecutive duoc reset.
+// TestStopGuard_NonConsecutiveTurnResetsCounter xác minh:两次 block 之间 TurnIndex
+// không相邻（trong间 LLM 做了 tool call 或用户 resume）时，consecutive 计数重置.
 func TestStopGuard_NonConsecutiveTurnResetsCounter(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.Progress.Init("test", 3); err != nil {
@@ -167,17 +198,15 @@ func TestStopGuard_NonConsecutiveTurnResetsCounter(t *testing.T) {
 	}
 }
 
-// TestEditorStopGuard_TaskAware kiem chung nhan thuc nhiem vu: khi duoc
-// phat sinh tom tat chuoi, chi save_review (phuc nhan) khong tinh hoan
-// thanh, phai tao arc_summary moi cho phep—chan dau muc Defect C cua
-// vong lap chet trong chuoi.
+// TestEditorStopGuard_TaskAware xác minh任务感知:được派生成弧tóm tắt时，仅 save_review（复核）
+// không算hoàn thành，phải产出 arc_summary 才放行——封堵卷trong骨架弧死vòng lặp起点 Defect C.
 func TestEditorStopGuard_TaskAware(t *testing.T) {
 	normalStop := agentcore.StopInfo{TurnIndex: 1, Message: agentcore.Message{StopReason: agentcore.StopReasonStop}}
 
-	// Nhiem vu tom tat + chi luu review -> phai chan (review khong dat yeu cau arc_summary).
+	// tóm tắt任务 + 只存了 review → phảichặn（review không满足 arc_summary 要求）.
 	t.Run("summary task blocks on review only", func(t *testing.T) {
 		s := newTestStore(t)
-		guard := NewEditorStopGuard(s, "Tao tom tat chuoi 1 tap 5 (save_arc_summary)")
+		guard := NewEditorStopGuard(s, "生成第 5 卷第 1 弧tóm tắt（save_arc_summary）")
 		if _, err := s.Checkpoints.Append(domain.ArcScope(5, 1), "review", "reviews/v05a01.json", "d1"); err != nil {
 			t.Fatalf("append review: %v", err)
 		}
@@ -186,10 +215,10 @@ func TestEditorStopGuard_TaskAware(t *testing.T) {
 		}
 	})
 
-	// Nhiem vu tom tat + da co arc_summary -> cho phep.
+	// tóm tắt任务 + đã存 arc_summary → 放行.
 	t.Run("summary task allows on arc_summary", func(t *testing.T) {
 		s := newTestStore(t)
-		guard := NewEditorStopGuard(s, "Tao tom tat chuoi 1 tap 5 (save_arc_summary)")
+		guard := NewEditorStopGuard(s, "生成第 5 卷第 1 弧tóm tắt（save_arc_summary）")
 		if _, err := s.Checkpoints.Append(domain.ArcScope(5, 1), "arc_summary", "summaries/arc-v05a01.json", "d1"); err != nil {
 			t.Fatalf("append arc_summary: %v", err)
 		}
@@ -198,10 +227,10 @@ func TestEditorStopGuard_TaskAware(t *testing.T) {
 		}
 	})
 
-	// Nhiem vu xem xet + da luu review -> cho phep (hanh vi thoang mac dinh khong doi).
+	// 评审任务 + 存了 review → 放行（mặc định宽松行为không变）.
 	t.Run("review task allows on review", func(t *testing.T) {
 		s := newTestStore(t)
-		guard := NewEditorStopGuard(s, "Xem xet chuoi 1 tap 5 pham vi chuoi (scope=arc)")
+		guard := NewEditorStopGuard(s, "对第 5 卷第 1 弧做弧级评审（scope=arc）")
 		if _, err := s.Checkpoints.Append(domain.ArcScope(5, 1), "review", "reviews/v05a01.json", "d1"); err != nil {
 			t.Fatalf("append review: %v", err)
 		}

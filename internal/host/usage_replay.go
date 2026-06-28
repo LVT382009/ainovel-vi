@@ -13,14 +13,13 @@ import (
 	"github.com/voocel/agentcore"
 )
 
-// sessionRecord la dang phan tich nhe cua moi ban ghi trong meta/sessions/*.jsonl — chi lay
-// cac truong can thiet de tinh tong usage. Cac truong lon nhu Content duoc bo qua phan tich,
-// tiet kiem IO khi khoi dong.
+// sessionRecord 是 meta/sessions/*.jsonl 单条ghi chép轻量解析形态——只取
+// 累计 usage cần字段.Content 等大字段跳过解析，节省khởi động期 IO.
 //
-// Phan loai model giam cap ba cap:
-//  1. Usage.Provider/Model — model phan hoi thuc te duoc agentcore/litellm truyen thang (uu tien)
-//  2. Meta(_meta)          — Khi upstream khong truyen thang, phan ghi boi ModelLookup bu model "hieu luc tai thoi diem do"
-//  3. Ca hai deu khong co  — replay lui ve effectiveModel, suy nguoc tu ModelSet hien tai (do chinh xac giam)
+// model归属三级降级:
+//  1. Usage.Provider/Model — agentcore/litellm 透传真实响应model（首选）
+//  2. Meta(_meta)          — 上游chưa透传时，ghi侧由 ModelLookup 补"当时生效"model
+//  3. 都没有                — replay 退回 effectiveModel 用hiện tại ModelSet 反推（精度受损）
 type sessionRecord struct {
 	Role  agentcore.Role     `json:"role"`
 	Usage *agentcore.Usage   `json:"usage,omitempty"`
@@ -32,14 +31,14 @@ type sessionRecordMeta struct {
 	Model    string `json:"model,omitempty"`
 }
 
-// ReplaySessions quet meta/sessions/coordinator.jsonl va meta/sessions/agents/*.jsonl,
-// cong lai usage cua moi tin nhan assistant vao tracker. Tra ve so ban ghi duoc hoan lai.
+// ReplaySessions 扫 meta/sessions/coordinator.jsonl với meta/sessions/agents/*.jsonl，
+// 把每条 assistant 消息 usage 重新累加到 tracker.trả về回填条数.
 //
-// Rang buoc goi: Chi goi mot lan khi meta/usage.json thieu (lan nang cap dau tien hoac
-// schema thay doi), de hoan lai du lieu lich su. Lap trinh hop thuong di qua SaveNow / autoSaveLoop.
+// 调用约束:仅在 meta/usage.json 缺失（首次nâng cấp或 schema 变更）时调用一次，做
+// 历史dữ liệu回填.日常持久化走 SaveNow / autoSaveLoop.
 //
-// Do chinh xac phu thuoc vao cap giam ba cap trong ghi chu sessionRecord — cap 3
-// (Ca Usage va _meta deu thieu) chi kich hoat khi nhat ky cu hon hoac upstream bat thuong.
+// 精度依赖见 sessionRecord 注释三级降级——第 3 级（Usage 和 _meta 都缺）
+// 在更老nhật ký或上游异常时才会kích hoạt.
 func (t *UsageTracker) ReplaySessions(rootDir string) (int, error) {
 	if t == nil {
 		return 0, nil
@@ -96,8 +95,8 @@ func (t *UsageTracker) ReplaySessions(rootDir string) (int, error) {
 	return total, nil
 }
 
-// replayFile quet tung file jsonl, truyen tat ca tin nhan assistant co Usage cho accumulate.
-// agentName duoc ben goi truyen vao (coordinator hoac ten sub-agent duoc phan tich tu ten file).
+// replayFile 扫单个 jsonl tệp，把所有带 Usage  assistant 消息喂给 accumulate.
+// agentName 由调用方传入（coordinator 或tệp名解析 sub-agent 名）.
 func (t *UsageTracker) replayFile(path, agentName string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -111,7 +110,7 @@ func (t *UsageTracker) replayFile(path, agentName string) (int, error) {
 	role := agentRoleName(agentName)
 	count := 0
 	scanner := bufio.NewScanner(f)
-	// Mot dong co the rat dai (tin nhan assistant + tool args deu duoc lam phang), mo rong len 4MB.
+	// 单行可能很长（assistant 消息 + tool args 等都打平了），放宽到 4MB.
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for scanner.Scan() {
 		line := scanner.Bytes()
@@ -143,9 +142,9 @@ func (t *UsageTracker) replayFile(path, agentName string) (int, error) {
 	return count, nil
 }
 
-// parseAgentNameFromFile trich xuat tu "writer-ch01.jsonl" / "architect_short-001.jsonl"
-// ten agent (phan truoc "-"). Quy uoc dat ten xem store/session.go::subAgentPath:
-// agentName khong chua dau gach ngang, suffix la ch<n> hoac so thu tu tang dan.
+// parseAgentNameFromFile từ "writer-ch01.jsonl" / "architect_short-001.jsonl" 提取
+// agent 名（"-" 之trước部分）.命名约定见 store/session.go::subAgentPath:
+// agentName không含 dash，suffix 是 ch<n> 或递增序号.
 func parseAgentNameFromFile(name string) string {
 	base := strings.TrimSuffix(name, ".jsonl")
 	if i := strings.Index(base, "-"); i > 0 {

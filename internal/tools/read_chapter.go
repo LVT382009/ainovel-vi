@@ -7,10 +7,10 @@ import (
 	"log/slog"
 
 	"github.com/voocel/agentcore/schema"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// ReadChapterTool đọc nguyên văn chương, cho Agent đọc lại văn của mình và chương trước.
+// ReadChapterTool đọcchương原文，让 Agent 能回读自己和trước文文字.
 type ReadChapterTool struct {
 	store *store.Store
 }
@@ -21,22 +21,22 @@ func NewReadChapterTool(store *store.Store) *ReadChapterTool {
 
 func (t *ReadChapterTool) Name() string { return "read_chapter" }
 func (t *ReadChapterTool) Description() string {
-	return "đọc nguyên văn chương. Có đọc bản chính, bản nháp, hoặc trích xuất đoạn hội thoại nhân vật"
+	return "đọcchương原文.可读终稿,草稿，或提取nhân vậthội thoại片段"
 }
-func (t *ReadChapterTool) Label() string { return "đọc chương" }
+func (t *ReadChapterTool) Label() string { return "đọcchương" }
 
-// Công cụ chỉ đọc, có thể được điều phối song song (editor xem xét thường đọc nhiều chương cùng lúc).
+// 纯读công cụ，可đượcđồng thời调度（editor xem xét时常一次读多章）.
 func (t *ReadChapterTool) ReadOnly(_ json.RawMessage) bool        { return true }
 func (t *ReadChapterTool) ConcurrencySafe(_ json.RawMessage) bool { return true }
 
 func (t *ReadChapterTool) Schema() map[string]any {
 	return schema.Object(
-		schema.Property("chapter", schema.Int("số chương（bắt buộc khi đọc đơn chương）")),
-		schema.Property("from", schema.Int("số chương bắt đầu（dùng khi đọc theo phạm vi）")),
-		schema.Property("to", schema.Int("số chương kết thúc（dùng khi đọc theo phạm vi）")),
-		schema.Property("source", schema.Enum("nguồn", "final", "draft")).Required(),
-		schema.Property("character", schema.String("tên nhân vật（dùng khi trích xuất đoạn hội thoại）")),
-		schema.Property("max_runes", schema.Int("số ký tự tối đa mỗi chương（cắt khi đọc theo phạm vi, mặc định 2000）")),
+		schema.Property("chapter", schema.Int("chương号（读单章时必填）")),
+		schema.Property("from", schema.Int("起始chương号（读范围时使用）")),
+		schema.Property("to", schema.Int("kết thúcchương号（读范围时使用）")),
+		schema.Property("source", schema.Enum("来源", "final", "draft")).Required(),
+		schema.Property("character", schema.String("nhân vật名（提取hội thoại片段时使用）")),
+		schema.Property("max_runes", schema.Int("每章最大字符数（范围đọc时截取，mặc định 2000）")),
 	)
 }
 
@@ -53,7 +53,7 @@ func (t *ReadChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 		return nil, fmt.Errorf("invalid args: %w", err)
 	}
 
-	// Chế độ 1: trích xuất hội thoại nhân vật
+	// 模式 1:提取nhân vậthội thoại
 	if a.Character != "" {
 		chars, _ := t.store.Characters.Load()
 		var aliases []string
@@ -73,12 +73,12 @@ func (t *ReadChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 			"samples":   samples,
 		}
 		if len(samples) == 0 {
-			result["hint"] = "Nhân vật này chưa có mẫu hội thoại, không cần thử lại, chuyển thẳng bước tiếp theo"
+			result["hint"] = "该nhân vật暂không cóhội thoại样本，không có需thử lại，直接进入下一步"
 		}
 		return json.Marshal(result)
 	}
 
-	// Chế độ 2: đọc theo phạm vi
+	// 模式 2:范围đọc
 	if a.From > 0 && a.To > 0 {
 		maxRunes := a.MaxRunes
 		if maxRunes <= 0 {
@@ -95,7 +95,7 @@ func (t *ReadChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 		})
 	}
 
-	// Chế độ 3: đọc đơn chương
+	// 模式 3:单章đọc
 	if a.Chapter <= 0 {
 		return nil, fmt.Errorf("chapter is required")
 	}
@@ -108,7 +108,7 @@ func (t *ReadChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 	default: // final
 		content, err = t.store.Drafts.LoadChapterText(a.Chapter)
 		if err == nil && content == "" {
-			slog.Warn("read_chapter đọc bản chính bị trống, quay về bản nháp", "module", "tool", "chapter", a.Chapter)
+			slog.Warn("read_chapter đọc终稿为空，quay lại到草稿", "module", "tool", "chapter", a.Chapter)
 			content, err = t.store.Drafts.LoadDraft(a.Chapter)
 		}
 	}
@@ -119,7 +119,7 @@ func (t *ReadChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 		return json.Marshal(map[string]any{
 			"chapter": a.Chapter,
 			"exists":  false,
-			"hint":    "Chương này chưa được viết, nếu cần viết hãy gọi draft_chapter trước",
+			"hint":    "该chương尚chưaghi，如需写作请先调用 draft_chapter",
 		})
 	}
 
@@ -130,7 +130,7 @@ func (t *ReadChapterTool) Execute(_ context.Context, args json.RawMessage) (json
 	})
 }
 
-// maxCompletedChapter trả về số chương lớn nhất trong danh sách chương đã hoàn thành.
+// maxCompletedChapter trả vềđãhoàn thànhchương列表trong最大chương号.
 func maxCompletedChapter(completed []int) int {
 	m := 0
 	for _, ch := range completed {

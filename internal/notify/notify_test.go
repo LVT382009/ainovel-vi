@@ -11,20 +11,20 @@ import (
 
 func TestAllowsFilter(t *testing.T) {
 	if New("", nil).allows("repeat") != true {
-		t.Error("events mac dinh nen cho phep tat ca")
+		t.Error("events 缺省应全放行")
 	}
 	n := New("", []string{"run_end", "budget"})
 	if !n.allows("run_end") || !n.allows("budget") {
-		t.Error("kind da liet ke nen cho phep")
+		t.Error("列入 kind 应放行")
 	}
 	if n.allows("repeat") {
-		t.Error("kind chua liet ke nen chan")
+		t.Error("chưa列入 kind 应chặn")
 	}
 	var nilN *Notifier
 	if nilN.allows("run_end") {
-		t.Error("nil Notifier nen chan tat ca")
+		t.Error("nil Notifier 应chặn一切")
 	}
-	nilN.Send(Notification{Kind: "run_end"}) // Khong nen panic
+	nilN.Send(Notification{Kind: "run_end"}) // không应 panic
 }
 
 func TestCommandChannelEnvAndStdin(t *testing.T) {
@@ -33,27 +33,27 @@ func TestCommandChannelEnvAndStdin(t *testing.T) {
 	jsonFile := filepath.Join(dir, "stdin.json")
 
 	n := New(`echo "$NOTIFY_KIND|$NOTIFY_LEVEL|$NOTIFY_TITLE|$NOTIFY_BODY" > `+envFile+` && cat > `+jsonFile, nil)
-	nt := Notification{Kind: "budget", Level: "warn", Title: "ainovel: ngan sach", Body: "Da chi $8.00"}
-	n.deliver(nt) // Goi dong bo de khang dinh
+	nt := Notification{Kind: "budget", Level: "warn", Title: "ainovel: 预算", Body: "đã花费 $8.00"}
+	n.deliver(nt) // đồng bộ调用以便断言
 
 	env, err := os.ReadFile(envFile)
 	if err != nil {
-		t.Fatalf("lenh khong thuc hien: %v", err)
+		t.Fatalf("command chưathực thi: %v", err)
 	}
-	if got := strings.TrimSpace(string(env)); got != "budget|warn|ainovel: ngan sach|Da chi $8.00" {
-		t.Errorf("truyen bien moi truong khong dung: %q", got)
+	if got := strings.TrimSpace(string(env)); got != "budget|warn|ainovel: 预算|đã花费 $8.00" {
+		t.Errorf("环境biến传递không符: %q", got)
 	}
 
 	raw, err := os.ReadFile(jsonFile)
 	if err != nil {
-		t.Fatalf("stdin khong truyen: %v", err)
+		t.Fatalf("stdin chưa传递: %v", err)
 	}
 	var decoded Notification
 	if err := json.Unmarshal(raw, &decoded); err != nil {
-		t.Fatalf("stdin khong phai JSON hop le: %v", err)
+		t.Fatalf("stdin 非合法 JSON: %v", err)
 	}
 	if decoded != nt {
-		t.Errorf("stdin JSON khong dung: %+v", decoded)
+		t.Errorf("stdin JSON không符: %+v", decoded)
 	}
 }
 
@@ -64,6 +64,6 @@ func TestCommandChannelTimeoutKill(t *testing.T) {
 	start := time.Now()
 	n.deliver(Notification{Kind: "run_end"})
 	if elapsed := time.Since(start); elapsed > 5*time.Second {
-		t.Fatalf("qua thoi gian chua giet manh, chan %v", elapsed)
+		t.Fatalf("hết giờchưa强杀, chặn %v", elapsed)
 	}
 }

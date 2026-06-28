@@ -4,22 +4,22 @@ import (
 	"os"
 	"time"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// RunMetaStore quản lý thông tin meta của lần chạy (mô hình, lịch sử can thiệp, cấp độ quy hoạch, v.v.).
+// RunMetaStore 管理运行元信息（model,干预历史,规划级别等）.
 type RunMetaStore struct{ io *IO }
 
 func NewRunMetaStore(io *IO) *RunMetaStore { return &RunMetaStore{io: io} }
 
-// Save lưu thông tin meta của lần chạy vào meta/run.json.
+// Save lưu运行元信息到 meta/run.json.
 func (s *RunMetaStore) Save(meta domain.RunMeta) error {
 	s.io.mu.Lock()
 	defer s.io.mu.Unlock()
 	return s.saveUnlocked(meta)
 }
 
-// Load đọc thông tin meta của lần chạy.
+// Load đọc运行元信息.
 func (s *RunMetaStore) Load() (*domain.RunMeta, error) {
 	s.io.mu.RLock()
 	defer s.io.mu.RUnlock()
@@ -41,7 +41,7 @@ func (s *RunMetaStore) saveUnlocked(meta domain.RunMeta) error {
 	return s.io.WriteJSONUnlocked("meta/run.json", meta)
 }
 
-// Init khởi tạo hoặc cập nhật thông tin meta của lần chạy, giữ lại SteerHistory hiện có.
+// Init 初始化或cập nhật运行元信息，保留đã有 SteerHistory.
 func (s *RunMetaStore) Init(style, provider, model string) error {
 	return s.io.WithWriteLock(func() error {
 		existing, err := s.loadUnlocked()
@@ -63,7 +63,7 @@ func (s *RunMetaStore) Init(style, provider, model string) error {
 	})
 }
 
-// AppendSteerEntry thêm bản ghi can thiệp của người dùng.
+// AppendSteerEntry 追加用户干预ghi chép.
 func (s *RunMetaStore) AppendSteerEntry(entry domain.SteerEntry) error {
 	return s.io.WithWriteLock(func() error {
 		meta, err := s.loadUnlocked()
@@ -78,7 +78,7 @@ func (s *RunMetaStore) AppendSteerEntry(entry domain.SteerEntry) error {
 	})
 }
 
-// SetPendingSteer ghi lại lệnh Steer chưa hoàn thành.
+// SetPendingSteer ghi chépchưahoàn thành Steer 指令.
 func (s *RunMetaStore) SetPendingSteer(input string) error {
 	return s.io.WithWriteLock(func() error {
 		meta, err := s.loadUnlocked()
@@ -93,7 +93,7 @@ func (s *RunMetaStore) SetPendingSteer(input string) error {
 	})
 }
 
-// ClearPendingSteer xóa lệnh Steer đã xử lý.
+// ClearPendingSteer 清除đãxử lý Steer 指令.
 func (s *RunMetaStore) ClearPendingSteer() error {
 	return s.io.WithWriteLock(func() error {
 		meta, err := s.loadUnlocked()
@@ -108,7 +108,7 @@ func (s *RunMetaStore) ClearPendingSteer() error {
 	})
 }
 
-// SetPlanningTier ghi lại cấp độ quy hoạch của tác phẩm hiện tại.
+// SetPlanningTier ghi chéphiện tại作品规划级别.
 func (s *RunMetaStore) SetPlanningTier(tier domain.PlanningTier) error {
 	return s.io.WithWriteLock(func() error {
 		meta, err := s.loadUnlocked()

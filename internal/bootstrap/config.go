@@ -7,33 +7,33 @@ import (
 	"strings"
 
 	"github.com/voocel/agentcore/llm"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
-	"github.com/ainovel-vi/ainovel-cli/internal/models"
-	"github.com/ainovel-vi/ainovel-cli/internal/utils"
+	"github.com/voocel/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/models"
+	"github.com/voocel/ainovel-cli/internal/utils"
 )
 
-// DefaultContextWindow kích thước cửa sổ dự phòng khi mô hình chưa đăng ký trong registry.
+// DefaultContextWindow modelchưa在 registry 登记时phòng hờ窗口大小.
 const DefaultContextWindow = 200000
 
-// CompactRatio ngưỡng tương đối kích hoạt nén ngữ cảnh: tokens >= window * CompactRatio.
-// 0.85 là giá trị kinh nghiệm, để 15% đầu cho "prompt vòng tiếp + kết quả công cụ lớn",
-// đồng thời để mô hình cửa sổ lớn cũng nén chủ động ở 85%, tránh đợi đầy 1M mới nén (vùng suy giảm chú ý).
+// CompactRatio kích hoạt上下文压缩相对阈值:tokens >= window * CompactRatio 时压缩.
+// 0.85 是经验值，给"下一轮 prompt + 大công cụkết quả"留 15% 头部空间，同时让大窗口
+// model也能在 85% 主动压缩，避免在 1M 名义窗口下吃满才压（注意力衰退区）.
 //
-// Không phơi cho người dùng cấu hình: cùng nguồn với context_window đã xóa —— kiến trúc đa mô hình
-// để người dùng xoay số tới lui, thà cố định giá trị hợp lý trong code.
+// không暴露给用户cấu hình:vớiđãxóa context_window 同源——多model架构下让用户调
+// 数字旋钮反复横跳，không如代码内固定一个合理值.
 const CompactRatio = 0.85
 
-// MinCompactReserve là hạ hạn của ReserveTokens. Mô hình cửa sổ nhỏ (như 32k qwen3:8b cục bộ)
-// theo tỉ lệ 0.15 tính reserve chỉ 4800, một lần commit_chapter response đã chèn 5-8k,
-// một chương văn bản 8-15k—sẽ "nén xong ngay lại vượt". 8000 dự phòng đảm bảo trường hợp xấu nhất vẫn còn nửa vòng đệm.
+// MinCompactReserve 是 ReserveTokens 下限.小窗口model（如 32k 本地 qwen3:8b）
+// 按 0.15 比例算 reserve 仅 4800，单次 commit_chapter công cụ响应就能塞 5-8k，
+// 一章正文 8-15k——会出现"压完立刻又超".8000 phòng hờ保证最坏cảnh下还有半轮缓冲.
 const MinCompactReserve = 8000
 
-// CompactReserveTokens tính ngược ReserveTokens theo CompactRatio và áp dụng sàn MinCompactReserve:
+// CompactReserveTokens 按 CompactRatio 反算 ReserveTokens 并应用 MinCompactReserve floor:
 //
 //	threshold = window - reserve = window * CompactRatio
 //	reserve   = max(MinCompactReserve, window * (1 - CompactRatio))
 //
-// Dùng cho EngineConfig.ReserveTokens của agentcore.context.Engine.
+// 给 agentcore.context.Engine  EngineConfig.ReserveTokens 用.
 func CompactReserveTokens(window int) int {
 	if window <= 0 {
 		return 0
@@ -45,26 +45,26 @@ func CompactReserveTokens(window int) int {
 	return reserve
 }
 
-// ProviderConfig định nghĩa chứng nhận của một nhà cung cấp LLM.
+// ProviderConfig 定义单个 LLM 提供商凭证.
 type ProviderConfig struct {
-	Type    string   `json:"type,omitempty"`     // Loại giao thức API (openai/anthropic/gemini), chỉ định khi dùng proxy tùy chỉnh
+	Type    string   `json:"type,omitempty"`     // API 协议kiểu（openai/anthropic/gemini），自定义代理时指定
 	APIKey  string   `json:"api_key,omitempty"`  // API Key
 	BaseURL string   `json:"base_url,omitempty"` // API Base URL
-	Models  []string `json:"models,omitempty"`   // Danh sách mô hình tùy chọn, hiển thị khi chuyển đổi TUI
-	// ExtraBody truyền tham số bổ sung cho mỗi yêu cầu của provider (như temperature/top_p/min_p/
-	// presence_penalty, hoặc khóa đặc biệt nhà cung cấp như chat_template_kwargs bật think của nvidia).
-	// Endpoint tương thích OpenAI ghép từng ký tự vào body yêu cầu (tức convention extra_body); giá trị do người dùng tự chịu trách.
+	Models  []string `json:"models,omitempty"`   // 可选model列表，供 TUI 切换时展示
+	// ExtraBody 透传给该 provider 每次请求额外tham số（如 temperature/top_p/min_p/
+	// presence_penalty，或厂商特有键如 nvidia 开 think  chat_template_kwargs）.
+	// OpenAI 兼容端逐字并入请求体（即 extra_body 约定）;值由用户自负其责.
 	ExtraBody map[string]any `json:"extra_body,omitempty"`
-	// Extra truyền cho cấu hình cấp provider (litellm.ProviderConfig.Extra), dùng cho HTTP
-	// headers, user_agent, anthropic_beta v.v. tùy chọn client/transport.
+	// Extra 透传给 provider 级cấu hình（litellm.ProviderConfig.Extra），用于 HTTP
+	// headers,user_agent,anthropic_beta 等客户端/传输层选项.
 	Extra map[string]any `json:"extra,omitempty"`
 }
 
-// RequiresAPIKey trả về provider này có bắt buộc cấu hình api_key rõ ràng không.
-// Quy ước:
-// 1. ollama / bedrock cho phép không có key;
-// 2. Cấu hình chỉ định Type rõ ràng được xem như proxy tùy chỉnh, cho phép không có key;
-// 3. Provider khác mặc định yêu cầu key, giữ kiểm chứng bảo thủ đối với interface hosted chính thức.
+// RequiresAPIKey trả về该 provider 是否phải显式cấu hình api_key.
+// 约定:
+// 1. ollama / bedrock 允许không có key;
+// 2. 显式指定 Type cấu hình视为自定义代理，允许không có key;
+// 3. 其他 provider mặc định要求 key，保持对官方托管接口保守校验.
 func (pc ProviderConfig) RequiresAPIKey(name string) bool {
 	switch name {
 	case "ollama", "bedrock":
@@ -73,8 +73,8 @@ func (pc ProviderConfig) RequiresAPIKey(name string) bool {
 	return pc.Type == ""
 }
 
-// ProviderType trả về loại giao thức API hợp lệ.
-// Ưu tiên dùng Type rõ ràng; nếu không thì yêu cầu tên provider đã có trong bảng đăng ký litellm.
+// ProviderType trả về有效 API 协议kiểu.
+// 优先使用显式 Type;否则要求 provider 名本身đã在 litellm 注册表trong.
 func (pc ProviderConfig) ProviderType(name string) (string, error) {
 	if pc.Type != "" {
 		return pc.Type, nil
@@ -82,26 +82,26 @@ func (pc ProviderConfig) ProviderType(name string) (string, error) {
 	if llm.IsProviderRegistered(name) {
 		return name, nil
 	}
-	return "", fmt.Errorf("provider %q thiếu type, và không nằm trong danh sách provider đã biết của litellm: %w", name, errs.ErrConfig)
+	return "", fmt.Errorf("provider %q thiếu type，且không在 litellm đã知 provider 列表trong: %w", name, errs.ErrConfig)
 }
 
-// ModelRef biểu thị tổ hợp provider/model.
+// ModelRef 表示一个 provider/model 组合.
 type ModelRef struct {
-	Provider string `json:"provider"` // Tên provider (key trong map Providers)
-	Model    string `json:"model"`    // Tên mô hình (truyền nguyên, không phân tích)
+	Provider string `json:"provider"` // provider 名称（Providers map trong key）
+	Model    string `json:"model"`    // model名（原样透传，không做任何解析）
 }
 
-// RoleConfig định nghĩa ghi đè mô hình cho một vai.
+// RoleConfig 定义单个nhân vậtmodel覆盖.
 type RoleConfig struct {
-	Provider  string     `json:"provider"`            // Tên provider chính (key trong map Providers)
-	Model     string     `json:"model"`               // Tên mô hình chính (truyền nguyên, không phân tích)
-	Fallbacks []ModelRef `json:"fallbacks,omitempty"` // Danh sách provider/model dự phòng rõ ràng
-	// Thinking cường độ suy nghĩ của vai này (off/minimal/low/medium/high/xhigh), rỗng=kế thừa mặc định tầng đầu.
-	// Do agents.ParseThinkingLevel kiểm chứng rồi áp dụng, giá trị vượt cấp được xem là rỗng.
+	Provider  string     `json:"provider"`            // 主 provider 名称（Providers map trong key）
+	Model     string     `json:"model"`               // 主model名（原样透传，không做任何解析）
+	Fallbacks []ModelRef `json:"fallbacks,omitempty"` // 显式备用 provider/model 列表
+	// Thinking 该nhân vật思考强度（off/minimal/low/medium/high/xhigh/max），空=继承顶层mặc định.
+	// 由 agents.ParseThinkingLevel 校验sau应用，越级值视为空.
 	Thinking string `json:"thinking,omitempty"`
 }
 
-// knownRoles danh sách tên vai được hỗ trợ.
+// knownRoles 支持nhân vật名.
 var knownRoles = map[string]bool{
 	"coordinator": true,
 	"architect":   true,
@@ -109,64 +109,63 @@ var knownRoles = map[string]bool{
 	"editor":      true,
 }
 
-// Config cấu hình ứng dụng tiểu thuyết.
+// Config 小说应用cấu hình.
 type Config struct {
-	// Trường chạy (không serialize sang JSON)
-	OutputDir string `json:"-"` // Thư mục gốc đầu ra
+	// 运行时字段（không序列化到 JSON）
+	OutputDir string `json:"-"` // xuất根thư mục
 
-	// Cấu hình LLM mặc định
-	Provider  string `json:"provider"` // Provider mặc định (key trong map Providers)
-	ModelName string `json:"model"`    // Tên mô hình mặc định
-	// Thinking cường độ suy nghĩ mặc định tầng đầu (off/minimal/low/medium/high/xhigh), rỗng=không ghi đè (giữ mặc định model/provider).
-	// Vai chưa cấu hình thinking riêng sẽ quay lại giá trị này.
+	// mặc định LLM cấu hình
+	Provider  string `json:"provider"` // mặc định provider（Providers map trong key）
+	ModelName string `json:"model"`    // mặc địnhmodel名
+	// Thinking 顶层mặc định思考强度（off/minimal/low/medium/high/xhigh/max），空=không覆盖（沿用model/provider mặc định）.
+	// nhân vậtchưa单独cấu hình thinking 时回落到此值.
 	Thinking string `json:"thinking,omitempty"`
 
-	// Kho chứng nhận Provider
+	// Provider 凭证库
 	Providers map[string]ProviderConfig `json:"providers,omitempty"`
 
-	// Ghi đè mô hình cấp vai
+	// nhân vật级model覆盖
 	Roles map[string]RoleConfig `json:"roles,omitempty"`
 
-	// Tham số sáng tác
+	// 创作tham số
 	Style string `json:"style,omitempty"`
 
-	// ContextWindow kích thước cửa sổ dùng cho nén ngữ cảnh. Để trống (0) thì tự phân tích theo tên mô hình:
-	// registry trúng dùng cửa sổ thật của mô hình, không trúng dự phòng DefaultContextWindow.
-	// Cấu hình rõ ràng thì ưu tiên——dùng để chỉ định cửa sổ thật cho mô hình tùy chỉnh không có trong registry,
-	// hoặc ghim mô hình cửa sổ lớn ở giá trị nhỏ hơn để kích nén sớm (cửa sổ danh nghĩa 1M thường đã suy giảm chú ý ở 200k+).
-	// Chỉ ảnh hưởng ngưỡng nén, không thay đổi độ dài yêu cầu API LLM thực tế; giá trị cấu hình do người dùng tự chịu trách.
+	// ContextWindow 上下文压缩使用窗口大小.留空（0）时按model名自动解析:
+	// registry 命trong用model真实窗口，chưa命trongphòng hờ DefaultContextWindow.
+	// 显式cấu hình则优先生效——用于给 registry 查không到自定义model指定真实窗口，
+	// 或把大窗口model钉在更小值上提trướckích hoạt压缩（1M 名义窗口在 200k+ 通常đã注意力衰退）.
+	// 仅影响压缩阈值，không改变 LLM API 实际请求长度;cấu hình值由用户自负其责.
 	ContextWindow int `json:"context_window,omitempty"`
 
-	// Budget chính sách ngân sách cho một cuốn sách; chỉ bật khi book_usd > 0.
+	// Budget 单本书成本预算政策;book_usd > 0 才启用.
 	Budget BudgetConfig `json:"budget,omitzero"`
 
-	// Notify cấu hình cảnh báo không người trực; mặc định bật (kênh system dự phòng).
+	// Notify không có人值守告警cấu hình;缺省启用（system 通道phòng hờ）.
 	Notify NotifyConfig `json:"notify,omitzero"`
 }
 
-// BudgetConfig là tuyên bố chính sách ví của người dùng cho một cuốn sách. Dừng máy khi vượt hạn
-// tương đương với việc người dùng Abort thủ công lúc đó——Host chỉ tua xin thay, không đánh giá
-// hành vi mô hình (biên giới hợp hiến kiến trúc §10).
+// BudgetConfig 是用户对单本书钱包政策声明.越线停机等同于用户在那一刻
+// 手动 Abort——Host 只代为thực thi，không评估model行为（架构 §10 合宪边界）.
 type BudgetConfig struct {
-	BookUSD   float64 `json:"book_usd,omitempty"`   // Bắt buộc điền mới bật; 0/mặc định = không giới hạn
-	WarnRatio float64 `json:"warn_ratio,omitempty"` // Mực nước cảnh báo, mặc định 0.8
-	HardStop  bool    `json:"hard_stop,omitempty"`  // true=dừng ngay khi vượt; mặc định đợi nhiệm vụ tiểu tác tử hiện tại kết thúc
+	BookUSD   float64 `json:"book_usd,omitempty"`   // 必填才启用;0/缺省 = không限
+	WarnRatio float64 `json:"warn_ratio,omitempty"` // 告警水位，mặc định 0.8
+	HardStop  bool    `json:"hard_stop,omitempty"`  // true=越线立即停;mặc định等hiện tại子代理任务kết thúc
 }
 
-// Enabled trả về chính sách ngân sách có bật không.
+// Enabled trả về预算政策是否启用.
 func (b BudgetConfig) Enabled() bool { return b.BookUSD > 0 }
 
-// NotifyConfig cấu hình kênh cảnh báo không người trực.
+// NotifyConfig không có人值守告警通道cấu hình.
 type NotifyConfig struct {
-	Enabled *bool    `json:"enabled,omitempty"` // Mặc định true (kênh system không cần cấu hình vẫn dùng được)
-	Command string   `json:"command,omitempty"` // Tùy chọn, sau khi cấu hình sẽ thay thế kênh system (đẩy điện thoại đi qua đây)
-	Events  []string `json:"events,omitempty"`  // Tùy chọn, lọc kind (run_end/repeat/budget), mặc định bật hết
+	Enabled *bool    `json:"enabled,omitempty"` // 缺省 true（system 通道零cấu hình可用）
+	Command string   `json:"command,omitempty"` // 可选，cấu hìnhsau替代 system 通道（手机推送走这里）
+	Events  []string `json:"events,omitempty"`  // 可选，lọc kind（run_end/repeat/budget），缺省全开
 }
 
-// IsEnabled trả về cảnh báo có bật không (mặc định true).
+// IsEnabled trả về告警是否启用（缺省 true）.
 func (n NotifyConfig) IsEnabled() bool { return n.Enabled == nil || *n.Enabled }
 
-// ValidateBase kiểm chứng cấu hình cơ sở.
+// ValidateBase 校验cơ bảncấu hình.
 func (c *Config) ValidateBase() error {
 	if err := validateConfigText("provider", c.Provider); err != nil {
 		return err
@@ -182,10 +181,10 @@ func (c *Config) ValidateBase() error {
 		return fmt.Errorf("model is required: %w", errs.ErrConfig)
 	}
 
-	// Provider mặc định phải có chứng nhận
+	// mặc định provider phải有凭证
 	pc, ok := c.Providers[c.Provider]
 	if !ok {
-		return fmt.Errorf("provider %q chưa cấu hình chứng nhận trong providers; nếu đã ghi đè provider trong ./.ainovel/config.json, cần đồng thời khai báo providers.%s (gồm api_key/base_url), không được chỉ thay provider tầng đầu: %w", c.Provider, c.Provider, errs.ErrConfig)
+		return fmt.Errorf("provider %q chưa在 providers trongcấu hình凭证;若在 ./.ainovel/config.json 里覆盖了 provider，需同时声明 providers.%s（含 api_key/base_url），không能只改顶层 provider: %w", c.Provider, c.Provider, errs.ErrConfig)
 	}
 	if pc.RequiresAPIKey(c.Provider) && pc.APIKey == "" {
 		return fmt.Errorf("provider %q has no api_key configured: %w", c.Provider, errs.ErrConfig)
@@ -202,7 +201,7 @@ func (c *Config) ValidateBase() error {
 		}
 	}
 
-	// Kiểm chứng ghi đè vai
+	// 校验nhân vật覆盖
 	for role, rc := range c.Roles {
 		if err := validateConfigText("role name", role); err != nil {
 			return err
@@ -241,7 +240,7 @@ func (c *Config) ValidateBase() error {
 		}
 	}
 
-	// Kiểm chứng chính sách ngân sách
+	// 校验预算政策
 	if c.Budget.BookUSD < 0 {
 		return fmt.Errorf("budget.book_usd must be >= 0: %w", errs.ErrConfig)
 	}
@@ -249,7 +248,7 @@ func (c *Config) ValidateBase() error {
 		return fmt.Errorf("budget.warn_ratio must be in (0, 1): %w", errs.ErrConfig)
 	}
 
-	// Kiểm chứng cấu hình cảnh báo
+	// 校验告警cấu hình
 	if err := validateConfigText("notify.command", c.Notify.Command); err != nil {
 		return err
 	}
@@ -293,7 +292,7 @@ func validateConfigText(name, value string) error {
 	return nil
 }
 
-// DefaultProviderConfig trả về cấu hình chứng nhận của provider mặc định.
+// DefaultProviderConfig trả vềmặc định provider 凭证cấu hình.
 func (c *Config) DefaultProviderConfig() ProviderConfig {
 	if c.Providers == nil {
 		return ProviderConfig{}
@@ -301,7 +300,7 @@ func (c *Config) DefaultProviderConfig() ProviderConfig {
 	return c.Providers[c.Provider]
 }
 
-// FillDefaults điền giá trị mặc định.
+// FillDefaults 填充mặc định值.
 func (c *Config) FillDefaults() {
 	if c.OutputDir == "" {
 		c.OutputDir = filepath.Join("output", "novel")
@@ -320,21 +319,21 @@ func (c *Config) FillDefaults() {
 	}
 }
 
-// ContextWindowSource đánh dấu nguồn lấy giá trị cửa sổ, dùng cho log/chẩn đoán.
+// ContextWindowSource 标记窗口取值来源，供nhật ký/诊断使用.
 type ContextWindowSource string
 
 const (
-	CtxWindowConfig   ContextWindowSource = "config"   // Chỉ định rõ ràng context_window trong tệp cấu hình
-	CtxWindowRegistry ContextWindowSource = "registry" // Trúng đường cơ sở OpenRouter
-	CtxWindowDefault  ContextWindowSource = "default"  // Dự phòng (proxy tùy chỉnh/mô hình không rõ)
+	CtxWindowConfig   ContextWindowSource = "config"   // cấu hìnhtệp context_window 显式指定
+	CtxWindowRegistry ContextWindowSource = "registry" // OpenRouter 基线命trong
+	CtxWindowDefault  ContextWindowSource = "default"  // phòng hờ（自定义代理/chưa知model）
 )
 
-// ResolveContextWindow phân tích cửa sổ hợp lệ dùng cho nén ngữ cảnh, theo ưu tiên:
-//  1. ContextWindow cấu hình > 0 → dùng trực tiếp (ưu tiên cao nhất, có thể vượt cửa sổ thật của mô hình)
-//  2. models.DefaultRegistry tra theo tên mô hình (đường cơ sở OpenRouter + làm mới 24h)
-//  3. Dự phòng DefaultContextWindow (proxy tùy chỉnh / mô hình không rõ)
+// ResolveContextWindow 解析上下文压缩使用有效窗口，按ưu tiên:
+//  1. cấu hìnhtệp ContextWindow > 0 → 直接用（最高ưu tiên，可超过model真窗口）
+//  2. models.DefaultRegistry 按model名查询（OpenRouter 基线 + 24h 刷新）
+//  3. phòng hờ DefaultContextWindow（自定义代理 / chưa知model）
 //
-// Chú ý: giá trị trả về chỉ dùng để tính ngưỡng nén, không thu nhỏ độ dài yêu cầu API LLM thực tế.
+// 注意:trả về值仅用于压缩阈值计算，không会缩小 LLM API 真实可发请求长度.
 func (c Config) ResolveContextWindow(modelName string) (int, ContextWindowSource) {
 	if c.ContextWindow > 0 {
 		return c.ContextWindow, CtxWindowConfig
@@ -345,9 +344,9 @@ func (c Config) ResolveContextWindow(modelName string) (int, ContextWindowSource
 	return DefaultContextWindow, CtxWindowDefault
 }
 
-// ResolveThinking trả về chuỗi cường độ suy nghĩ có hiệu lực của một vai (off/minimal/low/medium/high/xhigh hoặc rỗng).
-// Ưu tiên: Roles[role].Thinking cấp vai → Thinking mặc định tầng đầu → "" (không ghi đè, giữ mặc định model/provider).
-// Khi role rỗng hoặc "default" lấy trực tiếp mặc định tầng đầu. Tính hợp lệ giá trị do agents.ParseThinkingLevel kiểm soát.
+// ResolveThinking trả về某nhân vật生效思考强度原始串（off/minimal/low/medium/high/xhigh/max 或空）.
+// ưu tiên:nhân vật级 Roles[role].Thinking → 顶层mặc định Thinking → ""（không覆盖，沿用model/provider mặc định）.
+// role 为空或 "default" 时直接取顶层mặc định.值合法性由 agents.ParseThinkingLevel 把关.
 func (c Config) ResolveThinking(role string) string {
 	if role != "" && role != "default" {
 		if rc, ok := c.Roles[role]; ok && rc.Thinking != "" {
@@ -357,24 +356,23 @@ func (c Config) ResolveThinking(role string) string {
 	return c.Thinking
 }
 
-// LogContextWindowChoice in quyết định cửa sổ của một vai. Khi source=default phát Warn nhắc
-// mô hình này không trúng trong registry (OpenRouter cũng chưa thu), nén ngữ cảnh tiếp theo sẽ
-// kích theo cửa sổ dự phòng——nếu cửa sổ thực tế của mô hình lớn hơn, có thể chỉ định rõ ràng
-// context_window trong tệp cấu hình, tránh bị nén sớm, mất lịch sử.
+// LogContextWindowChoice 打印某个nhân vật窗口决策.source=default 时发 Warn gợi ý
+// 该modelchưa在 registry 命trong（OpenRouter 也chưa收录），tiếp theo上下文压缩会按phòng hờ窗口
+// kích hoạt——若model实际窗口更大，可在cấu hìnhtệp用 context_window 显式指定，避免được提trước压缩,丢史.
 func LogContextWindowChoice(role, model string, window int, source ContextWindowSource) {
 	attrs := []any{"module", "context", "role", role, "model", model, "window", window, "source", source}
 	switch source {
 	case CtxWindowDefault:
-		slog.Warn("Mô hình không nhận diện, dùng cửa sổ dự phòng (proxy tùy chỉnh hoặc OpenRouter chưa thu, có thể dùng context_window chỉ định rõ ràng)", attrs...)
+		slog.Warn("chưa识别model，使用phòng hờ窗口（自定义代理或 OpenRouter chưa收录，可用 context_window 显式指定）", attrs...)
 	case CtxWindowConfig:
-		slog.Info("Cửa sổ ngữ cảnh (từ context_window tệp cấu hình)", attrs...)
+		slog.Info("上下文窗口（来自cấu hìnhtệp context_window）", attrs...)
 	default:
-		slog.Info("Cửa sổ ngữ cảnh", attrs...)
+		slog.Info("上下文窗口", attrs...)
 	}
 }
 
-// CandidateModels trả về danh sách mô hình có thể chuyển đổi dưới một provider.
-// Ưu tiên dùng models khai báo rõ ràng của provider; đồng thời bổ sung mô hình của provider đó đã xuất hiện trong cấu hình hiện tại.
+// CandidateModels trả về某个 provider 下可供切换model列表.
+// 优先使用 provider 显式声明 models;同时补充hiện tạicấu hìnhtrongđã出现过该 provider model.
 func (c Config) CandidateModels(provider string) []string {
 	if provider == "" {
 		return nil

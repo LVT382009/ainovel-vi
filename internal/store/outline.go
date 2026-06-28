@@ -5,31 +5,29 @@ import (
 	"os"
 	"strings"
 
-	"ainovel-vi/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// OutlineStore xử lý đọc/ghi dữ liệu đại cương và tiền đề.
-type OutlineStore struct {
-	io *IO
-}
+// OutlineStore 管理nên事trước提,đại cương（扁平/分层）和指南针.
+type OutlineStore struct{ io *IO }
 
 func NewOutlineStore(io *IO) *OutlineStore { return &OutlineStore{io: io} }
 
-// SavePremise lưu tiền đề câu chuyện vào premise.md.
+// SavePremise lưunên事trước提到 premise.md.
 func (s *OutlineStore) SavePremise(content string) error {
 	return s.io.WriteMarkdown("premise.md", content)
 }
 
-// LoadPremise đọc premise.md. Trả về chuỗi rỗng nếu không tồn tại.
+// LoadPremise đọc premise.md.không存在时trả về空字符串.
 func (s *OutlineStore) LoadPremise() (string, error) {
 	data, err := s.io.ReadFile("premise.md")
 	if os.IsNotExist(err) {
 		return "", nil
 	}
-	return data, err
+	return string(data), err
 }
 
-// SaveOutline đồng thời lưu outline.json và outline.md (ghi nguyên tử).
+// SaveOutline 同时lưu outline.json 和 outline.md（nguyên tửghi）.
 func (s *OutlineStore) SaveOutline(entries []domain.OutlineEntry) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("outline.json", entries); err != nil {
@@ -39,7 +37,7 @@ func (s *OutlineStore) SaveOutline(entries []domain.OutlineEntry) error {
 	})
 }
 
-// LoadOutline đọc đại cương cấu trúc từ outline.json.
+// LoadOutline từ outline.json đọccấu trúc化đại cương.
 func (s *OutlineStore) LoadOutline() ([]domain.OutlineEntry, error) {
 	var entries []domain.OutlineEntry
 	if err := s.io.ReadJSON("outline.json", &entries); err != nil {
@@ -51,7 +49,7 @@ func (s *OutlineStore) LoadOutline() ([]domain.OutlineEntry, error) {
 	return entries, nil
 }
 
-// GetChapterOutline lấy mục đại cương của chương chỉ định.
+// GetChapterOutline 获取指定chươngđại cương条目.
 func (s *OutlineStore) GetChapterOutline(chapter int) (*domain.OutlineEntry, error) {
 	entries, err := s.LoadOutline()
 	if err != nil {
@@ -62,10 +60,10 @@ func (s *OutlineStore) GetChapterOutline(chapter int) (*domain.OutlineEntry, err
 			return &entries[i], nil
 		}
 	}
-	return nil, nil
+	return nil, fmt.Errorf("chapter %d not found in outline", chapter)
 }
 
-// SaveLayeredOutline lưu đại cương phân tầng (chế độ trường thiên, ghi nguyên tử).
+// SaveLayeredOutline lưu分层đại cương（长篇模式，nguyên tửghi）.
 func (s *OutlineStore) SaveLayeredOutline(volumes []domain.VolumeOutline) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("layered_outline.json", volumes); err != nil {
@@ -75,7 +73,7 @@ func (s *OutlineStore) SaveLayeredOutline(volumes []domain.VolumeOutline) error 
 	})
 }
 
-// LoadLayeredOutline đọc đại cương phân tầng.
+// LoadLayeredOutline đọc分层đại cương.
 func (s *OutlineStore) LoadLayeredOutline() ([]domain.VolumeOutline, error) {
 	var volumes []domain.VolumeOutline
 	if err := s.io.ReadJSON("layered_outline.json", &volumes); err != nil {
@@ -87,7 +85,7 @@ func (s *OutlineStore) LoadLayeredOutline() ([]domain.VolumeOutline, error) {
 	return volumes, nil
 }
 
-// ClearLayeredOutline xoá tệp đại cương phân tầng.
+// ClearLayeredOutline 清理分层đại cươngtệp.
 func (s *OutlineStore) ClearLayeredOutline() error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.RemoveFileUnlocked("layered_outline.json"); err != nil {
@@ -97,7 +95,7 @@ func (s *OutlineStore) ClearLayeredOutline() error {
 	})
 }
 
-// GetChapterFromLayered tìm theo số chương toàn cục trong đại cương phân tầng.
+// GetChapterFromLayered từ分层đại cươngtrong按全局chương号查找.
 func (s *OutlineStore) GetChapterFromLayered(chapter int) (*domain.OutlineEntry, error) {
 	volumes, err := s.LoadLayeredOutline()
 	if err != nil {
@@ -119,7 +117,7 @@ func (s *OutlineStore) GetChapterFromLayered(chapter int) (*domain.OutlineEntry,
 	return nil, fmt.Errorf("chapter %d not found in layered outline", chapter)
 }
 
-// LocateChapter định vị tập và chuối theo số chương toàn cục.
+// LocateChapter 根据全局chương号定位所在卷和弧.
 func (s *OutlineStore) LocateChapter(chapter int) (volume, arc int, err error) {
 	volumes, err := s.LoadLayeredOutline()
 	if err != nil {
@@ -139,7 +137,7 @@ func (s *OutlineStore) LocateChapter(chapter int) (volume, arc int, err error) {
 	return 0, 0, fmt.Errorf("chapter %d not found in layered outline", chapter)
 }
 
-// ArcBoundary thông tin ranh giới chuỗi.
+// ArcBoundary 弧边界信息.
 type ArcBoundary struct {
 	IsArcEnd       bool
 	IsVolumeEnd    bool
@@ -148,15 +146,15 @@ type ArcBoundary struct {
 	NextVolume     int
 	NextArc        int
 	NeedsExpansion bool
-	NeedsNewVolume bool // Cuối tập và layered_outline hiện tại không có tập tiếp theo
+	NeedsNewVolume bool // 卷末且hiện tại layered_outline 没有下一卷
 }
 
-// HasNextArc có chuỗi tiếp theo hay không.
+// HasNextArc 是否还有tiếp theo弧.
 func (b *ArcBoundary) HasNextArc() bool {
 	return b.NextVolume > 0 || b.NextArc > 0
 }
 
-// CheckArcBoundary kiểm tra xem một chương có phải là chương cuối của chuỗi/tập.
+// CheckArcBoundary kiểm tra某章是否为弧/卷最sau一章.
 func (s *OutlineStore) CheckArcBoundary(chapter int) (*ArcBoundary, error) {
 	volumes, err := s.LoadLayeredOutline()
 	if err != nil || len(volumes) == 0 {
@@ -201,8 +199,7 @@ func (s *OutlineStore) CheckArcBoundary(chapter int) (*ArcBoundary, error) {
 	isLastChInArc := cur.chInArc == cur.arcLen-1
 	isLastArcInVol := cur.arcIdx == len(volumes[cur.volIdx].Arcs)-1
 
-	// Next*/NeedsExpansion/NeedsNewVolume chỉ có ý nghĩa ở cuối chuỗi,
-	// ngược lại sẽ khiến điều phối viên nhầm rằng cần sớm mở chuỗi tiếp theo.
+	// Next*/NeedsExpansion/NeedsNewVolume 只在弧末才有意义，否则会让điều phối者误以为要提trước展开下一弧.
 	if !isLastChInArc {
 		return b, nil
 	}
@@ -237,7 +234,7 @@ func (s *OutlineStore) CheckArcBoundary(chapter int) (*ArcBoundary, error) {
 	return b, nil
 }
 
-// expandArcUnlocked phương thức nội bộ, được gọi trong Store.ExpandArc điều phối liên lĩnh vực.
+// expandArcUnlocked nội bộphương thức，在 Store.ExpandArc liên miềnđiều phốitrong调用.
 func (s *OutlineStore) expandArcUnlocked(volumeIdx, arcIdx int, chapters []domain.OutlineEntry) ([]domain.VolumeOutline, error) {
 	var volumes []domain.VolumeOutline
 	if err := s.io.ReadJSONUnlocked("layered_outline.json", &volumes); err != nil {
@@ -280,7 +277,7 @@ func (s *OutlineStore) expandArcUnlocked(volumeIdx, arcIdx int, chapters []domai
 	return volumes, nil
 }
 
-// appendVolumeUnlocked phương thức nội bộ, được gọi trong Store.AppendVolume điều phối liên lĩnh vực.
+// appendVolumeUnlocked nội bộphương thức，在 Store.AppendVolume liên miềnđiều phốitrong调用.
 func (s *OutlineStore) appendVolumeUnlocked(vol domain.VolumeOutline) ([]domain.VolumeOutline, error) {
 	var volumes []domain.VolumeOutline
 	if err := s.io.ReadJSONUnlocked("layered_outline.json", &volumes); err != nil {
@@ -310,27 +307,27 @@ func validateAppendVolume(existing []domain.VolumeOutline, vol domain.VolumeOutl
 	if len(existing) > 0 {
 		maxIdx := existing[len(existing)-1].Index
 		if vol.Index <= maxIdx {
-			return fmt.Errorf("tap Index %d phai lon hon gia tri lon nhat hien tai %d", vol.Index, maxIdx)
+			return fmt.Errorf("卷 Index %d phải大于现有最大值 %d", vol.Index, maxIdx)
 		}
 	}
 	if len(vol.Arcs) == 0 {
-		return fmt.Errorf("tap moi phai co it nhat mot chuoi")
+		return fmt.Errorf("新卷phải至少chứa一个弧")
 	}
 	if !vol.Arcs[0].IsExpanded() {
-		return fmt.Errorf("chuoi dau cua tap moi phai chua chuong chi tiet")
+		return fmt.Errorf("新卷首弧phảichứa详细chương")
 	}
 	return nil
 }
 
-// SaveCompass lưu la bàn hướng kết cục.
+// SaveCompass lưu终局方向指南针.
 func (s *OutlineStore) SaveCompass(compass domain.StoryCompass) error {
 	if compass.EndingDirection == "" {
-		return fmt.Errorf("ending_direction khong duoc de trong")
+		return fmt.Errorf("ending_direction không能为空")
 	}
 	return s.io.WriteJSON("meta/compass.json", compass)
 }
 
-// LoadCompass đọc la bàn hướng kết cục.
+// LoadCompass đọc终局方向指南针.
 func (s *OutlineStore) LoadCompass() (*domain.StoryCompass, error) {
 	var c domain.StoryCompass
 	if err := s.io.ReadJSON("meta/compass.json", &c); err != nil {
@@ -344,23 +341,23 @@ func (s *OutlineStore) LoadCompass() (*domain.StoryCompass, error) {
 
 func renderLayeredOutline(volumes []domain.VolumeOutline) string {
 	var b strings.Builder
-	b.WriteString("# Dai cuong phan tang\n\n")
+	b.WriteString("# 分层đại cương\n\n")
 	ch := 1
 	for _, v := range volumes {
-		fmt.Fprintf(&b, "## Tap %d: %s\n\n", v.Index, v.Title)
-		fmt.Fprintf(&b, "**Chu de**: %s\n\n", v.Theme)
+		fmt.Fprintf(&b, "## 第 %d 卷:%s\n\n", v.Index, v.Title)
+		fmt.Fprintf(&b, "**主题**:%s\n\n", v.Theme)
 		for _, a := range v.Arcs {
-			fmt.Fprintf(&b, "### Chuoi %d: %s\n\n", a.Index, a.Title)
-			fmt.Fprintf(&b, "**Muc tieu**: %s\n\n", a.Goal)
+			fmt.Fprintf(&b, "### 第 %d 弧:%s\n\n", a.Index, a.Title)
+			fmt.Fprintf(&b, "**目标**:%s\n\n", a.Goal)
 			if !a.IsExpanded() {
-				fmt.Fprintf(&b, "*(Cho trien khai, du khoang %d chuong)*\n\n", a.EstimatedChapters)
+				fmt.Fprintf(&b, "*（待展开，预估 %d 章）*\n\n", a.EstimatedChapters)
 				continue
 			}
 			for _, e := range a.Chapters {
-				fmt.Fprintf(&b, "#### Chuong %d: %s\n\n", ch, e.Title)
-				fmt.Fprintf(&b, "**Su kien cot loi**: %s\n\n", e.CoreEvent)
+				fmt.Fprintf(&b, "#### 第 %d 章:%s\n\n", ch, e.Title)
+				fmt.Fprintf(&b, "**核心sự kiện**:%s\n\n", e.CoreEvent)
 				if e.Hook != "" {
-					fmt.Fprintf(&b, "**Moc neo**: %s\n\n", e.Hook)
+					fmt.Fprintf(&b, "**钩子**:%s\n\n", e.Hook)
 				}
 				ch++
 			}
@@ -371,15 +368,15 @@ func renderLayeredOutline(volumes []domain.VolumeOutline) string {
 
 func renderOutline(entries []domain.OutlineEntry) string {
 	var b strings.Builder
-	b.WriteString("# Dai cuong\n\n")
+	b.WriteString("# đại cương\n\n")
 	for _, e := range entries {
-		fmt.Fprintf(&b, "## Chuong %d: %s\n\n", e.Chapter, e.Title)
-		fmt.Fprintf(&b, "**Su kien cot loi**: %s\n\n", e.CoreEvent)
+		fmt.Fprintf(&b, "## 第 %d 章:%s\n\n", e.Chapter, e.Title)
+		fmt.Fprintf(&b, "**核心sự kiện**:%s\n\n", e.CoreEvent)
 		if e.Hook != "" {
-			fmt.Fprintf(&b, "**Moc neo**: %s\n\n", e.Hook)
+			fmt.Fprintf(&b, "**钩子**:%s\n\n", e.Hook)
 		}
 		if len(e.Scenes) > 0 {
-			b.WriteString("**Canh**:\n")
+			b.WriteString("**cảnh**:\n")
 			for i, sc := range e.Scenes {
 				fmt.Fprintf(&b, "%d. %s\n", i+1, sc)
 			}

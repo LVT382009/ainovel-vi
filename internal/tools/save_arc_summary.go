@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore/schema"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/errs"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/errs"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// SaveArcSummaryTool Lưu tóm tắt cấp chuỗi và ảnh chụp nhân vật, Editor gọi khi chuỗi kết thúc.
+// SaveArcSummaryTool lưu弧级tóm tắt和nhân vật快照，Editor 在弧kết thúc时调用.
 type SaveArcSummaryTool struct {
 	store *store.Store
 }
@@ -24,38 +24,38 @@ func NewSaveArcSummaryTool(store *store.Store) *SaveArcSummaryTool {
 
 func (t *SaveArcSummaryTool) Name() string { return "save_arc_summary" }
 func (t *SaveArcSummaryTool) Description() string {
-	return "Lưu tóm tắt cấp chuỗi và ảnh chụp trạng thái nhân vật (chế độ trường thiên, gọi khi chuỗi kết thúc)"
+	return "lưu弧级tóm tắt和nhân vậttrạng thái快照（长篇模式，弧kết thúc时调用）"
 }
-func (t *SaveArcSummaryTool) Label() string { return "Lưu tóm tắt chuỗi" }
+func (t *SaveArcSummaryTool) Label() string { return "lưu弧tóm tắt" }
 
-// Công cụ ghi, cấm đồng thời.
+// 写công cụ，禁止đồng thời.
 func (t *SaveArcSummaryTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *SaveArcSummaryTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *SaveArcSummaryTool) Schema() map[string]any {
 	snapshotSchema := schema.Object(
-		schema.Property("name", schema.String("Tên nhân vật")).Required(),
-		schema.Property("status", schema.String("Trạng thái hiện tại (còn sống/bị thương/mất tích v.v.)")).Required(),
-		schema.Property("power", schema.String("Thay đổi năng lực")),
-		schema.Property("motivation", schema.String("Động cơ hiện tại")).Required(),
-		schema.Property("relations", schema.String("Thay đổi quan hệ then chốt")),
+		schema.Property("name", schema.String("nhân vật名")).Required(),
+		schema.Property("status", schema.String("hiện tạitrạng thái（存活/受伤/失踪等）")).Required(),
+		schema.Property("power", schema.String("能力变化")),
+		schema.Property("motivation", schema.String("hiện tại动机")).Required(),
+		schema.Property("relations", schema.String("关键quan hệ变化")),
 	)
 	voiceSchema := schema.Object(
-		schema.Property("name", schema.String("Tên nhân vật")).Required(),
-		schema.Property("rules", schema.Array("2-3 quy tắc đặc trưng ngôn ngữ (mỗi quy tắc ≤30 chữ)", schema.String(""))).Required(),
+		schema.Property("name", schema.String("nhân vật名")).Required(),
+		schema.Property("rules", schema.Array("2-3 条语言特征规则（每条 ≤30 字）", schema.String(""))).Required(),
 	)
 	styleRulesSchema := schema.Object(
-		schema.Property("prose", schema.Array("3-5 quy tắc phong cách tự sự (mỗi quy tắc ≤50 chữ, cần cụ thể khả thi)", schema.String(""))).Required(),
-		schema.Property("dialogue", schema.Array("Quy tắc đặc trưng đối thoại của nhân vật chính", voiceSchema)).Required(),
-		schema.Property("taboos", schema.Array("Cách viết cần tránh trong tiểu thuyết này", schema.String(""))),
+		schema.Property("prose", schema.Array("3-5 条叙述风格规则（每条 ≤50 字，要具体可thực thi）", schema.String(""))).Required(),
+		schema.Property("dialogue", schema.Array("核心nhân vậthội thoại特征规则", voiceSchema)).Required(),
+		schema.Property("taboos", schema.Array("本小说需避免写法", schema.String(""))),
 	)
 	return schema.Object(
-		schema.Property("volume", schema.Int("Số tập")).Required(),
-		schema.Property("arc", schema.Int("Số chuỗi")).Required(),
-		schema.Property("title", schema.String("Tiêu đề chuỗi")).Required(),
-		schema.Property("summary", schema.String("Tóm tắt chuỗi (trong 500 chữ)")).Required(),
-		schema.Property("key_events", schema.Array("Sự kiện then chốt trong chuỗi", schema.String(""))).Required(),
-		schema.Property("character_snapshots", schema.Array("Ảnh chụp trạng thái nhân vật", snapshotSchema)).Required(),
+		schema.Property("volume", schema.Int("卷号")).Required(),
+		schema.Property("arc", schema.Int("弧号")).Required(),
+		schema.Property("title", schema.String("弧标题")).Required(),
+		schema.Property("summary", schema.String("弧tóm tắt（500字以内）")).Required(),
+		schema.Property("key_events", schema.Array("弧内关键sự kiện", schema.String(""))).Required(),
+		schema.Property("character_snapshots", schema.Array("nhân vậttrạng thái快照", snapshotSchema)).Required(),
 		schema.Property("style_rules", styleRulesSchema),
 	)
 }

@@ -14,58 +14,57 @@ import (
 	"strings"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
 const (
-	logTailCap   = 200 << 10 // Nhật ký chỉ lấy phần cuối 200KB (vòng lặp là hiện tượng gần cuối)
-	sessionTail  = 80        // Số mục đuôi khung (xem thứ tự phân phối)
-	repeatWindow = 150       // Tổng hợp trùng lặp chỉ xem nhiều sự kiện gần cuối như vậy——chạy dài
-	// công cụ bình thường tích lũy hàng trăm lần, vòng lặp thật là tập trung cao
-	// gần cuối; dùng cửa sổ thay vì tích lũy, tránh nhầm "tiến bình thường" thành "vòng lặp chết".
-	recentAgents = 2  // Quét thêm số phiên tiểu tác tử hoạt động gần đây nhất
-	repeatMin    = 3  // Trùng lặp bao nhiêu lần mới tính "tín hiệu tần suất cao"
-	repeatTopN   = 12 // Nhiều nhất liệt kê bao nhiêu chữ ký trùng lặp
+	logTailCap   = 200 << 10 // nhật ký只取尾部 200KB（vòng lặp是近端现象）
+	sessionTail  = 80        // 骨架尾巴条数（看派发先sau顺序）
+	repeatWindow = 150       // lặp lại聚合只看近端这么多条sự kiện——长跑里正常công cụ累计上百次，
+	// 真vòng lặp是近端高度集trong;用窗口而非累计，避免把"正常推进"误判成"死vòng lặp".
+	recentAgents = 2  // 额外扫描最近hoạt động子代理会话数
+	repeatMin    = 3  // lặp lại达到几次才算"高频tín hiệu"
+	repeatTopN   = 12 // lặp lại签名最多列几条
 )
 
-// RuntimeCapture là kết quả chụp Runtime đã ẩn danh. Chỉ chứa tín hiệu Runtime;
-// phase/flow/chương v.v. trạng thái sáng tác do Report.Stats mang, không lặp lại ở đây.
+// RuntimeCapture 是一次运行时抓取脱敏kết quả.只承载运行时tín hiệu;
+// phase/flow/chương等创作态由 Report.Stats 携带，không在此lặp lại.
 type RuntimeCapture struct {
 	GoOS, GoArch  string
-	Models        []RoleModel  // Provider/model thực tế có hiệu lực của từng phiên (thu thập từ _meta)
-	CurrentStep   string       // Checkpoint mới nhất: scope.step
-	StuckStep     string       // Cùng step liên tiếp ở phần đuôi; "" = không kẹt
-	StuckCount    int          // Số lần liên tiếp
-	Repeats       []RepeatStat // Chữ ký trùng lặp top-N (tín hiệu vòng lặp)
-	DupContent    []DupStat    // Cùng sha văn bản xuất hiện lặp lại (tạo lặp lại cùng đoạn)
+	Models        []RoleModel  // 各会话实际生效 provider/model（từ _meta 收集）
+	CurrentStep   string       // 最新 checkpoint:scope.step
+	StuckStep     string       // 尾部连续同 step;"" = không卡
+	StuckCount    int          // 连续次数
+	Repeats       []RepeatStat // lặp lại签名 top-N（vòng lặptín hiệu）
+	DupContent    []DupStat    // 同 sha văn bản反复出现（反复生成同段）
 	LogKinds      map[string]int
 	LogErrors     int
 	LogWarns      int
 	StopGuard     int
-	Tail          []SkelEvent // Mục khung cuối N (xem thứ tự)
-	RedactedTexts int         // Tổng số khối văn bản đã ẩn danh (tự kiểm tra ẩn danh)
-	Sources       []string    // Nguồn thực tế đọc được (tự kiểm tra)
+	Tail          []SkelEvent // 末 N 条骨架（看顺序）
+	RedactedTexts int         // 打码văn bản块总数（脱敏自检）
+	Sources       []string    // 实际读到源（自检）
 }
 
-// RoleModel ghi lại provider/model thực tế do phiên nào dùng.
+// RoleModel ghi chép某会话实际用 provider/model.
 type RoleModel struct {
 	Agent, Provider, Model string
 }
 
-// RepeatStat là một chữ ký trùng lặp và số lần của nó.
+// RepeatStat 是一条lặp lại签名及其次数.
 type RepeatStat struct {
 	Sig   string
 	Count int
 }
 
-// DupStat là số lần một đoạn văn bản đã ẩn danh xuất hiện lặp lại.
+// DupStat 是同一段脱敏văn bản反复出现次数.
 type DupStat struct {
 	Sha   string
 	Count int
 }
 
-// sessionLine phân tích một dòng sessions/*.jsonl: nhúng agentcore.Message + _meta tùy chọn.
+// sessionLine 解析 sessions/*.jsonl 一行:内嵌 agentcore.Message + 可选 _meta.
 type sessionLine struct {
 	agentcore.Message
 	Meta *struct {
@@ -76,8 +75,8 @@ type sessionLine struct {
 
 var kindRe = regexp.MustCompile(`kind=(\S+)`)
 
-// CaptureRuntime từ thư mục output chỉ đọc chụp tín hiệu Runtime và tổng hợp ẩn danh.
-// Bất kỳ nguồn thiếu cũng hạ cấp an toàn (không báo lỗi), cố gắng tốt nhất có thể.
+// CaptureRuntime từ output thư mục只读抓取运行时tín hiệu并脱敏聚合.
+// 任何源缺失都an toàn降级（không报错），尽力而为.
 func CaptureRuntime(s *store.Store) RuntimeCapture {
 	rc := RuntimeCapture{GoOS: runtime.GOOS, GoArch: runtime.GOARCH, LogKinds: map[string]int{}}
 
@@ -87,7 +86,7 @@ func CaptureRuntime(s *store.Store) RuntimeCapture {
 	return rc
 }
 
-// analyzeCheckpoints lấy step mới nhất, và tính step trùng liên tiếp ở phần đuôi (tín hiệu kẹt).
+// analyzeCheckpoints 取最新 step，并算尾部连续同 step（卡住tín hiệu）.
 func analyzeCheckpoints(cps []domain.Checkpoint) (current, stuck string, count int) {
 	if len(cps) == 0 {
 		return "", "", 0
@@ -108,7 +107,7 @@ func analyzeCheckpoints(cps []domain.Checkpoint) (current, stuck string, count i
 	return current, stuck, count
 }
 
-// captureSessions quét coordinator + phiên tiểu tác tử gần đây nhất, tổng hợp ẩn danh.
+// captureSessions 扫描 coordinator + 最近子代理会话，脱敏聚合.
 func captureSessions(dir string, rc *RuntimeCapture) {
 	sessDir := filepath.Join(dir, "meta", "sessions")
 	files := sessionFiles(sessDir)
@@ -119,17 +118,17 @@ func captureSessions(dir string, rc *RuntimeCapture) {
 
 	for _, f := range files {
 		evs := scanSession(filepath.Join(sessDir, f.path), f.agent, rc, models)
-		// Tổng hợp chỉ xem cửa sổ gần cuối: chạy dài subagent/novel_context tích lũy hàng trăm lần là
-		// tiến bình thường, không phải vòng lặp; vòng lặp chết thật là tập trung cao gần cuối.
+		// 聚合只看近端窗口:长跑里 subagent/novel_context 累计上百次是正常推进，
+		// không是vòng lặp;真死vòng lặp是近端高度集trong.
 		aggregateRepeats(f.agent, tailEvents(evs, repeatWindow), repeats, dups)
-		// Đuôi khung ưu tiên lấy coordinator——vòng lặp phân phối thấy rõ nhất ở đây.
+		// 骨架尾巴优先取 coordinator——派发vòng lặp在这看得最清.
 		if f.agent == "coordinator" && len(evs) > 0 {
 			rc.Tail = tailEvents(evs, sessionTail)
 		}
 		rc.Sources = append(rc.Sources, "sessions/"+f.path)
 	}
 	if len(rc.Tail) == 0 {
-		// Không có phiên coordinator thì thoái về tiểu tác tử gần nhất.
+		// không có coordinator 会话时退回最近一个子代理.
 		for _, f := range files {
 			if evs := scanSessionTailOnly(filepath.Join(sessDir, f.path), f.agent); len(evs) > 0 {
 				rc.Tail = tailEvents(evs, sessionTail)
@@ -144,11 +143,11 @@ func captureSessions(dir string, rc *RuntimeCapture) {
 }
 
 type sessionFile struct {
-	path  string // Tương đối so với sessDir
+	path  string // 相对 sessDir
 	agent string
 }
 
-// sessionFiles trả về coordinator.jsonl + phiên tiểu tác tử hoạt động gần đây nhất.
+// sessionFiles trả về coordinator.jsonl + 最近hoạt động子代理会话.
 func sessionFiles(sessDir string) []sessionFile {
 	var out []sessionFile
 	if _, err := os.Stat(filepath.Join(sessDir, "coordinator.jsonl")); err == nil {
@@ -184,8 +183,8 @@ func sessionFiles(sessDir string) []sessionFile {
 	return out
 }
 
-// scanSession đọc một tệp phiên, ẩn danh từng dòng, thu thập chuỗi sự kiện và mô hình từng agent.
-// Tổng hợp trùng lặp/cùng đoạn không làm ở đây——giao cho aggregateRepeats tính trên cửa sổ gần cuối.
+// scanSession 读一个会话tệp，逐行脱敏，收集sự kiện序列với per-agent model.
+// lặp lại/同段聚合không在这里做——交给 aggregateRepeats 在近端窗口上算.
 func scanSession(path, agent string, rc *RuntimeCapture, models map[string]RoleModel) []SkelEvent {
 	f, err := os.Open(path)
 	if err != nil {
@@ -211,7 +210,7 @@ func scanSession(path, agent string, rc *RuntimeCapture, models map[string]RoleM
 	return evs
 }
 
-// aggregateRepeats tích lũy chữ ký trùng lặp và văn bản cùng đoạn trên cửa sổ sự kiện cho trước.
+// aggregateRepeats 在给定sự kiện窗口上累计lặp lại签名với同段văn bản.
 func aggregateRepeats(agent string, evs []SkelEvent, repeats, dups map[string]int) {
 	for _, ev := range evs {
 		for _, t := range ev.Tools {
@@ -230,7 +229,7 @@ func aggregateRepeats(agent string, evs []SkelEvent, repeats, dups map[string]in
 	}
 }
 
-// scanSessionTailOnly chỉ lấy khung (không tính tổng hợp), dùng làm đuôi dự phòng khi thiếu coordinator.
+// scanSessionTailOnly 仅取骨架（không计聚合），用于 coordinator 缺失时phòng hờ尾巴.
 func scanSessionTailOnly(path, agent string) []SkelEvent {
 	f, err := os.Open(path)
 	if err != nil {
@@ -257,8 +256,8 @@ func tailEvents(evs []SkelEvent, n int) []SkelEvent {
 	return evs[len(evs)-n:]
 }
 
-// captureLog đọc phần cuối nhật ký, chỉ tổng hợp tín hiệu cấu trúc (kind/error/warn/stop_guard),
-// không đưa dòng nhật ký gốc vào gói——Detail có thể kẹp chính văn.
+// captureLog 读nhật ký尾部，只聚合cấu trúctín hiệu（kind/error/warn/stop_guard），
+// không把原始nhật ký行入包——Detail 可能夹带正文.
 func captureLog(dir string, rc *RuntimeCapture) {
 	path := filepath.Join(dir, "logs", "tui.log")
 	tail, ok := readTail(path)
@@ -269,7 +268,7 @@ func captureLog(dir string, rc *RuntimeCapture) {
 	if !ok {
 		return
 	}
-	rc.Sources = append(rc.Sources, "logs/"+filepath.Base(path)+" (phần cuối)")
+	rc.Sources = append(rc.Sources, "logs/"+filepath.Base(path)+" (尾部)")
 
 	sc := bufio.NewScanner(bytes.NewReader(tail))
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
@@ -290,7 +289,7 @@ func captureLog(dir string, rc *RuntimeCapture) {
 	}
 }
 
-// readTail đọc phần cuối tệp logTailCap byte, và loại bỏ nửa dòng đầu tiên có thể bị cắt cụt.
+// readTail 读tệp尾部 logTailCap 字节，并丢弃首个可能được截断半行.
 func readTail(path string) ([]byte, bool) {
 	f, err := os.Open(path)
 	if err != nil {

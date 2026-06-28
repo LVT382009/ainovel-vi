@@ -7,16 +7,16 @@ import (
 	"strings"
 )
 
-// Merge gộp nhiều nguồn do loader trả về thành Bundle cuối cùng.
+// Merge 把 loader trả về多个来源合并成最终 Bundle.
 //
-// Quy tắc hợp nhất：
-//   - Trường cấu trúc thường: ưu tiên gần (cái sau phủ cái trước), nhiều nguồn khai báo cùng trường mà giá trị không nhất trí thì ghi field_conflict
-//   - fatigue_words: hợp nhất theo từ; cùng từ nhiều nguồn khai báo mà ngưỡng không nhất trí thì ưu tiên gần và ghi field_conflict
-//   - Markdown thân văn: ghép theo thứ tự nguồn, mỗi đoạn thêm tiêu đề nguồn, không phủ
-//   - sources: tất cả đường dẫn file tải thành công
-//   - conflicts: giai đoạn phân tích conflicts + giai đoạn hợp nhất field_conflict
+// 合并规则:
+//   - 普通cấu trúc化字段:就近优先（sau者覆盖trước者），多来源声明同一字段且值không一致写 field_conflict
+//   - fatigue_words:按词合并;同一词多来源声明且阈值không一致时，就近优先并写 field_conflict
+//   - Markdown 正文:按来源顺序nối，每段加来源标题，không覆盖
+//   - sources:所有成功tảitệpđường dẫn
+//   - conflicts:解析期 conflicts + 合并期 field_conflict
 //
-// Tham số đầu vào layers đã được sắp xếp tăng dần theo SourceKind (đầu ra của loader.Load).
+// 入参 layers 应đã按 SourceKind 升序排好（loader.Load xuất形态）.
 func Merge(layers []Parsed) Bundle {
 	bundle := Bundle{
 		Structured:  Structured{},
@@ -25,7 +25,7 @@ func Merge(layers []Parsed) Bundle {
 		Conflicts:   nil,
 	}
 
-	// Giai đoạn A: thu thập mọi khai báo nguồn của từng trường, để xác định xung đột sau này
+	// 阶段 A:收集每个字段所有声明来源，便于tiếp theo冲突判定
 	declarations := map[string][]Parsed{}
 	declare := func(field string, p Parsed) {
 		declarations[field] = append(declarations[field], p)
@@ -48,8 +48,8 @@ func Merge(layers []Parsed) Bundle {
 		}
 	}
 
-	// Giai đoạn B: hợp nhất trường cấu trúc, được trường cấu trúc cuối cùng.
-	// Trường vô hướng/list giữ ưu tiên gần; fatigue_words là map, ghép theo từ, để người dùng chỉ thêm ít từ mệt mỏi.
+	// 阶段 B:合并cấu trúc化字段，得到最终cấu trúc化字段.
+	// 标量/list 字段保持就近覆盖;fatigue_words 是 map，按词叠加，便于用户只新增少量疲劳词.
 	for _, p := range layers {
 		if p.Structured.Genre != "" {
 			bundle.Structured.Genre = p.Structured.Genre
@@ -68,7 +68,7 @@ func Merge(layers []Parsed) Bundle {
 		}
 	}
 
-	// Giai đoạn C: xây dựng field_conflict (nhiều nguồn + giá trị không nhất trí mới là xung đột)
+	// 阶段 C:构造 field_conflict（多来源 + 值không一致才算冲突）
 	for field, sources := range declarations {
 		if len(sources) < 2 {
 			continue
@@ -88,7 +88,7 @@ func Merge(layers []Parsed) Bundle {
 		})
 	}
 
-	// Giai đoạn D: hợp nhất thân văn Markdown ưu tiên
+	// 阶段 D:合并 Markdown 偏好正文
 	var sb strings.Builder
 	for _, p := range layers {
 		if strings.TrimSpace(p.Preference) == "" {
@@ -102,7 +102,7 @@ func Merge(layers []Parsed) Bundle {
 	}
 	bundle.Preferences = sb.String()
 
-	// Giai đoạn E: tổng hợp sources và giai đoạn phân tích conflicts
+	// 阶段 E:汇总 sources với解析期 conflicts
 	for _, p := range layers {
 		bundle.Sources = append(bundle.Sources, p.Source)
 		bundle.Conflicts = append(bundle.Conflicts, p.Conflicts...)
@@ -171,18 +171,18 @@ func fatigueWordConflicts(sources []Parsed) []Conflict {
 			Source: winner.source,
 			Kind:   ConflictFieldConflict,
 			Field:  "fatigue_words." + word,
-			Detail: fmt.Sprintf("trường fatigue_words[%q] khai báo ở nhiều nguồn mà ngưỡng không nhất trí: %s; ưu tiên gần có hiệu lực: %s",
+			Detail: fmt.Sprintf("字段 fatigue_words[%q] 在多个来源声明且阈值không一致:%s;就近优先生效:%s",
 				word, strings.Join(parts, " | "), winner.source),
 		})
 	}
 	return conflicts
 }
 
-// allEqual xác định cùng trường ở nhiều nguồn có giá trị hoàn toàn nhất trí hay không; nhất trí thì không báo xung đột.
+// allEqual 判定同一字段在多个来源trong值是否完全一致;一致则không报冲突.
 //
-// Trường list về mặt ngữ nghĩa không quan tâm thứ tự, nhưng về mặt triển khai yaml deserialize đã giữ thứ tự khai báo,
-// Hai cấu hình hoàn toàn giống nhau reflect.DeepEqual trả về true, đã đáp ứng điều kiện "giá trị nhất trí".
-// Trường hợp đặc biệt thứ tự khác nhưng phần tử giống nhau xử lý theo "không nhất trí" là chấp nhận được (vẫn just info, không chặn).
+// list 字段语义上không关心顺序，但实现上 yaml 反序列化đã保留声明顺序，
+// 完全相同两份cấu hình reflect.DeepEqual 即trả về true，đã满足"值一致"判定.
+// 顺序không同但元素相同特殊情况按"không一致"xử lý是可接受（仍然 just info，không阻断）.
 func allEqual(field string, sources []Parsed) bool {
 	if len(sources) < 2 {
 		return true
@@ -216,8 +216,8 @@ func extractField(field string, s Structured) any {
 	}
 }
 
-// describeFieldConflict mô tả xung đột theo cách con người có thể đọc: liệt kê tất cả nguồn + giá trị mỗi nguồn.
-// Cuối ghi chú nguồn có hiệu lực cuối cùng (ưu tiên gần).
+// describeFieldConflict 用人类可读方式mô tả冲突:列出所有来源 + 每来源值.
+// 末尾标注最终生效来源（就近优先）.
 func describeFieldConflict(field string, sources []Parsed) string {
 	var parts []string
 	for _, p := range sources {
@@ -225,7 +225,7 @@ func describeFieldConflict(field string, sources []Parsed) string {
 	}
 	winner := sources[len(sources)-1]
 	return fmt.Sprintf(
-		"trường %s khai báo ở nhiều nguồn mà giá trị không nhất trí: %s; ưu tiên gần có hiệu lực: %s",
+		"字段 %s 在多个来源声明且值không一致:%s;就近优先生效:%s",
 		field, strings.Join(parts, " | "), winner.Source,
 	)
 }

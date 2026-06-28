@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// GhostCharacter phát hiện nhân vật core/important lâu không xuất hiện.
+// GhostCharacter 检测 core/important nhân vật长期chưa出现.
 func GhostCharacter(snap *Snapshot) []Finding {
 	if snap.Progress == nil || len(snap.Characters) == 0 || len(snap.Summaries) == 0 {
 		return nil
@@ -15,7 +15,7 @@ func GhostCharacter(snap *Snapshot) []Finding {
 		return nil
 	}
 
-	// Tính số chương xuất hiện cuối cùng của mỗi nhân vật
+	// 计算每个nhân vật最sau出现chương号
 	lastSeen := make(map[string]int)
 	for ch, s := range snap.Summaries {
 		for _, name := range s.Characters {
@@ -38,7 +38,7 @@ func GhostCharacter(snap *Snapshot) []Finding {
 		}
 		seen, ok := lastSeen[c.Name]
 		if !ok {
-			// Cũng kiểm tra biệt danh
+			// 也kiểm tra别名
 			for _, alias := range c.Aliases {
 				if s, exists := lastSeen[alias]; exists && s > seen {
 					seen = s
@@ -48,9 +48,9 @@ func GhostCharacter(snap *Snapshot) []Finding {
 		}
 		gap := latest - seen
 		if !ok {
-			ghosts = append(ghosts, fmt.Sprintf("%s(chưa từng xuất hiện trong tóm tắt)", c.Name))
+			ghosts = append(ghosts, fmt.Sprintf("%s(từchưa出现在tóm tắttrong)", c.Name))
 		} else if gap > threshold {
-			ghosts = append(ghosts, fmt.Sprintf("%s(xuất hiện cuối ch%d, đã vắng %d chương)", c.Name, seen, gap))
+			ghosts = append(ghosts, fmt.Sprintf("%s(最sau出现ch%d,đã缺席%d章)", c.Name, seen, gap))
 		}
 	}
 	if len(ghosts) == 0 {
@@ -63,13 +63,13 @@ func GhostCharacter(snap *Snapshot) []Finding {
 		Confidence: ConfMedium,
 		AutoLevel:  AutoNone,
 		Target:     "context.characters",
-		Title:      fmt.Sprintf("Nhân vật mất tích: %d nhân vật cốt lõi vắng mặt lâu", len(ghosts)),
+		Title:      fmt.Sprintf("nhân vật消失: %d 个核心nhân vật长期缺席", len(ghosts)),
 		Evidence:   strings.Join(ghosts, "; "),
-		Suggestion: "Writer có thể mất theo dõi nhân vật này. Cân nhắc gửi lệnh can thiệp trực tiếp trong hộp nhập để đưa nhân vật vào lại, hoặc hạ cấp tier trong characters.json.",
+		Suggestion: "Writer 可能丢失了该nhân vật追踪.考虑直接在nhập框nộp干预指令重新引入该nhân vật，或在 characters.json trong降级其 tier.",
 	}}
 }
 
-// TimelineGaps phát hiện chương đã hoàn thành thiếu sự kiện dòng thời gian.
+// TimelineGaps 检测đãhoàn thànhchươngthiếu时间线sự kiện.
 func TimelineGaps(snap *Snapshot) []Finding {
 	if snap.Progress == nil || len(snap.Progress.CompletedChapters) == 0 {
 		return nil
@@ -82,13 +82,13 @@ func TimelineGaps(snap *Snapshot) []Finding {
 			Confidence: ConfMedium,
 			AutoLevel:  AutoNone,
 			Target:     "context.timeline",
-			Title:      "Dòng thời gian trống",
+			Title:      "时间线为空",
 			Evidence:   fmt.Sprintf("completed=%d, timeline_events=0", snap.CompletedCount()),
-			Suggestion: "Trích xuất dòng thời gian của commit_chapter có thể chưa có hiệu lực. Kiểm tra xem đầu ra Writer có chứa trường timeline không.",
+			Suggestion: "commit_chapter 时间线提取可能chưa生效.kiểm tra Writer xuất是否chứa timeline 字段.",
 		}}
 	}
 
-	// Xây ánh xạ chương → sự kiện
+	// 建立chương→sự kiệnánh xạ
 	chaptersWithEvents := make(map[int]bool)
 	for _, e := range snap.Timeline {
 		chaptersWithEvents[e.Chapter] = true
@@ -100,7 +100,7 @@ func TimelineGaps(snap *Snapshot) []Finding {
 			missing = append(missing, ch)
 		}
 	}
-	// Cho phép thiếu ít (một số chương chuyển tiếp có thể thực sự không có sự kiện lớn)
+	// 允许少量缺失（某些过渡章可能确实không có重大sự kiện）
 	if len(missing) == 0 || float64(len(missing))/float64(snap.CompletedCount()) < ThresholdTimelineGapRate {
 		return nil
 	}
@@ -111,13 +111,13 @@ func TimelineGaps(snap *Snapshot) []Finding {
 		Confidence: ConfMedium,
 		AutoLevel:  AutoNone,
 		Target:     "context.timeline",
-		Title:      fmt.Sprintf("Khoảng trống dòng thời gian: %d chương không có bản ghi sự kiện", len(missing)),
+		Title:      fmt.Sprintf("时间线缺口: %d 章không cósự kiệnghi chép", len(missing)),
 		Evidence:   fmt.Sprintf("missing=[%s]", intsToStr(missing)),
-		Suggestion: "Trích xuất dòng thời gian của commit_chapter có thể thất bại một phần. Kiểm tra định dạng trường timeline trong đầu ra Writer.",
+		Suggestion: "commit_chapter 时间线提取可能部分失效.kiểm tra Writer xuất timeline 字段格式.",
 	}}
 }
 
-// RelationshipStagnation phát hiện dữ liệu quan hệ ngừng cập nhật.
+// RelationshipStagnation 检测quan hệdữ liệudừngcập nhật.
 func RelationshipStagnation(snap *Snapshot) []Finding {
 	if snap.Progress == nil || len(snap.Relationships) == 0 {
 		return nil
@@ -127,7 +127,7 @@ func RelationshipStagnation(snap *Snapshot) []Finding {
 		return nil
 	}
 
-	// Tìm chương mới nhất có dữ liệu quan hệ
+	// 找到quan hệdữ liệu最新chương
 	latestRelCh := 0
 	for _, r := range snap.Relationships {
 		if r.Chapter > latestRelCh {
@@ -135,7 +135,7 @@ func RelationshipStagnation(snap *Snapshot) []Finding {
 		}
 	}
 
-	// Nếu dữ liệu quan hệ mới nhất ở 1/3 đầu, xác định là đình trệ
+	// 如果最新quan hệdữ liệu在trước 1/3，判定为停滞
 	cutoff := snap.LatestCompleted() - completed/3
 	if latestRelCh >= cutoff {
 		return nil
@@ -147,8 +147,8 @@ func RelationshipStagnation(snap *Snapshot) []Finding {
 		Confidence: ConfLow,
 		AutoLevel:  AutoNone,
 		Target:     "context.relationships",
-		Title:      fmt.Sprintf("Dữ liệu quan hệ đình trệ: cập nhật mới nhất ở chương %d", latestRelCh),
+		Title:      fmt.Sprintf("quan hệdữ liệu停滞: 最新cập nhật在第 %d 章", latestRelCh),
 		Evidence:   fmt.Sprintf("relationship_entries=%d, latest_update=ch%d, latest_completed=ch%d", len(snap.Relationships), latestRelCh, snap.LatestCompleted()),
-		Suggestion: "Cập nhật quan hệ của commit_chapter có thể ngừng hoạt động, hoặc quan hệ câu chuyện thực sự không thay đổi. Kiểm tra trường relationships trong đầu ra Writer.",
+		Suggestion: "commit_chapter quan hệcập nhật可能dừng工作，或nên事quan hệ确实không có变化.kiểm tra Writer xuất relationships 字段.",
 	}}
 }

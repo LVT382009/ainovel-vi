@@ -1,58 +1,58 @@
-// Package exp thực hiện khả năng xuất các chương đã hoàn thành.
+// Package exp 实现đãhoàn thànhchương导出能力.
 //
-// Đối xứng với imp/: IO thuần nội bộ, không phụ thuộc LLM, không thay đổi trạng thái store. Xuất có thể
-// chạy đồng thời với Coordinator (chỉ đọc Progress + bản thảo cuối chương), thuộc năng lực ngang.
+// với imp/ 对称:纯本地 IO，không依赖 LLM，không改 store trạng thái.导出可以với
+// Coordinator đồng thời运行（只读 Progress + chương终稿），属于横向能力.
 //
-// Phiên bản đầu chỉ hỗ trợ TXT; EPUB để vòng sau.
+// 第一版只支持 TXT;EPUB 留待下一轮.
 package exp
 
-import "github.com/ainovel-vi/ainovel-cli/internal/store"
+import "github.com/voocel/ainovel-cli/internal/store"
 
-// Format xác định định dạng xuất.
+// Format 标识导出格式.
 type Format string
 
 const (
-	// FormatTXT xuất văn bản thuần.
+	// FormatTXT 纯văn bảnxuất.
 	FormatTXT Format = "txt"
-	// FormatEPUB container EPUB 3 chuẩn (zip + xhtml).
+	// FormatEPUB 标准 EPUB 3 容器（zip + xhtml）.
 	FormatEPUB Format = "epub"
 )
 
-// Options điều khiển hành vi xuất. Zero-value tương đương "xuất toàn bộ ra đường dẫn mặc định, báo lỗi khi file đã tồn tại".
+// Options 控制导出行为.zero-value 等价于"导出全本到mặc địnhđường dẫn，tệp存在时报错".
 //
-// Bố cục: 《Tên sách》 → Dấu phân tập → Nội dung chương. Hai loại dữ liệu nội bộ không đưa vào xuất: premise (bản vẽ sáng tác,
-// chứa độc giả mục tiêu / điểm tiêu dùng cốt lõi / vùng cấm viết v.v. meta thông tin hậu trường, dành cho tác giả và engine, không phải lời tựa cho độc giả);
-// dấu phân chuỗi (dưới góc nhìn độc giả, chuỗi là cấu trúc nội bộ quá chi tiết). Tên sách và dấu phân tập luôn giữ lại.
+// 版式:书名 → 卷分隔 → chương正文.两类nội bộdữ liệukhông进导出:premise（创作蓝图，
+// 含目标读者 / 核心消费点 / 写作禁区等sau台元信息，给作者với引擎看，không是读者序）;
+// 弧分隔（读者视角下弧是过细nội bộcấu trúc）.书名với卷分隔始终保留.
 type Options struct {
-	// Format khi chuỗi rỗng thì suy luận từ hậu tố OutPath (.txt → TXT, .epub → EPUB);
-	// khi OutPath cũng rỗng thì trở về FormatTXT. Bên gọi SDK có thể chỉ định rõ để bỏ qua suy luận.
+	// Format 空字符串时由 OutPath sau缀推断（.txt → TXT，.epub → EPUB）;
+	// OutPath 也为空时quay lại FormatTXT.SDK 调用方可显式指定以跳过推断.
 	Format Format
 
-	// OutPath đường dẫn file xuất; rỗng nghĩa là {novelDir}/{NovelName}.{ext},
-	// ext do Format quyết định (NovelName rỗng thì dùng tên thư mục).
+	// OutPath xuấttệpđường dẫn;空表示 {novelDir}/{NovelName}.{ext}，
+	// ext 由 Format 决定（NovelName 为空则用thư mục名）.
 	OutPath string
 
-	// From / To phạm vi chương, khoảng đóng. 0 nghĩa là từ chương 1 / đến chương cuối cùng.
-	// Chương chưa hoàn thành trong phạm vi sẽ bị bỏ qua và ghi vào Result.Skipped, không xem là lỗi.
+	// From / To chương范围，闭区间.0 表示từ第 1 章 / 到最sau一章.
+	// 范围内chưahoàn thànhchương会được跳过并ghi Result.Skipped，không视为lỗi.
 	From, To int
 
-	// Overwrite có ghi đè khi file tồn tại không; mặc định từ chối.
+	// Overwrite tệp存在时是否覆盖;mặc định拒绝.
 	Overwrite bool
 }
 
-// Deps là các phụ thuộc cần cho Run. Chỉ store; xuất không cần LLM, prompt, bundle.
+// Deps 是 Run 所需依赖.仅 store;导出không có需 LLM,prompt,bundle.
 type Deps struct {
 	Store *store.Store
 }
 
-// Result là tóm tắt sản phẩm của một lần xuất thành công.
+// Result 是一次成功导出产物tóm tắt.
 type Result struct {
-	// Path đường dẫn file thực tế đã ghi (tuyệt đối hoặc tương đối do bên gọi truyền vào).
+	// Path 实际ghitệpđường dẫn（绝对或调用方传入相对）.
 	Path string
-	// Chapters số chương thực tế đã ghi.
+	// Chapters 实际ghichương数.
 	Chapters int
-	// Bytes số byte file (UTF-8).
+	// Bytes tệp字节数（UTF-8）.
 	Bytes int
-	// Skipped số chương nằm trong phạm vi yêu cầu nhưng chưa hoàn thành.
+	// Skipped 落在请求范围内但chưahoàn thànhchương号.
 	Skipped []int
 }

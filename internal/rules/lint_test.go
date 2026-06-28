@@ -6,13 +6,13 @@ import (
 )
 
 func TestLint_CleanText(t *testing.T) {
-	if vs := Lint("# Chương 1 Gió Nổi\nAnh ấy bước tới.\nĐêm dần sâu."); len(vs) != 0 {
+	if vs := Lint("# 第一章 风起\n他迈步向trước.\n夜色渐深."); len(vs) != 0 {
 		t.Errorf("clean text should pass: %+v", vs)
 	}
 }
 
 func TestLint_MarkdownResidue(t *testing.T) {
-	text := "# Chương 1\nĐây là **quan trọng** nội dung.\n## Tiêu đề nhỏ\nNội dung chính."
+	text := "# 第一章\n这是**重点**内容.\n## 小标题\n正文."
 	vs := Lint(text)
 	bold := findViolation(vs, "markdown_residue", "**")
 	if bold == nil || bold.Actual != 2 {
@@ -25,7 +25,7 @@ func TestLint_MarkdownResidue(t *testing.T) {
 }
 
 func TestLint_NonCJKFragments(t *testing.T) {
-	text := "# Chương 1\nAnh ấy phát hiện ra một pattern, pattern này đều đặn như DNA."
+	text := "# 第一章\n他发现了一个pattern，这个pattern像DNA一样规律."
 	vs := Lint(text)
 	var v *Violation
 	for i := range vs {

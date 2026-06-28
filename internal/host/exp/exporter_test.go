@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// newTestStore xay dung store toi thieu tren t.TempDir(), da ghi 1..n chuong ban cuoi va progress.
+// newTestStore 构造一个 t.TempDir() 之上最小 store，đãghi 1..n 章终稿với progress.
 func newTestStore(t *testing.T, novelName string, completed []int) (*store.Store, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -24,7 +24,7 @@ func newTestStore(t *testing.T, novelName string, completed []int) (*store.Store
 		t.Fatalf("init progress: %v", err)
 	}
 	for _, ch := range completed {
-		if err := s.Drafts.SaveFinalChapter(ch, fmt.Sprintf("Noi dung chuong %d.", ch)); err != nil {
+		if err := s.Drafts.SaveFinalChapter(ch, fmt.Sprintf("正文 ch %d.", ch)); err != nil {
 			t.Fatalf("save chapter %d: %v", ch, err)
 		}
 		if err := s.Progress.StartChapter(ch); err != nil {
@@ -38,14 +38,14 @@ func newTestStore(t *testing.T, novelName string, completed []int) (*store.Store
 }
 
 func TestRun_HappyPath_DefaultsToNovelDir(t *testing.T) {
-	s, dir := newTestStore(t, "Vet sang", []int{1, 2, 3})
-	if err := s.Outline.SavePremise("Cau chuyen ve anh sang va bong toi."); err != nil {
+	s, dir := newTestStore(t, "光斑", []int{1, 2, 3})
+	if err := s.Outline.SavePremise("光với影nên事."); err != nil {
 		t.Fatalf("save premise: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
-		{Chapter: 1, Title: "Dem mua ve nha"},
-		{Chapter: 2, Title: "Binh minh"},
-		{Chapter: 3, Title: "Tan tro"},
+		{Chapter: 1, Title: "雨夜归人"},
+		{Chapter: 2, Title: "破晓"},
+		{Chapter: 3, Title: "余烬"},
 	}); err != nil {
 		t.Fatalf("save outline: %v", err)
 	}
@@ -57,29 +57,29 @@ func TestRun_HappyPath_DefaultsToNovelDir(t *testing.T) {
 	if res.Chapters != 3 {
 		t.Errorf("Chapters = %d, want 3", res.Chapters)
 	}
-	if res.Path != filepath.Join(dir, "Vet sang.txt") {
-		t.Errorf("Path = %q, want default {dir}/Vet sang.txt", res.Path)
+	if res.Path != filepath.Join(dir, "光斑.txt") {
+		t.Errorf("Path = %q, want default {dir}/光斑.txt", res.Path)
 	}
 	data, err := os.ReadFile(res.Path)
 	if err != nil {
 		t.Fatalf("read output: %v", err)
 	}
 	text := string(data)
-	for _, want := range []string{"《Vet sang》", "Chuong 1  Dem mua ve nha", "Chuong 3  Tan tro"} {
+	for _, want := range []string{"光斑", "第 1 章  雨夜归人", "第 3 章  余烬"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q\nfull:\n%s", want, text)
 		}
 	}
-	// premise khong vao export (ban thiet ke sang tac, khong phai noi dung doc gia)
-	if strings.Contains(text, "Cau chuyen ve anh sang va bong toi.") {
+	// premise không进导出（创作蓝图，非读者内容）
+	if strings.Contains(text, "光với影nên事.") {
 		t.Errorf("premise must not appear in export:\n%s", text)
 	}
 }
 
-// TestRun_PremiseNotExported e2e chot: premise.md ton tai cung khong vao export, ten sach giu nguyen (issue #27).
+// TestRun_PremiseNotExported 端到端钉死:premise.md 存在也không进导出，书名保留（issue #27）.
 func TestRun_PremiseNotExported(t *testing.T) {
-	s, _ := newTestStore(t, "Vet sang", []int{1})
-	if err := s.Outline.SavePremise("# Vet sang\n## Doc gia muc tieu\nBan thiet ke sang tac khong nen xuat hien."); err != nil {
+	s, _ := newTestStore(t, "光斑", []int{1})
+	if err := s.Outline.SavePremise("# 光斑\n## 目标读者\nkhông该出现创作蓝图."); err != nil {
 		t.Fatalf("save premise: %v", err)
 	}
 	res, err := Run(context.Background(), Deps{Store: s}, Options{})
@@ -91,10 +91,10 @@ func TestRun_PremiseNotExported(t *testing.T) {
 		t.Fatalf("read output: %v", err)
 	}
 	text := string(data)
-	if strings.Contains(text, "Ban thiet ke sang tac khong nen xuat hien.") || strings.Contains(text, "Doc gia muc tieu") {
+	if strings.Contains(text, "không该出现创作蓝图.") || strings.Contains(text, "目标读者") {
 		t.Errorf("premise must not be exported, got:\n%s", text)
 	}
-	if !strings.Contains(text, "《Vet sang》") {
+	if !strings.Contains(text, "光斑") {
 		t.Errorf("book title should remain: %s", text)
 	}
 }
@@ -117,11 +117,11 @@ func TestRun_ExistingFile_NoOverwrite(t *testing.T) {
 	if err == nil {
 		t.Fatal("expect error when target exists and !Overwrite")
 	}
-	if !strings.Contains(err.Error(), "tồn tại") {
+	if !strings.Contains(err.Error(), "đã存在") {
 		t.Errorf("unexpected error: %v", err)
 	}
 
-	// Them Overwrite thi se thanh cong
+	// 加 Overwrite 应成功
 	res, err := Run(context.Background(), Deps{Store: s}, Options{OutPath: target, Overwrite: true})
 	if err != nil {
 		t.Fatalf("Overwrite Run: %v", err)
@@ -189,7 +189,7 @@ func TestInferFormat(t *testing.T) {
 		{"book.epub", FormatEPUB, false},
 		{"book.EPUB", FormatEPUB, false},
 		{"/abs/path/x.epub", FormatEPUB, false},
-		{"book", FormatTXT, false}, // khong co duoi mo rong thi tinh la TXT
+		{"book", FormatTXT, false}, // không cósau缀按 TXT
 		{"book.dat", "", true},
 		{"book.pdf", "", true},
 	}
@@ -197,16 +197,82 @@ func TestInferFormat(t *testing.T) {
 		got, err := inferFormat(c.in)
 		if c.wantErr {
 			if err == nil {
-				t.Errorf("inferFormat(%q): want error, got nil", c.in)
+				t.Errorf("inferFormat(%q) want error", c.in)
 			}
 			continue
 		}
 		if err != nil {
-			t.Errorf("inferFormat(%q): unexpected error: %v", c.in, err)
+			t.Errorf("inferFormat(%q): unexpected err: %v", c.in, err)
 			continue
 		}
 		if got != c.want {
-			t.Errorf("inferFormat(%q) = %q, want %q", c.in, got, c.want)
+			t.Errorf("inferFormat(%q) = %q want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestRun_EPUB_FromExtension(t *testing.T) {
+	s, dir := newTestStore(t, "光斑", []int{1})
+	if err := s.Outline.SavePremise("光với影."); err != nil {
+		t.Fatalf("save premise: %v", err)
+	}
+	if err := s.Outline.SaveOutline([]domain.OutlineEntry{{Chapter: 1, Title: "雨夜"}}); err != nil {
+		t.Fatalf("save outline: %v", err)
+	}
+
+	target := filepath.Join(dir, "out.epub")
+	res, err := Run(context.Background(), Deps{Store: s}, Options{OutPath: target})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if res.Path != target {
+		t.Errorf("Path = %q want %q", res.Path, target)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	// EPUB 是 zip，trước 4 字节 PK 头
+	if len(data) < 4 || string(data[:2]) != "PK" {
+		t.Errorf("output does not look like a zip: %x", data[:min(8, len(data))])
+	}
+}
+
+func TestRun_DefaultPathFollowsFormat(t *testing.T) {
+	s, dir := newTestStore(t, "光斑", []int{1})
+	res, err := Run(context.Background(), Deps{Store: s}, Options{Format: FormatEPUB})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	want := filepath.Join(dir, "光斑.epub")
+	if res.Path != want {
+		t.Errorf("Path = %q want %q", res.Path, want)
+	}
+}
+
+func TestRun_UnknownExtension(t *testing.T) {
+	s, _ := newTestStore(t, "X", []int{1})
+	_, err := Run(context.Background(), Deps{Store: s}, Options{OutPath: "/tmp/foo.dat"})
+	if err == nil {
+		t.Fatal("expect error for unknown extension")
+	}
+	if !strings.Contains(err.Error(), "扩展名") {
+		t.Errorf("error should mention extension: %v", err)
+	}
+}
+
+func TestSanitizeFileName(t *testing.T) {
+	cases := map[string]string{
+		"":                     "novel",
+		"   ":                  "novel",
+		"normal":               "normal",
+		"a/b":                  "a_b",
+		"a\\b":                 "a_b",
+		"a:b*c?\"d<e>f|g\x00h": "a_b_c__d_e_f_g_h",
+	}
+	for in, want := range cases {
+		if got := sanitizeFileName(in); got != want {
+			t.Errorf("sanitizeFileName(%q) = %q want %q", in, got, want)
 		}
 	}
 }

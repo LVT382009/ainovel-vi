@@ -2,13 +2,13 @@ package utils
 
 import "strings"
 
-// JSONFieldExtractor tu manh JSON luongs trich xuat gia tri chuoi cua truong chi dinh.
+// JSONFieldExtractor từ流式 JSON 碎片trong提取指定字段字符串值.
 //
-// Khi LLM luongs sinh tool call, tham so den tung doan (OpenAI/Anthropic)
-// hoac mot lan den (Gemini). Trich xuat nay dung may trang thai quet tung ky tu,
-// khi phat hien key muc tieu thi trich xuat gia tri chuoi cua no, xu ly ky tu thoat JSON.
+// LLM 流式生成 tool call 时，tham số是逐片段到达（OpenAI/Anthropic）
+// 或一次性到达（Gemini）.本提取器用trạng thái机逐字符扫描，
+// 检测到目标 key sau提取其字符串值，xử lý JSON 转义.
 type JSONFieldExtractor struct {
-	key      string // Khop muc tieu, vi du `"content"` hoac `"task"`
+	key      string // khớp目标，如 `"content"` 或 `"task"`
 	state    extractState
 	matchPos int
 	escape   bool
@@ -18,16 +18,16 @@ type JSONFieldExtractor struct {
 type extractState int
 
 const (
-	stateScan    extractState = iota // Quet, tim key muc tieu
-	stateColon                       // Da khop key, cho dau hai cham va ngoac kep bat dau
-	stateExtract                     // Dang trich xuat gia tri chuoi
+	stateScan    extractState = iota // 扫描，寻找目标 key
+	stateColon                       // đãkhớp key，等冒号和开头引号
+	stateExtract                     // 提取字符串值trong
 )
 
 func NewFieldExtractor(fieldName string) *JSONFieldExtractor {
 	return &JSONFieldExtractor{key: `"` + fieldName + `"`}
 }
 
-// Feed xu ly mot doan delta, tra ve van ban da trich xuat (co the rong).
+// Feed xử lý一段 delta，trả về提取到văn bản（可能为空）.
 func (e *JSONFieldExtractor) Feed(delta string) string {
 	e.buf.Reset()
 	for _, r := range delta {
@@ -61,7 +61,7 @@ func (e *JSONFieldExtractor) feedScan(r rune) {
 func (e *JSONFieldExtractor) feedColon(r rune) {
 	switch r {
 	case ':', ' ', '\t':
-		// Bo qua
+		// 跳过
 	case '"':
 		e.state = stateExtract
 		e.escape = false
@@ -103,45 +103,45 @@ func (e *JSONFieldExtractor) feedExtract(r rune) {
 	}
 }
 
-// Reset dat lai trang thai (goi khi bat dau vong tin nhan LLM moi).
+// Reset 重置trạng thái（新 LLM 消息轮次时调用）.
 func (e *JSONFieldExtractor) Reset() {
 	e.state = stateScan
 	e.matchPos = 0
 	e.escape = false
 }
 
-// ThinkingSep la ky tu phan cach giua van ban suy nghi va van ban chinh.
-// StreamFilter chen ky tu nay truoc doan van ban suy nghi, TUI dua vao do chuyen kieu render.
+// ThinkingSep 是思考văn bảnvới正文之间分隔标记.
+// StreamFilter 在思考văn bản段trước插入此标记，TUI 据此切换渲染样式.
 const ThinkingSep = "\x02"
 
-// StreamFilter phan biet phan hoi van ban va goi cong cu JSON cua SubAgent.
-// Phan hoi van bao duoc danh dau la noi dung suy nghi (tu tien ThinkingSep); goi cong cu JSON chi trich xuat truong chi dinh.
+// StreamFilter 区分 SubAgent văn bản回复和 JSON công cụ调用.
+// văn bản回复标记为思考内容（trước缀 ThinkingSep）;JSON công cụ调用只提取指定字段.
 //
-// Co so phan doan: gap { vao che do JSON (theo doi do sau ngoac nhon),
-// do sau ve 0 thi quay ve che do van ban.
+// 判断依据:遇到 { 进入 JSON 模式（追踪大括号深度），
+// 深度归零sau回到văn bản模式.
 type StreamFilter struct {
 	fieldExt   *JSONFieldExtractor
 	mode       filterMode
 	braceDepth int
-	inString   bool // O trong chuoi JSON (ngoac nhon khong tinh)
-	escJSON    bool // Ky tu thoat trong chuoi JSON
-	thinking   bool // Hien dang o doan van ban suy nghi
+	inString   bool // 在 JSON 字符串内（大括号không计数）
+	escJSON    bool // JSON 字符串内转义
+	thinking   bool // hiện tại处于思考văn bản段
 	buf        strings.Builder
 }
 
 type filterMode int
 
 const (
-	filterText filterMode = iota // Phan hoi van ban, truyen thang
-	filterJSON                   // Goi cong cu JSON, trich xuat truong muc tieu
+	filterText filterMode = iota // văn bản回复，直接透传
+	filterJSON                   // JSON công cụ调用，提取目标字段
 )
 
 func NewStreamFilter(fieldName string) *StreamFilter {
 	return &StreamFilter{fieldExt: NewFieldExtractor(fieldName)}
 }
 
-// Feed xu ly mot doan delta, tra ve van ban co the hien thi.
-// Phan hoi van bao xuat truc tiep; gia tri truong muc tieu trong JSON duoc trich xuat xuat; cau truc JSON con lai loai bo.
+// Feed xử lý一段 delta，trả về可展示văn bản.
+// văn bản回复直接xuất;JSON trong目标字段值được提取xuất;còn lại JSON cấu trúc丢弃.
 func (f *StreamFilter) Feed(delta string) string {
 	f.buf.Reset()
 	for _, r := range delta {
@@ -170,14 +170,14 @@ func (f *StreamFilter) Feed(delta string) string {
 	return f.buf.String()
 }
 
-// feedExtractor dua tung ky tu vao fieldExt, ket qua trich xuat ghi vao buf.
+// feedExtractor sẽ单个字符喂给 fieldExt，提取kết quảghi buf.
 func (f *StreamFilter) feedExtractor(r rune) {
 	if text := f.fieldExt.Feed(string(r)); text != "" {
 		f.buf.WriteString(text)
 	}
 }
 
-// trackBraces theo doi do sau ngoac nhon JSON, do sau ve 0 thi chuyen lai che do van ban.
+// trackBraces 追踪 JSON 大括号深度，深度归零时切回văn bản模式.
 func (f *StreamFilter) trackBraces(r rune) {
 	if f.escJSON {
 		f.escJSON = false
@@ -205,7 +205,7 @@ func (f *StreamFilter) trackBraces(r rune) {
 	}
 }
 
-// Reset dat lai trang thai.
+// Reset 重置trạng thái.
 func (f *StreamFilter) Reset() {
 	f.mode = filterText
 	f.braceDepth = 0

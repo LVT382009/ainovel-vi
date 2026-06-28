@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 const maxSourceRunes = 60000
@@ -34,56 +34,56 @@ func Run(ctx context.Context, deps Deps, opts Options) (<-chan Event, error) {
 			}
 		}
 
-		emit(StageScan, 0, 0, "Quét ngữ liệu mô phỏng...", nil)
+		emit(StageScan, 0, 0, "扫描 simulate 语料...", nil)
 		sources, err := scanSources(opts.SourceDir)
 		if err != nil {
-			emit(StageError, 0, 0, "Quét thư mục mô phỏng thất bại", err)
+			emit(StageError, 0, 0, "扫描 simulate thư mục失败", err)
 			return
 		}
 		if len(sources) == 0 {
-			emit(StageError, 0, 0, "Thư mục mô phỏng không có file .txt/.md/.markdown nào để phân tích", fmt.Errorf("no simulation sources"))
+			emit(StageError, 0, 0, "simulate thư mụctrong没有可分析 .txt/.md/.markdown tệp", fmt.Errorf("no simulation sources"))
 			return
 		}
 
 		existing, err := deps.Store.Simulation.Load()
 		if err != nil {
-			emit(StageError, 0, len(sources), "Đọc hồ sơ hiện có thất bại", err)
+			emit(StageError, 0, len(sources), "đọc既有画像失败", err)
 			return
 		}
 		pending := pendingSources(existing, sources)
 		if len(pending) == 0 {
-			emit(StageDone, 0, len(sources), "Hồ sơ đã cập nhật, không phát hiện bài viết mới hoặc thay đổi", nil)
+			emit(StageDone, 0, len(sources), "画像đã是最新，chưa发现新增或变更文章", nil)
 			return
 		}
 
 		reports := make([]domain.SimulationSourceReport, 0, len(pending))
 		for i, source := range pending {
 			if err := ctx.Err(); err != nil {
-				emit(StageError, i, len(pending), "Người dùng hủy phân tích hồ sơ", err)
+				emit(StageError, i, len(pending), "用户取消画像分析", err)
 				return
 			}
-			emit(StageAnalyze, i+1, len(pending), fmt.Sprintf("Phân tích ngữ liệu mô phỏng %d/%d: %s", i+1, len(pending), source.RelativePath), nil)
+			emit(StageAnalyze, i+1, len(pending), fmt.Sprintf("分析仿写语料 %d/%d:%s", i+1, len(pending), source.RelativePath), nil)
 			report, err := AnalyzeSource(ctx, deps.LLM, deps.Prompts.Source, source)
 			if err != nil {
-				emit(StageError, i+1, len(pending), "Phân tích ngữ liệu thất bại", err)
+				emit(StageError, i+1, len(pending), "语料分析失败", err)
 				return
 			}
 			reports = append(reports, *report)
 		}
 
 		allReports := mergeSourceReports(existing, reports)
-		emit(StageMerge, len(pending), len(pending), "Gộp hồ sơ mô phỏng...", nil)
+		emit(StageMerge, len(pending), len(pending), "合并仿写画像...", nil)
 		synthesis, err := MergeSynthesis(ctx, deps.LLM, deps.Prompts.Merge, existing, allReports)
 		if err != nil {
-			emit(StageError, len(pending), len(pending), "Gộp hồ sơ thất bại", err)
+			emit(StageError, len(pending), len(pending), "画像合并失败", err)
 			return
 		}
 		profile := buildProfile(existing, opts.SourceDir, pending, reports, *synthesis, time.Now())
 		if err := deps.Store.Simulation.Save(profile); err != nil {
-			emit(StageError, len(pending), len(pending), "Lưu hồ sơ mô phỏng thất bại", err)
+			emit(StageError, len(pending), len(pending), "lưu仿写画像失败", err)
 			return
 		}
-		emit(StageDone, len(pending), len(pending), fmt.Sprintf("Hồ sơ mô phỏng đã cập nhật: mới/thay đổi %d bài, tổng cộng %d bài", len(pending), len(profile.Corpus.Sources)), nil)
+		emit(StageDone, len(pending), len(pending), fmt.Sprintf("仿写画像đãcập nhật:新增/变更 %d 篇，累计 %d 篇", len(pending), len(profile.Corpus.Sources)), nil)
 	}()
 	return events, nil
 }

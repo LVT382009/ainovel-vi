@@ -6,8 +6,8 @@ func TestParseTaggedEnvelope_Basic(t *testing.T) {
 	src := `prelude noise
 
 === PREMISE ===
-# Tên sách
-Nội dung chính
+# 书名
+正文
 
 === CHARACTERS ===
 [{"name":"A"}]
@@ -19,7 +19,7 @@ Nội dung chính
 	if env["PREMISE"] == "" || env["CHARACTERS"] == "" || env["WORLD_RULES"] == "" {
 		t.Fatalf("missing tags: %+v", env)
 	}
-	if env["PREMISE"] != "# Tên sách\nNội dung chính" {
+	if env["PREMISE"] != "# 书名\n正文" {
 		t.Errorf("premise body: %q", env["PREMISE"])
 	}
 }

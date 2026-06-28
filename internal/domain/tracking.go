@@ -1,11 +1,11 @@
 package domain
 
-// StateChange bản ghi thay đổi trạng thái nhân vật/thực thể.
+// StateChange nhân vật/实体trạng thái变化ghi chép.
 type StateChange struct {
 	Chapter  int    `json:"chapter"`
-	Entity   string `json:"entity"`              // tên nhân vật hoặc thực thể
-	Field    string `json:"field"`               // thuộc tính thay đổi: realm/location/status/power/relation v.v.
-	OldValue string `json:"old_value,omitempty"` // trước thay đổi (có thể rỗng khi xuất hiện lần đầu)
-	NewValue string `json:"new_value"`           // sau thay đổi
-	Reason   string `json:"reason,omitempty"`    // lý do thay đổi
+	Entity   string `json:"entity"`              // nhân vật名或实体名
+	Field    string `json:"field"`               // 变化属性:realm/location/status/power/relation 等
+	OldValue string `json:"old_value,omitempty"` // 变化trước（首次出现可空）
+	NewValue string `json:"new_value"`           // 变化sau
+	Reason   string `json:"reason,omitempty"`    // 变化原因
 }

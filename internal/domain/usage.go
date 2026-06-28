@@ -2,16 +2,16 @@ package domain
 
 import "time"
 
-// UsageSchemaVersion là số phiên bản tương thích của meta/usage.json.
-// Tương lai nếu ngữ nghĩa trường AgentUsageTotals thay đổi, tăng giá trị này; UsageStore.Load thấy phiên bản khác nên bỏ qua và kích hoạt replay để tái tạo.
+// UsageSchemaVersion 是 meta/usage.json 兼容版本号.
+// chưa来若 AgentUsageTotals 字段语义变化，递增此值;UsageStore.Load 见到không同版本应忽略并kích hoạt replay 重建.
 const UsageSchemaVersion = 2
 
-// UsageState là ảnh chụp có thể lưu trữ của token / chi phí tích lũy.
-// Trong bộ nhớ do UsageTracker duy trì, định kỳ debounce ghi xuống meta/usage.json.
+// UsageState 是累计 token / cost 用量可持久化快照.
+// 内存trong由 UsageTracker 维护，定期 debounce ghi xuống到 meta/usage.json.
 //
-// Chú ý: samples cửa sổ trượt bên trong UsageTracker ("tỉ lệ trúng N lần gần đây") **không lưu trữ** ——
-// Nó chỉ phục vụ chẩn đoán ngắn hạn UI, tiến trình khởi động lại bắt đầu từ rỗng tích lũy lại vài vòng là phục hồi ngữ nghĩa.
-// MissingAssistantUsage giữ lưu trữ, tích lũy xuyên khởi động lại có giá trị chẩn đoán hơn.
+// 注意:UsageTracker nội bộ滑动窗 samples（"近 N 次命trong率"）**không持久化**——
+// 它只服务 UI 短期诊断，进程重启từ空bắt đầu重新积累几轮即可khôi phục语义.
+// MissingAssistantUsage 保留持久化，跨重启累积更有诊断价值.
 type UsageState struct {
 	Schema       int                         `json:"schema"`
 	UpdatedAt    time.Time                   `json:"updated_at"`
@@ -21,7 +21,7 @@ type UsageState struct {
 	MissingUsage int                         `json:"missing_assistant_usage"`
 }
 
-// AgentUsageTotals là hình thái có thể lưu trữ của bộ đếm tích lũy của một vai (hoặc overall).
+// AgentUsageTotals 是单个nhân vật（或 overall）累计计数可持久化形态.
 type AgentUsageTotals struct {
 	Input        int     `json:"input"`
 	Output       int     `json:"output"`

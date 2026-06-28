@@ -1,169 +1,160 @@
-// flow triển khai định tuyến dọc: Host quyết định theo sự thật xem tiếp theo gọi sub-agent nào làm gì.
+// Package flow 实现垂类路由:Host 根据事实决定下一个调哪个子代理做什么.
 //
-// Nguyên tắc thiết kế:
-// - Route là hàm thuần: đầu vào State, đầu ra *Instruction. Không IO, không gọi Store, có thể unit-test.
-// - State do LoadState (không thuần) xây từ Store, đọc tất cả sự thật cần thiết cho định tuyến trong một lần.
-// - Trả về nil là hợp lệ: nghĩa là "để Coordinator LLM tự quyết định".
+// 设计原则:
+//   - Route 是纯hàm:nhập State，xuất *Instruction.không có IO,không có Store 调用，可单测.
+//   - State 由 LoadState（非纯）từ Store 构造，一次性把路由cần事实读齐.
+//   - trả về nil 是合法:表示"裁定cảnh，让 Coordinator LLM 自主决策".
 //
-// Router bao gồm các quyết định "tra bảng" (chương tiếp theo mỗi chương, xử lý hậu kỳ cuối chuỗi, theo hàng đợi),
-// không bao gồm các quyết định "hiểu ngữ nghĩa" (chọn người quy hoạch, xử lý Steer từ người dùng, xuất tổng kết).
+// Router 覆盖是"查表型"决策（每章下一步,弧末sauxử lý,hàng đợi驱动），
+// không覆盖"语义理解型"决策（选规划师,xử lý用户 Steer,xuất总结）.
 package flow
 
 import (
 	"fmt"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
-	storepkg "github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/domain"
+	storepkg "github.com/voocel/ainovel-cli/internal/store"
 )
 
-// Instruction chỉ thị sub-agent mà Coordinator cần gọi ở bước tiếp theo và nhiệm vụ.
+// Instruction 指示 Host 下一步要求 Coordinator 调用子代理với任务.
 type Instruction struct {
 	Agent   string // architect_long / architect_short / writer / editor
-	Task    string // mô tả nhiệm vụ cho sub-agent
-	Reason  string // lý do dành cho Coordinator (tùy chọn, thuận tiện debug và log)
-	Chapter int    // số chương liên quan đến nhiệm vụ writer (viết tiếp/viết lại/tinh chỉnh); 0 nghĩa là không liên quan (nhiệm vụ editor/architect)
+	Task    string // 给子代理任务mô tả
+	Reason  string // 给 Coordinator 看理由（可选，方便调试vớinhật ký）
+	Chapter int    // writer 任务涉及chương号（续写/重写/打磨）;0 表示không涉及（editor/architect 任务）
 }
 
-// State đầu vào của Route: mọi sự thật phải được khai báo tường minh tại đây, cấm Route đọc Store nội bộ.
+// State 是 Route nhập:所有事实phải在此显式声明，禁止 Route nội bộ读 Store.
 type State struct {
 	Progress *domain.Progress
 
-	// chương đã hoàn thành gần nhất (Progress.CompletedChapters)
-	LatestChapter *domain.Chapter
+	// 上一个đãhoàn thànhchương（Progress.CompletedChapters 末尾）;为 0 表示尚chưabắt đầu写作.
+	LastCompleted int
 
-	HasArcReview    bool   //xem xet chuoi đã lưu?
-	ArcReviewVerdict string // phán quyết xem xet chuoi
-	HasArcSummary   bool   // tóm tắt chuoi đã lưu?
-	HasVolumeSummary bool  // tóm tắt tap đã lưu?
+	// 上一章弧边界信息;IsArcEnd=false 时其他字段không có意义.
+	// 当 LastCompleted=0 或非 Layered 模式时应为 nil.
+	ArcBoundary *storepkg.ArcBoundary
 
-	ArcBoundary *ArcBoundary // biên giới chuoi hiện tại (nil nếu không phải cuối chuoi)
-	IsLayered   bool         // Rebels/Modules có phân tầng không
+	// 弧末sauxử lý三个事实:评审 / 弧tóm tắt / 卷tóm tắt是否đãhoàn thành.
+	HasArcReview     bool
+	HasArcSummary    bool
+	HasVolumeSummary bool
+
+	// cơ bản设定缺项（规划阶段补齐tín hiệu）.
+	FoundationMissing []string
 }
 
-// ArcBoundary mô tả vị trí phân chia chuoi/tap hiện tại.
-type ArcBoundary struct {
-	Volume    int
-	Arc      int
-	IsArcEnd     bool
-	IsVolumeEnd  bool
-	NeedsExpansion bool // chuoi tiếp theo cần triển khai sườn?
-	NextVolume    int
-	NextArc      int
-	NeedsNewVolume bool // cần quyết định thêm tap mới?
-}
-
-// Route là hàm định tuyến thuần——quyết định bước tiếp theo dựa trên sự thật.
+// Route 根据事实trả về下一步指令;trả về nil 表示让 Coordinator LLM 自主裁定.
 //
-// Phân nhánh ưu tiên (quy hoạch ưu tiên):
+// 决策ưu tiên（độc quyền，自上而下khớp第一个）:
+//  1. Phase=Complete        → nil（LLM xuất总结）
+//  2. Phase!=Writing        → nil（LLM 裁定规划师选型 / 规划补齐）
+//  3. PendingRewrites 非空  → writer 按hàng đợi重写/打磨
+//  4. Flow=Reviewing        → nil（editor 刚lưu review，verdict 分叉由công cụ层xử lý）
+//  5. Flow=Steering         → nil（用户干预xử lýtrong）
+//  6. 弧末评审缺失           → editor(arc review)
+//  7. 弧末评审有但弧tóm tắt缺失  → editor(arc summary)
+//  8. 卷末弧tóm tắt有但卷tóm tắt缺失 → editor(volume summary)
+//  9. 下一弧是骨架           → architect_long(expand_arc)
 //
-//  1. Phase=Complete → nil（LLM xuất tổng kết）
-//  2. Phase!=Writing → nil（LLM quyết định chọn kiểu quy hoạch / bổ sung quy hoạch）
-//  3. PendingRewrites không rỗng → writer theo hàng đợi viết lại/tinh chỉnh
-//  4. Flow=Reviewing → nil（editor vừa lưu review, phân nhánh phán quyết do tool layer xử lý）
-//  5. Flow=Steering → nil（đang xử lý can thiệp người dùng）
-// 6. cuối chuoi xem xet thiếu → editor(arc review)
-// 7. cuối chuoi xem xet có nhưng tóm tắt chuoi thiếu → editor(arc summary)
-// 8. cuối tap, tong chuoi co nhung tóm tắt tap thiếu → editor(volume summary)
-// 9. chuoi tiếp theo là sườn → architect_long(expand_arc)
-//
-// 10. cuối tap cần quyết định tap tiếp → architect_long(append_volume / complete_book)
-// 11. writer(viết next_chapter)
+// 10. 卷末需决策下一卷       → architect_long(append_volume / complete_book)
+// 11. 其它                  → writer(写 next_chapter)
 func Route(s State) *Instruction {
 	p := s.Progress
 	if p == nil {
 		return nil
 	}
 
-	// 1. Trạng thái kết: để LLM xuất tổng kết
+	// 1. 终态:让 LLM xuất总结
 	if p.Phase == domain.PhaseComplete {
 		return nil
 	}
 
-	// 2. Giai đoạn quy hoạch do Coordinator quyết định（chọn architect_long/short + vòng bổ sung）
+	// 2. 规划阶段由 Coordinator 裁定（选 architect_long/short + 补齐vòng lặp）
 	if p.Phase != domain.PhaseWriting {
 		return nil
 	}
 
-	// 3. Hàng đợi viết lại/tinh chỉnh ưu tiên（sự thật đã được ghi nhận ở tool layer, Router chỉ phân phối theo danh sách）
+	// 3. 重写/打磨hàng đợi优先（事实đã在công cụ层ghi xuống，Router 只照单派发）
 	if len(p.PendingRewrites) > 0 {
 		ch := p.PendingRewrites[0]
-		verb := "viết lại"
+		verb := "重写"
 		if p.Flow == domain.FlowPolishing {
-			verb = "tinh chỉnh"
+			verb = "打磨"
 		}
 		return &Instruction{
 			Agent:   "writer",
-			Task:    fmt.Sprintf("%s chương %d", verb, ch),
-			Reason:  fmt.Sprintf("hàng đợi PendingRewrites còn %d chương", len(p.PendingRewrites)),
+			Task:    fmt.Sprintf("%s第 %d 章", verb, ch),
+			Reason:  fmt.Sprintf("PendingRewrites hàng đợi剩余 %d 章", len(p.PendingRewrites)),
 			Chapter: ch,
 		}
 	}
 
-	// 4. Đang xem xet: save_review vừa được ghi, phán quyết nâng cấp/hạ cấp do tool layer xử lý, định tuyến không can thiệp
+	// 4. xem xéttrong:save_review 刚ghi xuống，verdict nâng cấp/降级由công cụ层xử lý，路由không介入
 	if p.Flow == domain.FlowReviewing {
 		return nil
 	}
 
-	// 5. Đang xử lý can thiệp người dùng: Coordinator đang quyết định, Host không chiếm
+	// 5. 用户干预xử lýtrong:Coordinator 正在裁定，Host không抢占
 	if p.Flow == domain.FlowSteering {
 		return nil
 	}
 
-	// 6-10. Xử lý hậu kỳ cuối chuoi của chế độ phân tầng
+	// 6-10. 分层模式弧末sauxử lý
 	if p.Layered && s.ArcBoundary != nil && s.ArcBoundary.IsArcEnd {
 		b := s.ArcBoundary
 		switch {
 		case !s.HasArcReview:
 			return &Instruction{
 				Agent:  "editor",
-				Task:   fmt.Sprintf("xem xet cấp chuoi cho tap %d chuoi %d (scope=arc)", b.Volume, b.Arc),
-				Reason: "xem xet cuối chuoi chưa hoàn thành",
+				Task:   fmt.Sprintf("对第 %d 卷第 %d 弧做弧级评审（scope=arc）", b.Volume, b.Arc),
+				Reason: "弧末评审chưahoàn thành",
 			}
 		case !s.HasArcSummary:
 			return &Instruction{
 				Agent:  "editor",
-				Task:   fmt.Sprintf("tạo tóm tắt tap %d chuoi %d (save_arc_summary)", b.Volume, b.Arc),
-				Reason: "tóm tắt chuoi chưa hoàn thành",
+				Task:   fmt.Sprintf("生成第 %d 卷第 %d 弧tóm tắt（save_arc_summary）", b.Volume, b.Arc),
+				Reason: "弧tóm tắtchưahoàn thành",
 			}
 		case b.IsVolumeEnd && !s.HasVolumeSummary:
 			return &Instruction{
 				Agent:  "editor",
-				Task:   fmt.Sprintf("tạo tóm tắt tap %d (save_volume_summary)", b.Volume),
-				Reason: "tóm tắt tap chưa hoàn thành",
+				Task:   fmt.Sprintf("生成第 %d 卷卷tóm tắt（save_volume_summary）", b.Volume),
+				Reason: "卷tóm tắtchưahoàn thành",
 			}
 		case b.NeedsExpansion && b.NextArc > 0:
 			return &Instruction{
 				Agent:  "architect_long",
-				Task:   fmt.Sprintf("triển khai tap %d chuoi %d (save_foundation type=expand_arc)", b.NextVolume, b.NextArc),
-				Reason: "sườn chuoi tiếp theo chưa được triển khai",
+				Task:   fmt.Sprintf("展开第 %d 卷第 %d 弧（save_foundation type=expand_arc）", b.NextVolume, b.NextArc),
+				Reason: "下一弧骨架待展开",
 			}
 		case b.NeedsNewVolume:
 			return &Instruction{
 				Agent:  "architect_long",
-				Task:   "đánh giá rồi gọi save_foundation type=append_volume（tiếp tục viết）hoặc type=complete_book（kết thúc toàn sách）",
-				Reason: "cuối tap cần quyết định thêm tap mới hoặc kết thúc toàn sách",
+				Task:   "评估sau调用 save_foundation type=append_volume（继续写）或 type=complete_book（全书kết thúc）",
+				Reason: "卷末需决定追加新卷或kết thúc全书",
 			}
 		}
 	}
 
-	// 12. Tiếp tục viết bình thường
+	// 12. 正常续写
 	next := p.NextChapter()
 	if next <= 0 {
 		return nil
 	}
 	return &Instruction{
 		Agent:   "writer",
-		Task:    fmt.Sprintf("viết chương %d", next),
-		Reason:  "viết tiếp chương tiếp theo",
+		Task:    fmt.Sprintf("写第 %d 章", next),
+		Reason:  "续写下一章",
 		Chapter: next,
 	}
 }
 
-// FormatMessage định dạng Instruction thành tin nhắn người dùng gửi cho Coordinator.
-// Định dạng cố định, tiện cho prompt của Coordinator nhận diện và LLM phản hồi trực tiếp.
+// FormatMessage 把 Instruction 格式化为发给 Coordinator 用户消息.
+// 格式固定，便于 Coordinator prompt 识别với LLM 直接响应.
 func FormatMessage(i *Instruction) string {
 	return fmt.Sprintf(
-		"[Host ra lệnh] Bước tiếp theo: gọi subagent(%s, %q)\nLý do: %s\nĐây là chỉ thị rõ ràng từ tầng quy trình, hãy thực hiện ngay, không cần gọi novel_context trước, không cần xuất suy luận trước.",
-		i.Agent, i.Task, i.Reason,
+		"[Host 下达指令]\n下一步:调用 subagent(%s, %q)\nagent: %s\ntask: %q\n理由:%s\n这是流程层明确指令，请立即thực thi;subagent  agent/task tham sốphải原样使用上面 agent/task，không要改写 task，không要先调 novel_context，không要先xuất推理.",
+		i.Agent, i.Task, i.Agent, i.Task, i.Reason,
 	)
 }

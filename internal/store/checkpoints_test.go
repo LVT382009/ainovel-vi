@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
 func newTestCheckpointStore(t *testing.T) (*CheckpointStore, string) {
@@ -61,7 +61,7 @@ func TestCheckpointStore_Idempotent(t *testing.T) {
 		t.Fatalf("cache should hold 1 entry, got %d", len(all))
 	}
 
-	// tren dia cung cung chi nen co 1 dong
+	// 磁盘上也应只有一行
 	data, _ := os.ReadFile(filepath.Join(dir, checkpointsFile))
 	if got := countLines(data); got != 1 {
 		t.Fatalf("disk should have 1 line, got %d", got)
@@ -71,7 +71,7 @@ func TestCheckpointStore_Idempotent(t *testing.T) {
 func TestCheckpointStore_EmptyDigestNotIdempotent(t *testing.T) {
 	cs, _ := newTestCheckpointStore(t)
 
-	// digest rong khong tham gia idempotent dedup
+	// 空 digest không参với幂等loại trùng lặp
 	cs.Append(domain.GlobalScope(), "note", "", "")
 	cs.Append(domain.GlobalScope(), "note", "", "")
 	if all := cs.All(); len(all) != 2 {
@@ -97,7 +97,7 @@ func TestCheckpointStore_Reset(t *testing.T) {
 		t.Fatalf("file should be removed, err=%v", err)
 	}
 
-	// Sau khi reset, seq đặt lại: lần append sau bắt đầu từ 1
+	// Reset sau seq 重置:下次追加từ 1 bắt đầu
 	cp, _ := cs.Append(domain.ChapterScope(1), "plan", "p", "sha256:1")
 	if cp.Seq != 1 {
 		t.Fatalf("seq after reset should restart at 1, got %d", cp.Seq)
@@ -112,7 +112,7 @@ func TestCheckpointStore_RestoreFromDisk(t *testing.T) {
 	cs1.Append(domain.ChapterScope(1), "draft", "d", "sha256:2")
 	cs1.Append(domain.ChapterScope(2), "plan", "p2", "sha256:3")
 
-	// Mô phỏng khởi động lại: instance mới tải từ cùng thư mục
+	// 模拟重启:新实例từ同一thư mụctải
 	io2 := newIO(dir)
 	cs2 := NewCheckpointStore(io2)
 
@@ -123,7 +123,7 @@ func TestCheckpointStore_RestoreFromDisk(t *testing.T) {
 		t.Fatalf("restored latestGlobal seq want 3 got %+v", got)
 	}
 
-	// seq phải tiếp tục từ 4, và idempotent vẫn có hiệu lực
+	// seq 应từ 4 续接，且幂等仍生效
 	cp, _ := cs2.Append(domain.ChapterScope(2), "draft", "d2", "sha256:4")
 	if cp.Seq != 4 {
 		t.Fatalf("restored seq continuation want 4 got %d", cp.Seq)
@@ -169,7 +169,7 @@ func TestCheckpointStore_ConcurrentAppend(t *testing.T) {
 		t.Fatalf("concurrent append lost data: want %d got %d", goroutines*perGoroutine, len(all))
 	}
 
-	// seq phải là 1..N, không trùng lặp
+	// seq 应为 1..N，không cólặp lại
 	seen := make(map[int64]bool, len(all))
 	for _, cp := range all {
 		if seen[cp.Seq] {
@@ -190,7 +190,7 @@ func TestCheckpointStore_SeqNotConsumedOnWriteFailure(t *testing.T) {
 		t.Fatalf("seed append: %v", err)
 	}
 
-	// Đổi file jsonl thành chỉ-đọc, làm cho OpenFile lần sau ghi thất bại
+	// 把 jsonl tệp本身改为只读，使下一次 OpenFile ghi失败
 	jsonlPath := filepath.Join(dir, checkpointsFile)
 	if err := os.Chmod(jsonlPath, 0o444); err != nil {
 		t.Skipf("chmod readonly not supported: %v", err)
@@ -201,12 +201,12 @@ func TestCheckpointStore_SeqNotConsumedOnWriteFailure(t *testing.T) {
 		t.Fatal("expected write failure on readonly file")
 	}
 
-	// cache không được bị ô nhiễm
+	// cache không应được污染
 	if all := cs.All(); len(all) != 1 {
 		t.Fatalf("cache leaked failed entry, len=%d", len(all))
 	}
 
-	// Khôi phục quyền ghi, retry phải được seq=2 chứ không phải seq=3
+	// khôi phục写quyền，thử lại应得 seq=2 而không是 seq=3
 	if err := os.Chmod(jsonlPath, 0o644); err != nil {
 		t.Fatalf("restore chmod: %v", err)
 	}

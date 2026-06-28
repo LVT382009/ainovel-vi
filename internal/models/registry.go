@@ -1,5 +1,5 @@
-// Package models cung cap bang dang ky du lieu yuan mo hinh LLM (cua so ngu canh, gioi han xuat, gia ca),
-// nguon du lieu OpenRouter API, duong co san bien dich + lam moi thoi diem chay.
+// Package models 提供 LLM model元dữ liệu注册表（上下文窗口,xuất上限,价格），
+// dữ liệu源 OpenRouter API，编译期基线 + 运行期刷新.
 package models
 
 //go:generate go run gen_models.go
@@ -9,26 +9,26 @@ import (
 	"sync"
 )
 
-// ModelEntry mo ta mot mo hinh LLM da biet.
+// ModelEntry mô tả一个đã知 LLM model.
 type ModelEntry struct {
-	Provider            string  `json:"provider"`                // Ten nha cung cap chuan hoa OpenRouter (anthropic/openai/gemini/...)
-	ID                  string  `json:"id"`                      // ID mo hinh (khong chua tien to nha cung cap)
-	Name                string  `json:"name"`                    // Ten hien thi
-	ContextWindow       int     `json:"context_window"`          // Cua so nhap vao
-	MaxTokens           int     `json:"max_tokens"`             // Gioi han xuat don lan
-	InputCostPer1M      float64 `json:"input_cost_per_1m"`      // Gia nhap vao (USD/1M tokens)
-	OutputCostPer1M     float64 `json:"output_cost_per_1m"`     // Gia xuat
-	CacheReadCostPer1M  float64 `json:"cache_read_cost_per_1m"` // Gia doc bo nho dem
+	Provider            string  `json:"provider"`               // OpenRouter 规范化sau厂商名 (anthropic/openai/gemini/...)
+	ID                  string  `json:"id"`                     // model ID (không含厂商trước缀)
+	Name                string  `json:"name"`                   // 展示名
+	ContextWindow       int     `json:"context_window"`         // nhập窗口
+	MaxTokens           int     `json:"max_tokens"`             // 单次xuất上限
+	InputCostPer1M      float64 `json:"input_cost_per_1m"`      // nhập价格 (USD/1M tokens)
+	OutputCostPer1M     float64 `json:"output_cost_per_1m"`     // xuất价格
+	CacheReadCostPer1M  float64 `json:"cache_read_cost_per_1m"` // bộ đệmđọc价格
 	CacheWriteCostPer1M float64 `json:"cache_write_cost_per_1m"`
 }
 
-// ModelRegistry luu tru mo hinh da biet, ho tro phan tich mo va hop nhat thoi diem chay.
+// ModelRegistry lưuđã知model，支持模糊解析với运行期合并.
 type ModelRegistry struct {
 	mu     sync.RWMutex
 	models []ModelEntry
 }
 
-// NewModelRegistry tra ve bang dang ky da tai duong co san thoi diem bien dich.
+// NewModelRegistry trả về一个đãtải编译期基线注册表.
 func NewModelRegistry() *ModelRegistry {
 	r := &ModelRegistry{}
 	r.models = append(r.models, generatedModels...)
@@ -40,8 +40,8 @@ var (
 	defaultRegistryOnce sync.Once
 )
 
-// DefaultRegistry tra ve bang dang ky toan cuc (tai xuoi, an toan tien trinh).
-// Goi StartPricingRefresh o giai doan khoi dong co de nen tang lam moi thong tin gia/cua so.
+// DefaultRegistry trả về全局注册表（懒tải，线程an toàn）.
+// khởi động阶段调用 StartPricingRefresh 可让sau台刷新价格/窗口信息.
 func DefaultRegistry() *ModelRegistry {
 	defaultRegistryOnce.Do(func() {
 		defaultRegistry = NewModelRegistry()
@@ -49,14 +49,14 @@ func DefaultRegistry() *ModelRegistry {
 	return defaultRegistry
 }
 
-// Resolve tim kiem muc theo mot dinh danh mo hinh (co the la "provider/model", ID day du, hoac ten cuc bo).
+// Resolve 按照一个model标识（可能是 "provider/model",完整 ID,或局部名）查找条目.
 //
-// Thu tu khop:
-//  1. Neu chua "/", tim "provider/model" chinh xac
-//  2. Khop chinh xac/hau to ngay
-//  3. Khop chuoi con (ID hoac Name chua pattern)
+// khớp顺序:
+//  1. 若chứa "/"，按 "provider/model" 精确查找
+//  2. 精确/日期sau缀khớp
+//  3. 子串khớp（ID 或 Name chứa pattern）
 //
-// Khi nhieu ket qua, uu tien tra ve biet danh khong chua hau to ngay (vi du claude-sonnet-4 uu tien hon claude-sonnet-4-20250514).
+// 命trong多个时，优先trả vềkhông含日期sau缀别名（例如 claude-sonnet-4 优先于 claude-sonnet-4-20250514）.
 func (r *ModelRegistry) Resolve(pattern string) (*ModelEntry, bool) {
 	pattern = strings.TrimSpace(pattern)
 	if pattern == "" {
@@ -72,8 +72,8 @@ func (r *ModelRegistry) Resolve(pattern string) (*ModelEntry, bool) {
 		if entry, ok := lookupModelEntry(r.models, prov, modelID); ok {
 			return &entry, true
 		}
-		// Tien to nha cung cap OpenRouter (google/, x-ai/) khong nhat thiet bang ten Provider noi bo,
-		// thoai ve chi dung modelID de tim, dam bao "google/gemini-2.5-pro" co the khop voi muc gemini.
+		// OpenRouter  vendor trước缀（google/,x-ai/）không一定等于本地 Provider 名，
+		// 退回仅用 modelID 查，保证 "google/gemini-2.5-pro" 能命trong gemini 条目.
 		if entry, ok := lookupModelEntry(r.models, "", modelID); ok {
 			return &entry, true
 		}
@@ -107,7 +107,7 @@ func (r *ModelRegistry) Resolve(pattern string) (*ModelEntry, bool) {
 	return &entry, true
 }
 
-// ResolveContextWindow tra ve cua so ngu canh cua mot mo hinh; khong tim thay tra ve 0.
+// ResolveContextWindow trả về某个model上下文窗口;chưa命trongtrả về 0.
 func (r *ModelRegistry) ResolveContextWindow(pattern string) int {
 	if e, ok := r.Resolve(pattern); ok {
 		return e.ContextWindow
@@ -115,7 +115,7 @@ func (r *ModelRegistry) ResolveContextWindow(pattern string) int {
 	return 0
 }
 
-// List tra ve tat ca mo hinh (co loc filter, chuoi rong la toan bo).
+// List trả về所有model（可选 filter，空字符串表示全量）.
 func (r *ModelRegistry) List(filter string) []ModelEntry {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -137,8 +137,8 @@ func (r *ModelRegistry) List(filter string) []ModelEntry {
 	return out
 }
 
-// MergeModels hop nhat khong phan biet chu hoa chu thuong theo provider+id.
-// Gia/cua so/MaxTokens/Name khac 0 se ghi de muc da co; muc moi them truc tiep.
+// MergeModels 按 provider+id 大小写không敏感合并.
+// 非零价格/窗口/MaxTokens/Name 会覆盖đã有条目;新增条目直接追加.
 func (r *ModelRegistry) MergeModels(fetched []ModelEntry) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

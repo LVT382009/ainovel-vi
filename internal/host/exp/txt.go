@@ -5,10 +5,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// chapterTitleIndex: cho số chương, tra tiêu đề; thiếu trả xâu rỗng.
+// chapterTitleIndex 给定章号查标题，缺失trả về空串.
 type chapterTitleIndex map[int]string
 
 func buildTitleIndex(outline []domain.OutlineEntry) chapterTitleIndex {
@@ -21,21 +21,18 @@ func buildTitleIndex(outline []domain.OutlineEntry) chapterTitleIndex {
 	return idx
 }
 
-// chapterLocation là thuộc của một chương trong đại cương phân tầng. Chỉ giữ
-// thông tin tập cần cho định dạng xuất — chuỗi không đưa vào xuất (góc nhìn
-// độc giả, chuỗi là cấu trúc nội bộ quá chi tiết).
+// chapterLocation 是某章在分层đại cươngtrong归属.只保留导出版式cần卷信息——
+// 弧không进导出（读者视角下弧是过细nội bộcấu trúc）.
 type chapterLocation struct {
 	VolumeIdx       int
 	VolumeTitle     string
 	IsFirstOfVolume bool
 }
 
-// buildLocations xây {số chương -> location} theo thứ tự chương toàn cục
-// của đại cương phân tầng. Số chương được dựng lại theo quy tắc tương tự
-// FlattenOutline (tích lũy tuần tự trong tập-trong-chuỗi), để khớp với
-// Progress.CompletedChapters. Lớp chuỗi vẫn phải duyệt (bắt buộc để tính
-// số chương toàn cục), nhưng không đưa vào location — xuất chỉ chèn phân
-// cách ở đầu tập.
+// buildLocations 按分层đại cương全局chương顺序构造 {chapter -> location}.
+// 章号按 FlattenOutline 同样规则重建（卷内弧内顺序累加），
+// 以保持với Progress.CompletedChapters 章号一致.弧层仍要遍历（算全局章号必经），
+// 但không落入 location——导出只在卷首插分隔.
 func buildLocations(volumes []domain.VolumeOutline) map[int]chapterLocation {
 	if len(volumes) == 0 {
 		return nil
@@ -59,18 +56,17 @@ func buildLocations(volumes []domain.VolumeOutline) map[int]chapterLocation {
 	return locs
 }
 
-// chapterHeaderRe khớp dòng tiêu đề Markdown có số chương (# Chương N / ## Chương 12 ...).
-var chapterHeaderRe = regexp.MustCompile(`^#+\s+Chương.+?`)
+// chapterHeaderRe khớp带章号 Markdown 标题首行（# 第N章 / ## 第 12 章 ...）.
+var chapterHeaderRe = regexp.MustCompile(`^#+\s+第.+?章`)
 
-// atxTitleRe trích phần văn bản của tiêu đề ATX (# tiêu đề).
+// atxTitleRe 提取 ATX 标题（# 标题）文字部分.
 var atxTitleRe = regexp.MustCompile(`^#{1,6}\s+(.+?)\s*$`)
 
-// stripChapterTitleHeader nếu dòng đầu trùng với tiêu đề thống nhất do bộ xuất
-// sinh thì lược bỏ. Hai trường hợp: ① "# Chương N …" (có số chương); ② tiêu đề
-// markdown mà văn bản trùng đúng tiêu đề chương (writer hay viết tên chương thuần
-// lên dòng đầu nội dung, ví dụ "# Thôn làng nổi", trùng lặp với "Chương N  Thôn làng
-// nổi" do bộ xuất sinh). Các h1 khác (như "# Bản tự") xem là phần nội dung, giữ lại.
-// Caller chịu TrimSpace trước, nên dòng trống đầu không nằm trong phạm vi xem xét.
+// stripChapterTitleHeader 若首行是会với导出器统一标题lặp lạichương标题则剥掉.
+// 两种情形:① "# 第N章 …"（带章号）;② markdown 标题且其文字恰是本章标题
+// （writer 常把纯chương名当标题写进正文首行，如 "# 边村浮生"，với导出器生成
+// "第 N 章 边村浮生" lặp lại）.其它 h1（如 "# 序章"）视为正文一部分，保留.
+// 调用方负责先 TrimSpace，因此trước导空行không在考虑范围内.
 func stripChapterTitleHeader(content, title string) string {
 	first, rest, hasNewline := strings.Cut(content, "\n")
 	if !isChapterTitleLine(first, title) {
@@ -93,11 +89,10 @@ func isChapterTitleLine(line, title string) bool {
 	return len(m) == 2 && strings.TrimSpace(m[1]) == title
 }
 
-// renderTXT ghép nối văn bản cuối cùng.
+// renderTXT nối最终văn bản.
 //
-// Thứ tự chương do chapters quyết định (caller đã sắp tăng dần, loại trùng).
-// bodies/titleIdx/locations đều xử lý "thiếu thì hạ cấp": thiếu tiêu đề chỉ
-// xuất "Chương N"; thiếu location phân tầng thì coi như đại cương phẳng.
+// chương顺序由 chapters 决定（调用方đã按章号升序loại trùng lặp）.bodies/titleIdx/locations
+// 都按"缺失即降级"xử lý:标题缺失只xuất "第 N 章";分层定位缺失就当扁平đại cương.
 func renderTXT(
 	novelName string,
 	chapters []int,
@@ -108,9 +103,9 @@ func renderTXT(
 	var b strings.Builder
 
 	if name := strings.TrimSpace(novelName); name != "" {
-		b.WriteString("«")
+		b.WriteString("")
 		b.WriteString(name)
-		b.WriteString("»\n\n")
+		b.WriteString("\n\n")
 	}
 
 	useLayered := len(locations) > 0
@@ -119,16 +114,16 @@ func renderTXT(
 		if useLayered {
 			if loc, ok := locations[ch]; ok && loc.IsFirstOfVolume {
 				b.WriteString("\n═══════════════════════════════════════════\n")
-				fmt.Fprintf(&b, "           Tập %d  %s\n", loc.VolumeIdx, strings.TrimSpace(loc.VolumeTitle))
+				fmt.Fprintf(&b, "           第 %d 卷  %s\n", loc.VolumeIdx, strings.TrimSpace(loc.VolumeTitle))
 				b.WriteString("═══════════════════════════════════════════\n\n")
 			}
 		}
 
 		title := strings.TrimSpace(titleIdx[ch])
 		if title != "" {
-			fmt.Fprintf(&b, "Chương %d  %s\n\n", ch, title)
+			fmt.Fprintf(&b, "第 %d 章  %s\n\n", ch, title)
 		} else {
-			fmt.Fprintf(&b, "Chương %d\n\n", ch)
+			fmt.Fprintf(&b, "第 %d 章\n\n", ch)
 		}
 
 		body := stripChapterTitleHeader(strings.TrimSpace(bodies[ch]), title)

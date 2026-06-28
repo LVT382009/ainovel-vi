@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/ainovel-vi/ainovel-cli/internal/host"
+	"github.com/voocel/ainovel-cli/internal/host"
 )
 
 func TestSimulationCommandsAreRegisteredAndNeedIdle(t *testing.T) {

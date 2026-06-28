@@ -9,7 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Tập hợp các trường front matter đã biết, dùng để nhận diện trường chưa xác định và ghi vào conflicts.
+// đã知 front matter 字段集合，用于识别chưa知字段并ghi conflicts.
 var knownFrontMatterFields = map[string]struct{}{
 	"genre":             {},
 	"chapter_words":     {},
@@ -18,15 +18,15 @@ var knownFrontMatterFields = map[string]struct{}{
 	"fatigue_words":     {},
 }
 
-// Parse phân tích nội dung một tệp rules.md (front matter + Markdown).
+// Parse 解析单份 rules.md 内容（front matter + Markdown）.
 //
-// Chiến lược dung sai:
-//   - Phân tích toàn bộ front matter thất bại: không chặn, nội dung vẫn làm ưu tiên, conflicts ghi parse_error
-//   - Trường chưa xác định: loại bỏ, conflicts ghi unknown_field
-//   - Lỗi kiểu trường: loại bỏ trường đó, conflicts ghi type_error
-//   - Giá trị trường không hợp lệ (ví dụ chapter_words không thể phân tích thành phạm vi): loại bỏ, conflicts ghi invalid_value
+// 容错策略:
+//   - front matter 整体解析失败:không阻断，正文仍作为偏好，conflicts ghi chép parse_error
+//   - chưa知字段:丢弃，conflicts ghi chép unknown_field
+//   - 字段kiểulỗi:丢弃该字段，conflicts ghi chép type_error
+//   - 字段值非法（如 chapter_words không có法解析为范围）:丢弃，conflicts ghi chép invalid_value
 //
-// source là đường dẫn tệp, chỉ dùng cho conflicts.source; kind quyết định ưu tiên.
+// source 是tệpđường dẫn，仅用于 conflicts.source;kind 决定ưu tiên.
 func Parse(source string, kind SourceKind, content []byte) Parsed {
 	parsed := Parsed{Source: source, Kind: kind}
 
@@ -37,14 +37,14 @@ func Parse(source string, kind SourceKind, content []byte) Parsed {
 		return parsed
 	}
 
-	// Trước tiên unmarshal vào map[string]any, rồi phân tích kiểu mạnh từng trường.
-	// Như vậy có thể phân biệt "trường không tồn tại" và "lỗi kiểu trường", và nhận diện trường chưa xác định.
+	// 先 unmarshal 到 map[string]any，再逐字段强kiểu解析.
+	// 这样能区分"字段không存在"和"字段kiểulỗi"，并能识别chưa知字段.
 	var raw map[string]any
 	if err := yaml.Unmarshal([]byte(fmText), &raw); err != nil {
 		parsed.Conflicts = append(parsed.Conflicts, Conflict{
 			Source: source,
 			Kind:   ConflictParseError,
-			Detail: fmt.Sprintf("phân tích front matter YAML thất bại: %v", err),
+			Detail: fmt.Sprintf("front matter YAML 解析失败: %v", err),
 		})
 		return parsed
 	}
@@ -55,7 +55,7 @@ func Parse(source string, kind SourceKind, content []byte) Parsed {
 				Source: source,
 				Kind:   ConflictUnknownField,
 				Field:  key,
-				Detail: fmt.Sprintf("trường chưa xác định %q, Phase 1 không hỗ trợ; đã bỏ qua", key),
+				Detail: fmt.Sprintf("chưa知字段 %q，Phase 1 không支持;đã忽略", key),
 			})
 			continue
 		}
@@ -65,18 +65,18 @@ func Parse(source string, kind SourceKind, content []byte) Parsed {
 	return parsed
 }
 
-// splitFrontMatter cắt phần front matter bọc bởi `---` với nội dung còn lại.
+// splitFrontMatter 切分 `---` 包裹 front matter với剩余正文.
 //
-// Quy ước:
-//   - Tệp bắt đầu bằng `---` (chấp nhận BOM / dòng trống) mới coi là có front matter
-//   - Sau `---` thứ hai là nội dung
-//   - Không có front matter: toàn bộ văn bản là nội dung
-//   - Chỉ có `---` bắt đầu mà không có `---` kết thúc: coi như không có front matter (tránh mất toàn bộ nội dung)
+// 约定:
+//   - tệp以 `---` 起始（允许 BOM / 空行）才认为有 front matter
+//   - 第二个 `---` 之sau是正文
+//   - 没有 front matter:全文作为正文
+//   - 只有起始 `---` 没有dừng `---`:视为không có front matter（避免吞掉整篇正文）
 func splitFrontMatter(content []byte) (fm, body string) {
-	text := string(bytes.TrimPrefix(content, []byte{0xEF, 0xBB, 0xBF})) // Loại bỏ UTF-8 BOM
+	text := string(bytes.TrimPrefix(content, []byte{0xEF, 0xBB, 0xBF})) // 去 UTF-8 BOM
 	lines := strings.Split(text, "\n")
 
-	// Tìm dòng không trống đầu tiên; không phải `---` thì toàn bộ là nội dung
+	// 找第一个非空行;không是 `---` 则全是正文
 	start := -1
 	for i, line := range lines {
 		if strings.TrimSpace(line) == "" {
@@ -91,7 +91,7 @@ func splitFrontMatter(content []byte) (fm, body string) {
 		return "", text
 	}
 
-	// Tìm `---` thứ hai
+	// 找第二个 `---`
 	end := -1
 	for i := start + 1; i < len(lines); i++ {
 		if strings.TrimSpace(lines[i]) == "---" {
@@ -100,7 +100,7 @@ func splitFrontMatter(content []byte) (fm, body string) {
 		}
 	}
 	if end < 0 {
-		// Có `---` bắt đầu nhưng không đóng: bảo thủ coi như không có front matter
+		// 起始有 `---` 但没闭合:保守视为không có front matter
 		return "", text
 	}
 
@@ -109,7 +109,7 @@ func splitFrontMatter(content []byte) (fm, body string) {
 	return fm, body
 }
 
-// applyField đưa một trường raw vào Parsed.Structured, khi kiểu không khớp thì ghi vào conflicts.
+// applyField 把单条 raw 字段塞进 Parsed.Structured，kiểukhôngkhớp时写 conflicts.
 func applyField(p *Parsed, key string, val any) {
 	switch key {
 	case "genre":
@@ -127,7 +127,7 @@ func applyField(p *Parsed, key string, val any) {
 				Source: p.Source,
 				Kind:   ConflictInvalidValue,
 				Field:  key,
-				Detail: fmt.Sprintf("chapter_words cần phạm vi \"min-max\" (như 3000-6000) hoặc giá trị mục tiêu đơn (như 2500), nhận được %v", val),
+				Detail: fmt.Sprintf("chapter_words 期望区间 \"min-max\"（如 3000-6000）或单个目标值（如 2500），收到 %v", val),
 			})
 			return
 		}
@@ -152,23 +152,23 @@ func applyField(p *Parsed, key string, val any) {
 	case "fatigue_words":
 		m, ok := parseFatigueWords(p, val)
 		if !ok {
-			p.Conflicts = append(p.Conflicts, typeErr(p.Source, key, "map[string]int hoặc []string", val))
+			p.Conflicts = append(p.Conflicts, typeErr(p.Source, key, "map[string]int 或 []string", val))
 			return
 		}
 		p.Structured.FatigueWords = m
 	}
 }
 
-// parseChapterWords phân tích phạm vi số từ chương thành *WordRange, chấp nhận ba cách viết:
-//   - Chuỗi phạm vi "min-max" (như "3000-6000")
-//   - Ánh xạ {min, max}
-//   - Số nguyên dương đơn N (số trần 2500 hoặc chuỗi "2500") — hiểu là "mục tiêu N từ/chương", tự động
-//     mở rộng thành phạm vi N±20%. Nếu không người dùng viết giá trị đơn theo trực giác sẽ bị loại bỏ âm thầm, trở về mặc định nội bộ (issue #41).
+// parseChapterWords 解析chương字数范围为 *WordRange，接受三种写法:
+//   - "min-max" 区间字符串（如 "3000-6000"）
+//   - {min, max} ánh xạ
+//   - 单个正整数 N（裸数字 2500 或字符串 "2500"）——按"目标 N 字/章"理解，自动
+//     展开为 N±20% 区间.否则用户凭直觉写单值会được静默丢弃,回落内置mặc định（issue #41）.
 func parseChapterWords(val any) (*WordRange, bool) {
 	switch v := val.(type) {
 	case string:
 		s := strings.TrimSpace(v)
-		if !strings.Contains(s, "-") { // Cách viết giá trị đơn, như "2500"
+		if !strings.Contains(s, "-") { // 单值写法，如 "2500"
 			if n, err := strconv.Atoi(s); err == nil && n > 0 {
 				return wordBandAround(n), true
 			}
@@ -191,7 +191,7 @@ func parseChapterWords(val any) (*WordRange, bool) {
 			return nil, false
 		}
 		return &WordRange{Min: minV, Max: maxV}, true
-	default: // Số trần, YAML phân tích thành int / float64
+	default: // 裸数字，YAML 解析为 int / float64
 		if n, ok := asInt(v); ok && n > 0 {
 			return wordBandAround(n), true
 		}
@@ -199,16 +199,16 @@ func parseChapterWords(val any) (*WordRange, bool) {
 	}
 }
 
-// wordBandAround mở rộng "mục tiêu N từ/chương" thành phạm vi thoải mái ±20% (như 2500 → 2000-3000),
-// để cách viết giá trị đơn tương đương một phạm vi hợp lý, chứ không phải bức tường cứng N-N (phạm vi chật sẽ ép ra vòng lặp nén vô hạn).
+// wordBandAround 把"目标 N 字/章"展开为 ±20% 舒适区间（如 2500 → 2000-3000），
+// 让单值写法等价于一个合理区间，而không是 N-N 硬墙（紧区间会逼出压缩死vòng lặp）.
 func wordBandAround(n int) *WordRange {
 	return &WordRange{Min: n * 4 / 5, Max: n * 6 / 5}
 }
 
-// parseFatigueWords đồng thời chấp nhận map[string]int (có ngưỡng) và []string (ngưỡng mặc định 1).
+// parseFatigueWords 同时接受 map[string]int（带阈值）với []string（mặc định阈值 1）.
 //
-// Lỗi kiểu key đơn hoặc ngưỡng không hợp lệ đều ghi conflict vào p.Conflicts, tuyệt đối không bỏ qua âm thầm.
-// Trả về (map, true) nghĩa là có mục hợp lệ; (nil, false) nghĩa là toàn bộ sai kiểu hoặc tất cả mục không hợp lệ.
+// 单 key kiểu错或阈值非法都会写 conflict 进 p.Conflicts，绝không静默吞.
+// trả về (map, true) 表示存在合法项;(nil, false) 表示整体kiểu错或全部项非法.
 func parseFatigueWords(p *Parsed, val any) (map[string]int, bool) {
 	switch v := val.(type) {
 	case map[string]any:
@@ -220,7 +220,7 @@ func parseFatigueWords(p *Parsed, val any) (map[string]int, bool) {
 					Source: p.Source,
 					Kind:   ConflictInvalidValue,
 					Field:  "fatigue_words",
-					Detail: "fatigue_words có key trống, đã bỏ qua",
+					Detail: "fatigue_words 出现空白 key，đã跳过",
 				})
 				continue
 			}
@@ -230,7 +230,7 @@ func parseFatigueWords(p *Parsed, val any) (map[string]int, bool) {
 					Source: p.Source,
 					Kind:   ConflictTypeError,
 					Field:  "fatigue_words." + trimmed,
-					Detail: fmt.Sprintf("fatigue_words[%q] cần ngưỡng int, nhận được %T (%v); đã loại bỏ key đó", trimmed, raw, raw),
+					Detail: fmt.Sprintf("fatigue_words[%q] 期望 int 阈值，收到 %T（%v）;đã丢弃该 key", trimmed, raw, raw),
 				})
 				continue
 			}
@@ -239,7 +239,7 @@ func parseFatigueWords(p *Parsed, val any) (map[string]int, bool) {
 					Source: p.Source,
 					Kind:   ConflictInvalidValue,
 					Field:  "fatigue_words." + trimmed,
-					Detail: fmt.Sprintf("fatigue_words[%q] ngưỡng phải > 0, nhận được %d; đã loại bỏ key đó", trimmed, n),
+					Detail: fmt.Sprintf("fatigue_words[%q] 阈值phải > 0，收到 %d;đã丢弃该 key", trimmed, n),
 				})
 				continue
 			}
@@ -258,7 +258,7 @@ func parseFatigueWords(p *Parsed, val any) (map[string]int, bool) {
 					Source: p.Source,
 					Kind:   ConflictTypeError,
 					Field:  fmt.Sprintf("fatigue_words[%d]", i),
-					Detail: fmt.Sprintf("fatigue_words phần tử danh sách cần string, nhận được %T (%v); đã loại bỏ phần tử đó", raw, raw),
+					Detail: fmt.Sprintf("fatigue_words 列表元素期望 string，收到 %T（%v）;đã丢弃该元素", raw, raw),
 				})
 				continue
 			}
@@ -268,7 +268,7 @@ func parseFatigueWords(p *Parsed, val any) (map[string]int, bool) {
 					Source: p.Source,
 					Kind:   ConflictInvalidValue,
 					Field:  fmt.Sprintf("fatigue_words[%d]", i),
-					Detail: "fatigue_words phần tử danh sách trống; đã loại bỏ",
+					Detail: "fatigue_words 列表元素为空白;đã丢弃",
 				})
 				continue
 			}
@@ -283,14 +283,14 @@ func parseFatigueWords(p *Parsed, val any) (map[string]int, bool) {
 	}
 }
 
-// asString / asInt / asStringList là công cụ nhỏ chuẩn hóa kiểu sau khi yaml.v3 phản tuần tự hóa.
+// asString / asInt / asStringList 是 yaml.v3 反序列化saukiểu归一化小công cụ.
 //
-// Chiến lược nghiêm ngặt (Debug-First): chỉ chấp nhận kiểu mục tiêu, không tự động chuyển đổi kiểu khác.
-// Lỗi kiểu do bên gọi ghi vào conflicts, không sửa âm thầm trong công cụ.
+// 严格策略（Debug-First）:只接受目标kiểu，không自动转换其他kiểu.
+// kiểulỗi由调用方ghi conflicts，không在công cụ内静默修复.
 
-// asString chỉ chấp nhận vô hướng string.
-// Lưu ý: Trong YAML `genre: 42` (không có ngoặc kép) sẽ được phản tuần tự hóa thành int, theo hàm này xác định là lỗi kiểu.
-// Người dùng nên viết `genre: "42"` để khai báo string rõ ràng.
+// asString 仅接受 string 标量.
+// 注意:YAML 里 `genre: 42`（không có引号）会được反序列化成 int，按本hàm判定为kiểulỗi.
+// 用户应写 `genre: "42"` 显式声明 string.
 func asString(v any) (string, bool) {
 	if s, ok := v.(string); ok {
 		return s, true
@@ -298,8 +298,8 @@ func asString(v any) (string, bool) {
 	return "", false
 }
 
-// asInt chấp nhận mọi kiểu số nguyên; float64 chỉ chấp nhận khi đúng là số nguyên (số YAML mặc định phân tích thành float64).
-// Chuỗi số không còn tự động chuyển — tránh nhầm lẫn với lỗi "trường đặt sai thành chuỗi".
+// asInt 接受所有整型;float64 仅在恰好是整数时接受（YAML 数字mặc định解析为 float64）.
+// 字符串数字không再自动转——避免với"字段错放成字符串"失误混淆.
 func asInt(v any) (int, bool) {
 	switch x := v.(type) {
 	case int:
@@ -307,7 +307,7 @@ func asInt(v any) (int, bool) {
 	case int64:
 		return int(x), true
 	case float64:
-		// Chỉ chấp nhận khi float đúng là số nguyên (như yaml phân tích `5` → float64(5.0))
+		// 仅当 float 恰好是整数时接受（如 yaml 解析 `5` → float64(5.0)）
 		if x == float64(int(x)) {
 			return int(x), true
 		}
@@ -317,8 +317,8 @@ func asInt(v any) (int, bool) {
 	}
 }
 
-// asStringList phần tử phải là string; kiểu khác phần tử đó bị bỏ qua và ghi vào conflicts.
-// Trả về (list, true) nghĩa là có phần tử hợp lệ; (nil, false) nghĩa là toàn bộ sai kiểu hoặc tất cả phần tử không hợp lệ.
+// asStringList 元素phải是 string;其他kiểu该元素跳过并ghi conflicts.
+// trả về (list, true) 表示存在合法元素;(nil, false) 表示整体kiểu错或全部元素非法.
 func asStringList(p *Parsed, field string, v any) ([]string, bool) {
 	arr, ok := v.([]any)
 	if !ok {
@@ -332,7 +332,7 @@ func asStringList(p *Parsed, field string, v any) ([]string, bool) {
 				Source: p.Source,
 				Kind:   ConflictTypeError,
 				Field:  fmt.Sprintf("%s[%d]", field, i),
-				Detail: fmt.Sprintf("%s phần tử danh sách cần string, nhận được %T (%v); đã loại bỏ phần tử đó", field, raw, raw),
+				Detail: fmt.Sprintf("%s 列表元素期望 string，收到 %T（%v）;đã丢弃该元素", field, raw, raw),
 			})
 			continue
 		}
@@ -351,6 +351,6 @@ func typeErr(source, field, expected string, got any) Conflict {
 		Source: source,
 		Kind:   ConflictTypeError,
 		Field:  field,
-		Detail: fmt.Sprintf("trường %s lỗi kiểu, cần %s, nhận được %T (%v); đã loại bỏ", field, expected, got, got),
+		Detail: fmt.Sprintf("字段 %s kiểulỗi，期望 %s，收到 %T（%v）;đã丢弃", field, expected, got, got),
 	}
 }

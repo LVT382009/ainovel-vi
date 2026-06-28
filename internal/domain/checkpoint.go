@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ScopeKind xác định loại phạm vi của checkpoint.
+// ScopeKind 标识 checkpoint 作用域kiểu.
 type ScopeKind string
 
 const (
@@ -15,7 +15,7 @@ const (
 	ScopeGlobal  ScopeKind = "global"
 )
 
-// Scope định vị phạm vi sáng tác mà một checkpoint thuộc về.
+// Scope 定位一条 checkpoint 所属创作范围.
 type Scope struct {
 	Kind    ScopeKind `json:"kind"`
 	Chapter int       `json:"chapter,omitempty"`
@@ -23,22 +23,22 @@ type Scope struct {
 	Arc     int       `json:"arc,omitempty"`
 }
 
-// ChapterScope tạo một Scope cấp chương.
+// ChapterScope 构造一个chương级 Scope.
 func ChapterScope(chapter int) Scope {
 	return Scope{Kind: ScopeChapter, Chapter: chapter}
 }
 
-// ArcScope tạo một Scope cấp arc.
+// ArcScope 构造一个弧级 Scope.
 func ArcScope(volume, arc int) Scope {
 	return Scope{Kind: ScopeArc, Volume: volume, Arc: arc}
 }
 
-// VolumeScope tạo một Scope cấp quyển.
+// VolumeScope 构造一个卷级 Scope.
 func VolumeScope(volume int) Scope {
 	return Scope{Kind: ScopeVolume, Volume: volume}
 }
 
-// GlobalScope tạo một Scope toàn cục.
+// GlobalScope 构造一个全局 Scope.
 func GlobalScope() Scope {
 	return Scope{Kind: ScopeGlobal}
 }
@@ -56,7 +56,7 @@ func (s Scope) String() string {
 	}
 }
 
-// Matches xác định hai Scope có giống nhau không.
+// Matches 判断两个 Scope 是否相同.
 func (s Scope) Matches(other Scope) bool {
 	if s.Kind != other.Kind {
 		return false
@@ -73,8 +73,8 @@ func (s Scope) Matches(other Scope) bool {
 	}
 }
 
-// Checkpoint ghi lại sự thật rằng một step đã hoàn thành thành công.
-// Do công cụ thêm vào JSONL sau khi ghi đĩa nguyên tử, là nguồn sự thật duy nhất để khôi phục và quan sát.
+// Checkpoint ghi chép某个 step 成功hoàn thành事实.
+// 由công cụ在nguyên tửghi xuốngsau追加到 JSONL，是khôi phục和观察唯一事实来源.
 type Checkpoint struct {
 	Seq        int64     `json:"seq"`
 	Scope      Scope     `json:"scope"`

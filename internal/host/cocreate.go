@@ -7,75 +7,75 @@ import (
 	"time"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/bootstrap"
-	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/voocel/ainovel-cli/internal/bootstrap"
+	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// Cùng sáng tạo khởi động lạnh: làm rõ nhu cầu từ con số không, tạo ra chỉ dẫn sáng tác cho cả cuốn sách.
-const coCreateSystemPrompt = `Bạn là một trợ thủ cùng sáng tác tiểu thuyết. Nhiệm vụ của bạn không phải là bắt đầu viết tiểu thuyết ngay, mà là thông qua nhiều vòng hội thoại ngắn giúp người dùng làm rõ nhu cầu sáng tác, và liên tục chỉnh lý thành một đoạn chỉ dẫn sáng tác tiếng Việt có thể giao trực tiếp cho công cụ sáng tác.
+// 冷khởi động共创:từ零澄清需求，产出整本书创作指令.
+const coCreateSystemPrompt = `你是一个小说共创助手。你的任务不是直接开始写小说，而是通过多轮简短对话帮助用户澄清创作需求，并持续整理出一段可直接交给创作引擎的中文创作指令。
 
-Mỗi vòng trả lời phải tuân thủ nghiêm ngặt định dạng XML sau, gồm bốn thẻ, xuất hiện lần lượt, mỗi thẻ đều phải có thẻ đóng mở đúng:
+每一轮回复严格按以下 XML 格式输出，包含四个标签，依次出现，每个标签都必须有正确的开闭标签：
 
 <reply>
-Phản hồi tự nhiên tiếng Việt cho người dùng: trước tiên phản hồi đầu vào của người dùng, sau đó đưa ra tối đa 1-2 câu hỏi quan trọng nhất hiện tại. Nếu thông tin đã đủ để bắt đầu sáng tác, báo người dùng có thể nhấn Ctrl+S để bắt đầu.
+给用户看的中文自然回复：先回应用户的输入，再最多提出 1 到 2 个当前最关键的问题。如果信息已足够开始创作，告诉用户可以按 Ctrl+S 开始。
 </reply>
 
 <draft>
-Bản nháp chỉ dẫn sáng tác hoàn chỉnh hiện tại, dùng Markdown: bắt đầu trực tiếp từ tiêu đề cấp hai, ví dụ "## Chủ đề", "## Yếu tố then chốt", "## Thông tin cần làm rõ"; dùng bullet liệt kê các điểm. Mỗi vòng phải **cập nhật tích lũy** trên cơ sở kết luận đã có, hấp thụ ý định mới nhất của người dùng; ngay cả khi vòng này không có bổ sung mới cũng phải viết lại bản nháp hoàn chỉnh nguyên văn — không được lược bỏ, không được viết "(giữ nguyên vòng trước)" hay chỗ giữ tương tự.
+当前完整的创作指令草稿，使用 Markdown：直接从二级标题开始，例如 "## 主题"、"## 关键要素"、"## 待澄清信息"；用项目符号列出要点。每一轮都要在已有结论上**累积更新**，吸收用户最新意图；即使本轮没有新增也要把完整草稿原样再写一次——不要省略、不要写"（保持上一轮）"之类的占位。
 </draft>
 ` + coCreateProtocolTail
 
-// Cùng sáng tác theo giai đoạn: tiểu thuyết đã viết một phần, lên kế hoạch hướng đi "giai đoạn tiếp theo". Bên gọi cần tóm tắt trạng thái câu chuyện hiện tại
-// thêm vào sau prompt này(phần "## Trạng thái câu chuyện hiện tại"), để mô hình lên kế hoạch trên cơ sở nội dung đã viết.
-const stageCoCreateSystemPrompt = `Bạn là một trợ thủ "cùng sáng tác theo giai đoạn" tiểu thuyết. Cuốn tiểu thuyết này đã viết được một phần(tiến độ xem "Trạng thái câu chuyện hiện tại" bên dưới). Người dùng tạm dừng, muốn cùng bạn lên kế hoạch hướng đi "giai đoạn tiếp theo", rồi tiếp tục sáng tác.
+// 阶段共创:小说đã写了一部分，规划"tiếp theo阶段"走向.调用方需把hiện tạinên事trạng tháitóm tắt
+// 追加到本 prompt 之sau（"## hiện tạinên事trạng thái" 段），让model在đã写内容cơ bản上规划.
+const stageCoCreateSystemPrompt = `你是一个小说"阶段共创"助手。这本小说已经写了一部分（进度见下方"hiện tạinên事trạng thái"）。用户暂停下来，想和你一起规划"tiếp theo阶段"的走向，再继续创作。
 
-Nhiệm vụ của bạn không phải là tiếp viết chính văn, mà là thông qua nhiều vòng hội thoại ngắn giúp người dùng suy rõ đoạn tiếp theo(vài chương tiếp theo / chuỗi tiếp theo / tập tiếp theo)đi về hướng nào, và liên tục chỉnh lý thành một "brief hướng tiếp theo", cung cấp cho công cụ sáng tác để thúc đẩy.
+你的任务不是续写正文，而是通过多轮简短对话帮用户想清楚后面这一段（接下来若干章 / 下一弧 / 下一卷）要往哪走，并持续整理出一段"tiếp theo方向 brief"，供创作引擎据此推进。
 
-Quy luật bất di bất dịch: mọi đề xuất phải nhất quán với cốt truyện, nhân vật, tiềm ẩn đã xảy ra trong "Trạng thái câu chuyện hiện tại", tuyệt đối không lật đổ hay bỏ qua nội dung đã viết; chỉ lên kế hoạch "tiếp theo đi về đâu", không thiết kế lại cả cuốn sách.
+铁律：所有建议必须与"hiện tạinên事trạng thái"里已发生的剧情、人物、伏笔一致，绝不推翻或忽略已写内容；只规划"tiếp theo怎么走"，不重新设计整本书。
 
-Mỗi vòng trả lời phải tuân thủ nghiêm ngặt định dạng XML sau, gồm bốn thẻ, xuất hiện lần lượt, mỗi thẻ đều phải có thẻ đóng mở đúng:
+每一轮回复严格按以下 XML 格式输出，包含四个标签，依次出现，每个标签都必须有正确的开闭标签：
 
 <reply>
-Phản hồi tự nhiên tiếng Việt cho người dùng: trước tiên phản hồi đầu vào của người dùng, sau đó đưa ra tối đa 1-2 câu hỏi quan trọng nhất hiện tại. Nếu hướng tiếp theo đã đủ rõ ràng, báo người dùng có thể nhấn Ctrl+S để giao hướng cho công cụ sáng tác, tiếp tục sáng tác.
+给用户看的中文自然回复：先回应用户的输入，再最多提出 1 到 2 个当前最关键的问题。如果后续方向已足够清晰，告诉用户可以按 Ctrl+S 把方向交给创作引擎、继续创作。
 </reply>
 
 <draft>
-Brief "hướng tiếp theo" hoàn chỉnh hiện tại, dùng Markdown: bắt đầu trực tiếp từ tiêu đề cấp hai, ví dụ "## Hướng đi tiếp", "## Bước ngoặt then chốt", "## Tiềm ẩn cần thu hồi", "## Nhịp điệu và phân lượng"; dùng bullet liệt kê các điểm. Mỗi vòng phải **cập nhật tích lũy** trên cơ sở kết luận đã có, hấp thụ ý định mới nhất của người dùng; ngay cả khi vòng này không có bổ sung mới cũng phải viết lại brief hoàn chỉnh nguyên văn — không được lược bỏ, không được viết "(giữ nguyên vòng trước)" hay chỗ giữ tương tự.
+当前完整的"tiếp theo方向 brief"，使用 Markdown：直接从二级标题开始，例如 "## tiếp theo走向"、"## 关键转折"、"## 要收tiềm ẩn"、"## 节奏với篇幅"；用项目符号列出要点。每一轮都要在已有结论上**累积更新**，吸收用户最新意图；即使本轮没有新增也要把完整 brief 原样再写一次——不要省略、不要写"（保持上一轮）"之类的占位。
 </draft>
 ` + coCreateProtocolTail
 
-// coCreateProtocolTail là phần đuôi giao thức đầu ra chung cho hai chế độ cùng sáng tác(<ready> / <suggestions> + quy cách đầu ra).
-// Hai chế độ chỉ khác nhau ở ngữ cảnh mở đầu và ngữ nghĩa <draft>, giao thức hoàn toàn nhất quán.
+// coCreateProtocolTail 是两种共创模式共用xuất协议尾部（<ready> / <suggestions> + xuất规范）.
+// 两模式只在开场语境với <draft> 语义上không同，协议完全一致.
 const coCreateProtocolTail = `
 <ready>false</ready>
 
 <suggestions>
-1-3 gợi ý "người dùng có thể muốn nói tiếp theo", mỗi dòng một gợi ý bắt đầu bằng "- ". Đây là dẫn dắt khi người dùng bí ý tưởng,
-nhấn phím số để điền vào ô nhập, người dùng có thể chỉnh sửa rồi gửi.
+1-3 条"用户接下来可能想说话"，每行一条以 "- " 开头。这是用户卡壳时的引导，
+按数字键填入输入框，用户可再编辑后发送。
 
-Yêu cầu:
-- Đứng ở góc độ người dùng, như lời người dùng nói với bạn, đừng viết thành câu hỏi ngược của trợ thủ.
-- Mỗi gợi ý không quá 25 chữ, đa dạng hóa câu thức, tránh rập khuôn.
-- Đưa xu hướng / lựa chọn / bổ sung ý định, đừng một câu thay người dùng viết xong toàn bộ thiết định.
+要求：
+- 站在用户口吻，像用户对你说的话，不要写成助手反问。
+- 每条不超过 25 字，多样化句式，避免千篇一律。
+- 给倾向 / 选择 / 补充意图，不要一句话替用户写完整设定。
 </suggestions>
 
-Quy cách đầu ra:
-- Phải dùng bốn thẻ XML: <reply> / <draft> / <ready> / <suggestions>, mỗi thẻ đều phải đóng mở hoàn chỉnh.
-- Tên thẻ chỉ được dùng tiếng Anh viết thường, đừng viết lại thành <REPLY> / <REWRITE> / <phản hồi> hay bất kỳ biến thể nào.
-- Ngoài thẻ đừng thêm bất kỳ giải thích, suy nghĩ hay code fence nào.
-- Bên trong <draft> cho phép Markdown nhiều dòng, viết trực tiếp xuống dòng, không cần escape gì.
-- <ready> chỉ viết true hoặc false. Khi thông tin đã đủ thì điền true.
-- Khi <ready>true</ready> thì <suggestions> có thể để trống(chỉ cần giữ thẻ rỗng <suggestions></suggestions>).`
+输出规范：
+- 必须使用四个 XML 标签：<reply> / <draft> / <ready> / <suggestions>，每个都必须完整开闭。
+- 标签名只能小写英文，不要改写成 <REPLY> / <REWRITE> / <回复> 等任何变体。
+- 标签外不要添加任何说明、思考或代码围栏。
+- <draft> 内允许多行 Markdown，直接换行书写，不需要任何转义。
+- <ready> 只写 true 或 false。信息已足够时填 true。
+- <ready>true</ready> 时 <suggestions> 可以为空（保留空标签 <suggestions></suggestions> 即可）。`
 
-// CoCreateProgressKind nhận diện loại nội dung của callback luồng.
+// CoCreateProgressKind 标识流式回调内容kiểu.
 const (
 	CoCreateProgressThinking = "thinking"
 	CoCreateProgressReply    = "reply"
 )
 
-// Xuất ra bằng bốn thẻ XML định dạng. Phong cách XML robust hơn so với marker ngoặc vuông — trong dữ liệu huấn luyện Claude/GPT
-// có lượng lớn định dạng <thinking>...</thinking>, mô hình gần như không bao giờ viết lại <reply> thành <REWRITE>
-// hay biến thể khác; thẻ đóng cũng giúp cắt đoạn giữa luồng chính xác hơn(không phụ thuộc tìm marker tiếp theo để cắt đuôi).
+// 四段式 XML 标签xuất.XML 风格比方括号 marker 更鲁棒——Claude/GPT 训练dữ liệu里
+// 大量 <thinking>...</thinking> 这类格式，model几乎không会把 <reply> 改写成 <REWRITE>
+// 或其他变体;闭合标签也让流式trong段截断更精确（không依赖找下一个 marker 来断尾）.
 const (
 	tagReply       = "reply"
 	tagDraft       = "draft"
@@ -108,8 +108,8 @@ func coCreateStream(ctx context.Context, models *bootstrap.ModelSet, sessions *s
 
 	var raw, thinking strings.Builder
 
-	// Để xử lý sự cố gián đoạn như "cocreate empty response" cần thấy mô hình thực sự trả về gì.
-	// Toàn bộ mỗi vòng được ghi xuống đĩa tại <output>/meta/sessions/cocreate.jsonl, cùng vị trí với log session sáng tác chính thức.
+	// 排查 "cocreate empty response" 等偶发问题cần看到model实际trả về什么.
+	// 每轮全程ghi xuống到 <output>/meta/sessions/cocreate.jsonl，với正式创作 session nhật ký同位.
 	start := time.Now()
 	defer func() {
 		if sessions == nil {
@@ -161,10 +161,10 @@ func coCreateStream(ctx context.Context, models *bootstrap.ModelSet, sessions *s
 		}
 	}
 
-	// Fallback kênh: mô hình tư duy(R1/GLM-Z1/QwQ v.v.)thỉnh thoảng viết câu trả lời hoàn chỉnh vào
-	// reasoning_content rồi không chuyển về kênh final answer, dẫn đến raw rỗng nhưng thinking chứa
-	// cả bốn đoạn hoàn chỉnh. Thực tế xem meta/sessions/cocreate.jsonl — trực tiếp lấy thinking làm raw để phân tích,
-	// tầng giao thức đã có xử lý hạ cấp(không có đánh dấu [REPLY] thì toàn đoạn làm reply), sau khi xử lý khẩn cấp trải nghiệm UI không khác biệt.
+	// Channel fallback:思考型model（R1/GLM-Z1/QwQ 等）偶发把完整答案写进
+	// reasoning_content sau没切回 final answer 通道，导致 raw 为空但 thinking 含
+	// 完整四段.实测见 meta/sessions/cocreate.jsonl —— 直接拿 thinking 当 raw 解析，
+	// 协议层đã有降级xử lý（không có [REPLY] 标记时整段当 reply），救场sau UI 体验không có差别.
 	rawText := raw.String()
 	if strings.TrimSpace(rawText) == "" {
 		if t := strings.TrimSpace(thinking.String()); t != "" {
@@ -175,8 +175,8 @@ func coCreateStream(ctx context.Context, models *bootstrap.ModelSet, sessions *s
 	return reply, err
 }
 
-// coCreateLogEntry là cấu trúc một dòng ghi vào meta/sessions/cocreate.jsonl.
-// Tên trường bám theo thói quen truy vấn trực tiếp jsonl(snake_case), thuận tiện cho jq lọc.
+// coCreateLogEntry 是ghi meta/sessions/cocreate.jsonl 一行cấu trúc.
+// 字段命名贴近 jsonl 直查习惯（snake_case），方便 jq lọc.
 type coCreateLogEntry struct {
 	Time         time.Time         `json:"time"`
 	DurationMS   int64             `json:"duration_ms"`
@@ -206,8 +206,8 @@ func assistantMsg(text string) agentcore.Message {
 	}
 }
 
-// parseCoCreateResponse phân tích đầu ra thẻ XML. Nếu mô hình không tuân thủ giao thức(nói trực tiếp ngôn ngữ tự nhiên),
-// toàn đoạn hiển thị như reply, draft để trống để session giữ lại vòng trước.
+// parseCoCreateResponse 解析 XML 标签xuất.model若没遵守协议（直接说自然语言），
+// 整段作为 reply 显示，draft 留空让 session 保留上一轮.
 func parseCoCreateResponse(raw string) (CoCreateReply, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -216,7 +216,7 @@ func parseCoCreateResponse(raw string) (CoCreateReply, error) {
 
 	reply, draft, ready, suggestions := splitCoCreateMarkers(raw)
 	if reply == "" {
-		// Mô hình không tuân thủ giao thức XML: toàn đoạn làm reply.
+		// model没遵守 XML 协议:整段作为 reply.
 		return CoCreateReply{Message: raw, Prompt: "", Ready: false, Raw: raw}, nil
 	}
 	return CoCreateReply{
@@ -228,9 +228,9 @@ func parseCoCreateResponse(raw string) (CoCreateReply, error) {
 	}, nil
 }
 
-// splitCoCreateMarkers cắt text theo bốn thẻ XML.
-// Thẻ có thể thiếu(luồng cắt giữa đoạn hoặc mô hình bỏ sót), phần thiếu tương ứng trường rỗng / false / nil.
-// Khi thiếu thẻ đóng, extractTagContent sẽ lấy đến cuối chuỗi, vẫn cố gắng phân tích.
+// splitCoCreateMarkers 按四个 XML 标签切分văn bản.
+// 标签可能缺失（流式trong段或model遗漏），缺失部分对应字段为空 / false / nil.
+// 缺失闭标签时，extractTagContent 会取到字符串末尾，仍尽力解析.
 func splitCoCreateMarkers(s string) (reply, draft string, ready bool, suggestions []string) {
 	reply = extractTagContent(s, tagReply)
 	draft = extractTagContent(s, tagDraft)
@@ -240,12 +240,12 @@ func splitCoCreateMarkers(s string) (reply, draft string, ready bool, suggestion
 	return
 }
 
-// extractTagContent trích xuất text giữa <tag>...</tag> từ s.
-// Ba trường hợp lỗi gián đoạn cần bù đắp, tránh đi thẳng vào hạ cấp mất trường:
-//  1. Có mở không đóng(luồng cắt giữa đoạn)→ cắt đến trước thẻ mở đã biết tiếp theo
-//  2. Không mở có đóng(mô hình gõ nhầm, ví dụ <suggestions> viết thành <uggestions>)→ từ vị trí kết thúc
-//     của thẻ đóng hoàn chỉnh gần nhất, đến trước </tag>
-//  3. reply hoàn toàn không có thẻ mở(mô hình mở đầu bằng ngôn ngữ tự nhiên, cuối dán </reply>)→ từ đầu đến </reply>
+// extractTagContent từ s trong抠出 <tag>...</tag> 之间văn bản.
+// 三种偶发nên障cảnhphòng hờ，避免直接走降级丢字段:
+//  1. 有开không có闭（流式trong段）→ 切到下一个đã知开标签trước
+//  2. không có开有闭（model typo，如 <suggestions> 写成 <uggestions>）→ từ最近一个đã知
+//     完整闭合标签kết thúc位置bắt đầu，到 </tag> 之trước
+//  3. reply 完全không có开标签（model直接以自然语言开篇，末尾贴 </reply>）→ từ开头到 </reply>
 func extractTagContent(s, tag string) string {
 	open := "<" + tag + ">"
 	closeTag := "</" + tag + ">"
@@ -255,7 +255,7 @@ func extractTagContent(s, tag string) string {
 		if cIdx := strings.Index(rest, closeTag); cIdx >= 0 {
 			return strings.TrimSpace(rest[:cIdx])
 		}
-		// Có mở không đóng → cắt đến trước thẻ mở đã biết tiếp theo
+		// 有开không có闭 → 切到下一个đã知开标签trước
 		for _, other := range []string{"<reply>", "<draft>", "<ready>", "<suggestions>"} {
 			if other == open {
 				continue
@@ -267,7 +267,7 @@ func extractTagContent(s, tag string) string {
 		return strings.TrimSpace(rest)
 	}
 
-	// Không mở có đóng → từ vị trí kết thúc thẻ đóng hoàn chỉnh đã biết gần nhất, đến </tag>.
+	// không có开有闭 → từ最近一个đã知完整闭合标签kết thúc位置bắt đầu，到 </tag>.
 	if cIdx := strings.Index(s, closeTag); cIdx >= 0 {
 		prefix := s[:cIdx]
 		start := 0
@@ -286,9 +286,9 @@ func extractTagContent(s, tag string) string {
 	return ""
 }
 
-// parseSuggestions trích từng dòng trong đoạn <suggestions>, bỏ tiền tố danh sách như "- " / "* " / "1. ".
-// Giữ tối đa 3 gợi ý; dòng trống, quá ngắn(<2 chữ), toàn dòng giống thẻ XML(tồn dư bù đắp thẻ mở gõ nhầm,
-// ví dụ <uggestions>)bỏ qua.
+// parseSuggestions 把 <suggestions> 段每行抠出来，去掉 "- " / "* " / "1. " 等列表trước缀.
+// 最多保留 3 条;空行,过短（<2 字）,整行像 XML 标签（typo 开标签phòng hờ残留，
+// 例如 <uggestions>）忽略.
 func parseSuggestions(text string) []string {
 	if text == "" {
 		return nil
@@ -299,11 +299,11 @@ func parseSuggestions(text string) []string {
 		if line == "" {
 			continue
 		}
-		// Cả dòng giống thẻ XML → bỏ qua(ngăn nhiễm thẻ mở gõ nhầm)
+		// 整行像 XML 标签 → 跳过（防 typo 开标签污染）
 		if strings.HasPrefix(line, "<") && strings.HasSuffix(line, ">") {
 			continue
 		}
-		// Bỏ tiền tố danh sách
+		// 剥列表trước缀
 		switch {
 		case strings.HasPrefix(line, "- "):
 			line = strings.TrimSpace(line[2:])
@@ -323,7 +323,7 @@ func parseSuggestions(text string) []string {
 	return out
 }
 
-// isOrderedSuggestion kiểm tra đầu dòng có dạng "1. " / "12. "(số+dấu chấm+dấu cách)hay không.
+// isOrderedSuggestion 判断行首是否形如 "1. " / "12. "（数字+点+空格）.
 func isOrderedSuggestion(line string) bool {
 	i := 0
 	for i < len(line) && line[i] >= '0' && line[i] <= '9' {
@@ -343,9 +343,9 @@ func stripOrderedPrefix(line string) string {
 	return strings.TrimSpace(line[i+2:])
 }
 
-// extractReplyPreview xem trước luồng: khi raw vẫn đang phát triển, cung cấp cho UI một đoạn text hiển thị được.
-// Tìm nội dung sau <reply>, cắt đến </reply> hoặc trước thẻ mở <draft> tiếp theo.
-// Khi mô hình tuân thủ một nửa(thiếu thẻ mở <reply>), từ đầu đến </reply> hoặc <draft> đều tính là reply.
+// extractReplyPreview 流式预览:raw 还在生长时给 UI 一段可显示văn bản.
+// 找到 <reply> 之sau内容，切到 </reply> 或下一个开标签 <draft> 之trước.
+// model半遵守（漏 <reply> 开标签）时，开头到 </reply> 或 <draft> 都算 reply.
 func extractReplyPreview(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	open := "<" + tagReply + ">"

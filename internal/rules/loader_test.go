@@ -8,7 +8,7 @@ import (
 	"testing/fstest"
 )
 
-// TestLoad_ThreeLayers xác minh Default + Global + Project ba lớp theo thứ tự tăng dần từng lớp đúng vị trí.
+// TestLoad_ThreeLayers xác minh Default + Global + Project 三层在升序trong各就各位.
 func TestLoad_ThreeLayers(t *testing.T) {
 	rulesFS := fstest.MapFS{
 		"default.md": {Data: []byte("---\nchapter_words: 3000-6000\n---\n")},
@@ -22,10 +22,10 @@ func TestLoad_ThreeLayers(t *testing.T) {
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(globalDir, "global.md"), []byte("---\nforbidden_chars:\n  - \"——\"\n---\n# Tùy chỉnh toàn cục\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(globalDir, "global.md"), []byte("---\nforbidden_chars:\n  - \"——\"\n---\n# 全局偏好\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(projectDir, "project.md"), []byte("---\nchapter_words: 4000-8000\n---\n# Tùy chỉnh dự án\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(projectDir, "project.md"), []byte("---\nchapter_words: 4000-8000\n---\n# 项目偏好\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,23 +44,23 @@ func TestLoad_ThreeLayers(t *testing.T) {
 			t.Errorf("layer[%d].Kind=%v, want %v", i, layers[i].Kind, want)
 		}
 	}
-	// Sau hợp nhất chapter_words của project phải thắng
+	// Merge sau project  chapter_words 应胜出
 	b := Merge(layers)
 	if b.Structured.ChapterWords == nil || b.Structured.ChapterWords.Min != 4000 {
 		t.Errorf("project chapter_words should win, got %+v", b.Structured.ChapterWords)
 	}
-	// forbidden_chars do global đóng góp được giữ lại khi project chưa khai báo
+	// global 贡献 forbidden_chars 在 project chưa声明时保留
 	if len(b.Structured.ForbiddenChars) != 1 || b.Structured.ForbiddenChars[0] != "——" {
 		t.Errorf("global forbidden_chars should propagate, got %v", b.Structured.ForbiddenChars)
 	}
-	if !strings.Contains(b.Preferences, "Tùy chỉnh toàn cục") || !strings.Contains(b.Preferences, "Tùy chỉnh dự án") {
+	if !strings.Contains(b.Preferences, "全局偏好") || !strings.Contains(b.Preferences, "项目偏好") {
 		t.Errorf("merged preferences missing body: %q", b.Preferences)
 	}
 }
 
 func TestLoad_GenreFieldIsPassThrough(t *testing.T) {
-	// Phase 1.1: genre chỉ truyền qua trường, không còn kích hoạt tải assets/rules/genres/.
-	// Ngay cả khi fs có genres/xianxia.md cũng không được đọc ra.
+	// Phase 1.1:genre 仅作字段透传，không再kích hoạt assets/rules/genres/ tải.
+	// 即使 fs 里放了 genres/xianxia.md 也không会được读出.
 	rulesFS := fstest.MapFS{
 		"default.md":        {Data: []byte("")},
 		"genres/xianxia.md": {Data: []byte("---\nforbidden_chars:\n  - \"——\"\n---\n")},
@@ -79,7 +79,7 @@ func TestLoad_GenreFieldIsPassThrough(t *testing.T) {
 		ProjectRulesDir: projectDir,
 	})
 
-	// Mong đợi chỉ default + project, không có lớp genre
+	// 期望仅 default + project，không có genre 层
 	if len(layers) != 2 {
 		t.Fatalf("expected 2 layers (no genre loading), got %d: %+v", len(layers), layers)
 	}
@@ -87,14 +87,14 @@ func TestLoad_GenreFieldIsPassThrough(t *testing.T) {
 	if b.Structured.Genre != "xianxia" {
 		t.Errorf("genre field should be passed through, got %q", b.Structured.Genre)
 	}
-	// Tệp genre chưa được tải → không nên có "——" từ tệp đề tài
+	// genre tệpchưađượctải → không应有 "——" 来自题材tệp
 	if len(b.Structured.ForbiddenChars) != 0 {
 		t.Errorf("genres/*.md must not be auto-loaded in Phase 1.1, got %v", b.Structured.ForbiddenChars)
 	}
 }
 
 func TestLoad_NilFSDoesNotPanic(t *testing.T) {
-	// Tham số đầu vào toàn rỗng: không sập, trả về layers rỗng
+	// 入参全空:không崩，trả về空 layers
 	layers := Load(LoadOptions{})
 	if len(layers) != 0 {
 		t.Errorf("expected 0 layers, got %d", len(layers))
@@ -102,7 +102,7 @@ func TestLoad_NilFSDoesNotPanic(t *testing.T) {
 }
 
 func TestLoad_OnlyDefault(t *testing.T) {
-	// Chỉ quy tắc mặc định tích hợp của dự án khả dụng, người dùng thiếu cả hai tệp
+	// 仅项目内置mặc định规则可用，用户两个tệp都缺
 	rulesFS := fstest.MapFS{
 		"default.md": {Data: []byte("---\nchapter_words: 3000-6000\n---\n")},
 	}
@@ -112,8 +112,8 @@ func TestLoad_OnlyDefault(t *testing.T) {
 	}
 }
 
-// TestLoad_GlobalDirScansAllMarkdown xác minh nhiều .md trong thư mục global đều được tải,
-// hợp nhất theo thứ tự từ điển tên tệp (tệp sau ghi đè tệp trước), tệp không phải .md bị bỏ qua.
+// TestLoad_GlobalDirScansAllMarkdown xác minh global thư mục下多个 .md 都đượctải，
+// 按tệp名字典序合并（sau者覆盖trước者），非 .md tệpđược忽略.
 func TestLoad_GlobalDirScansAllMarkdown(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "rules")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -125,7 +125,7 @@ func TestLoad_GlobalDirScansAllMarkdown(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "b.md"), []byte("---\nchapter_words: 3000-4000\n---\n# B\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Tệp không phải .md phải bị bỏ qua
+	// 非 .md tệp应được忽略
 	if err := os.WriteFile(filepath.Join(dir, "ignore.txt"), []byte("not a rule"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestLoad_GlobalDirScansAllMarkdown(t *testing.T) {
 			t.Errorf("dir files should be SourceGlobal, got %v", p.Kind)
 		}
 	}
-	// Thứ tự từ điển a trước b sau, sau hợp nhất b ghi đè a
+	// 字典序 a 在trước b 在sau，合并sau b 覆盖 a
 	b := Merge(layers)
 	if b.Structured.ChapterWords == nil || b.Structured.ChapterWords.Min != 3000 {
 		t.Errorf("later file (b.md) should win on chapter_words, got %+v", b.Structured.ChapterWords)
@@ -149,7 +149,7 @@ func TestLoad_GlobalDirScansAllMarkdown(t *testing.T) {
 	}
 }
 
-// TestLoad_GlobalDirMissing xác minh khi thư mục global không tồn tại thì bỏ qua im lặng.
+// TestLoad_GlobalDirMissing xác minh global thư mụckhông存在时静默跳过.
 func TestLoad_GlobalDirMissing(t *testing.T) {
 	layers := Load(LoadOptions{HomeRulesDir: filepath.Join(t.TempDir(), "does-not-exist")})
 	if len(layers) != 0 {
@@ -157,8 +157,8 @@ func TestLoad_GlobalDirMissing(t *testing.T) {
 	}
 }
 
-// TestLoad_GlobalDirIgnoresHiddenAndSubdirs khoá: tệp ẩn/tạm của trình soạn thảo (bắt đầu bằng .) bị bỏ qua,
-// thư mục con không đệ quy——ngăn nội dung nhị phân tệp bẩn làm văn bản tùy chỉnh tiêm vào LLM.
+// TestLoad_GlobalDirIgnoresHiddenAndSubdirs 锁死:隐藏/编辑器临时tệp(. 开头)được忽略,
+// 子thư mụckhôngđệ quy——防止脏tệp二进制内容当偏好正文注入 LLM.
 func TestLoad_GlobalDirIgnoresHiddenAndSubdirs(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "rules")
 	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
@@ -167,13 +167,13 @@ func TestLoad_GlobalDirIgnoresHiddenAndSubdirs(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "real.md"), []byte("---\nchapter_words: 3000-6000\n---\n# real\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// macOS AppleDouble / khoá emacs / tệp ẩn thông thường —— đều phải bị bỏ qua
+	// macOS AppleDouble / emacs 锁 / 普通隐藏tệp —— 都该được忽略
 	for _, dirty := range []string{"._real.md", ".#lock.md", ".hidden.md"} {
 		if err := os.WriteFile(filepath.Join(dir, dirty), []byte("\x00binary garbage\x00"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Tệp .md trong thư mục con không nên được đệ quy
+	// 子thư mục里 .md không该đượcđệ quy
 	if err := os.WriteFile(filepath.Join(dir, "sub", "nested.md"), []byte("---\nchapter_words: 1-2\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -190,8 +190,8 @@ func TestLoad_GlobalDirIgnoresHiddenAndSubdirs(t *testing.T) {
 	}
 }
 
-// TestLoad_GlobalDirIsFileExposesConflict xác minh khi đường dẫn rules nhầm thành tệp (không phải thư mục)
-// thì phơi bày conflict thay vì nuốt lỗi im lặng——phù hợp với hợp đồng dung lỗi IO tệp đơn.
+// TestLoad_GlobalDirIsFileExposesConflict xác minh rules đường dẫn误建成tệp(非thư mục)时
+// 暴露 conflict 而非静默吞错——với单tệp IO lỗi容错契约一致.
 func TestLoad_GlobalDirIsFileExposesConflict(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "rules")
 	if err := os.WriteFile(p, []byte("oops, should be a dir"), 0o644); err != nil {
@@ -206,8 +206,8 @@ func TestLoad_GlobalDirIsFileExposesConflict(t *testing.T) {
 	}
 }
 
-// TestEnsureRulesDirAt xác minh chuẩn bị thư mục + README.txt: ghi chú thích, luôn ghi đè làm bản mẫu mới nhất,
-// và README.txt (không phải .md) sẽ không bị loader xem là quy tắc.
+// TestEnsureRulesDirAt xác minh备好thư mục + README.txt:ghi说明,始终覆盖为最新模板，
+// 且 README.txt(非 .md)không会được loader 当成规则.
 func TestEnsureRulesDirAt(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "rules")
 	if err := ensureRulesDirAt(dir); err != nil {
@@ -222,8 +222,8 @@ func TestEnsureRulesDirAt(t *testing.T) {
 		t.Errorf("README.txt missing guidance, got %q", data)
 	}
 
-	// Luôn ghi đè làm bản mẫu mới nhất: văn bản lỗi thời do phiên bản cũ viết (như đường dẫn vẫn là ./rules.md) được làm mới khi ensure lại
-	if err := os.WriteFile(readme, []byte("Văn bản ./rules.md do phiên bản cũ viết"), 0o644); err != nil {
+	// 始终覆盖为最新模板:旧版本写过时文案（如đường dẫn仍是 ./rules.md）再次 ensure 时được刷新
+	if err := os.WriteFile(readme, []byte("旧版本写 ./rules.md 文案"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := ensureRulesDirAt(dir); err != nil {
@@ -233,13 +233,13 @@ func TestEnsureRulesDirAt(t *testing.T) {
 		t.Errorf("README.txt should be refreshed to latest template, got %q", again)
 	}
 
-	// README.txt không bị xem là quy tắc (loader chỉ quét .md)
+	// README.txt khôngđược当规则(loader 只扫 .md)
 	if layers := Load(LoadOptions{HomeRulesDir: dir}); len(layers) != 0 {
 		t.Errorf("README.txt must not be loaded as a rule, got %d layers", len(layers))
 	}
 }
 
-// TestDefaultProjectRulesDir khoá thư mục quy tắc cấp dự án phản chiếu toàn cục: ./.ainovel/rules/.
+// TestDefaultProjectRulesDir 锁死项目级规则thư mục镜像全局:./.ainovel/rules/.
 func TestDefaultProjectRulesDir(t *testing.T) {
 	proj := filepath.Join("/tmp", "demo-book")
 	want := filepath.Join(proj, ".ainovel", "rules")
@@ -247,12 +247,12 @@ func TestDefaultProjectRulesDir(t *testing.T) {
 		t.Errorf("DefaultProjectRulesDir=%q, want %q", got, want)
 	}
 	if got := DefaultProjectRulesDir(""); got != "" {
-		t.Errorf("Gốc dự án rỗng phải trả về chuỗi rỗng, nhận được %q", got)
+		t.Errorf("空项目根应trả về空串，得到 %q", got)
 	}
 }
 
-// TestDefaultOptions_LoadsProjectRulesFromDotAinovel xác minh đầu-cuối:
-// DefaultOptions nối ./.ainovel/rules/ dưới cwd vào nguồn SourceProject.
+// TestDefaultOptions_LoadsProjectRulesFromDotAinovel 端到端xác minh:
+// DefaultOptions 把 cwd 下 ./.ainovel/rules/ 接进 SourceProject 来源.
 func TestDefaultOptions_LoadsProjectRulesFromDotAinovel(t *testing.T) {
 	proj := t.TempDir()
 	t.Chdir(proj)
@@ -260,7 +260,7 @@ func TestDefaultOptions_LoadsProjectRulesFromDotAinovel(t *testing.T) {
 	if err := os.MkdirAll(rulesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(rulesDir, "book.md"), []byte("---\nchapter_words: 4000-8000\n---\n# Tùy chỉnh sách\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(rulesDir, "book.md"), []byte("---\nchapter_words: 4000-8000\n---\n# 本书偏好\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -274,9 +274,9 @@ func TestDefaultOptions_LoadsProjectRulesFromDotAinovel(t *testing.T) {
 		}
 	}
 	if got == nil {
-		t.Fatalf("Phải tải quy tắc dự án từ ./.ainovel/rules/, nhận được %+v", layers)
+		t.Fatalf("应từ ./.ainovel/rules/ tải到项目规则层，得到 %+v", layers)
 	}
 	if b := Merge(layers); b.Structured.ChapterWords == nil || b.Structured.ChapterWords.Min != 4000 {
-		t.Errorf("Quy tắc dự án phải ghi đè chapter_words mặc định, nhận được %+v", b.Structured.ChapterWords)
+		t.Errorf("项目规则应覆盖mặc định chapter_words，得到 %+v", b.Structured.ChapterWords)
 	}
 }

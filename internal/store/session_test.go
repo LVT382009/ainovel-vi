@@ -10,8 +10,8 @@ import (
 	"github.com/voocel/agentcore"
 )
 
-// TestSessionStore_MetaInjected_AssistantWithUsage xác minh chỉ có "assistant + has Usage"
-// tin nhắn mới được gán _meta, đây là điều kiện để replay tính giá chính xác.
+// TestSessionStore_MetaInjected_AssistantWithUsage xác minh只有"assistant + has Usage"
+// 消息才được附加 _meta，这是 replay đường dẫn精确算价trước提.
 func TestSessionStore_MetaInjected_AssistantWithUsage(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSessionStore(newIO(dir))
@@ -20,19 +20,19 @@ func TestSessionStore_MetaInjected_AssistantWithUsage(t *testing.T) {
 	})
 	logger := s.SubAgentLogger(lookup)
 
-	logger("writer", "viết chuong 1", agentcore.Message{
+	logger("writer", "写第 1 章", agentcore.Message{
 		Role:  agentcore.RoleUser,
 		Usage: nil,
 	})
-	logger("writer", "viết chuong 1", agentcore.Message{
+	logger("writer", "写第 1 章", agentcore.Message{
 		Role: agentcore.RoleAssistant,
 		Usage: &agentcore.Usage{
 			Input: 1000, Output: 200, CacheRead: 800, TotalTokens: 1200,
 		},
 	})
-	logger("writer", "viết chuong 1", agentcore.Message{
+	logger("writer", "写第 1 章", agentcore.Message{
 		Role:  agentcore.RoleAssistant,
-		Usage: nil, // assistant nhưng không có usage (streaming không mang final usage chunk)
+		Usage: nil, // assistant 但không có usage（流式chưa带 final usage chunk）
 	})
 
 	entries := readJSONL(t, filepath.Join(dir, "meta/sessions/agents/writer-ch01.jsonl"))
@@ -54,8 +54,8 @@ func TestSessionStore_MetaInjected_AssistantWithUsage(t *testing.T) {
 	}
 }
 
-// TestSessionStore_MetaModelSwitch xác minh sau khi chuyển model khi chạy, _meta của tin nhắn sau cũng thay đổi theo.
-// đây là phương án B hỗ trợ chính xác "chuyển /model trong cùng tiến trình".
+// TestSessionStore_MetaModelSwitch xác minh运行trong切换modelsau，tiếp theo消息 _meta 也跟着变.
+// 这是 B 方案对"同进程内 /model 切换"精确支持.
 func TestSessionStore_MetaModelSwitch(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSessionStore(newIO(dir))
@@ -66,9 +66,9 @@ func TestSessionStore_MetaModelSwitch(t *testing.T) {
 	})
 	logger := s.SubAgentLogger(lookup)
 
-	logger("writer", "viết chuong 1", makeAssistantWithUsage())
-	current = "model-b" // mô phỏng /model chuyển đổi
-	logger("writer", "viết chuong 1", makeAssistantWithUsage())
+	logger("writer", "写第 1 章", makeAssistantWithUsage())
+	current = "model-b" // 模拟 /model 切换
+	logger("writer", "写第 1 章", makeAssistantWithUsage())
 
 	entries := readJSONL(t, filepath.Join(dir, "meta/sessions/agents/writer-ch01.jsonl"))
 	if len(entries) != 2 {
@@ -85,8 +85,8 @@ func TestSessionStore_MetaModelSwitch(t *testing.T) {
 	}
 }
 
-// TestSessionStore_NilLookup xác minh khi lookup=nil (như đường dẫn cocreate) ghi vẫn bình thường,
-// chỉ là không có _meta, giữ tương thích ngược.
+// TestSessionStore_NilLookup xác minh lookup=nil 时（如 cocreate đường dẫn）ghi仍然正常，
+// 只是không带 _meta，保持向sau兼容.
 func TestSessionStore_NilLookup(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSessionStore(newIO(dir))
@@ -100,7 +100,7 @@ func TestSessionStore_NilLookup(t *testing.T) {
 	if _, has := entries[0]["_meta"]; has {
 		t.Errorf("nil lookup should not produce _meta")
 	}
-	// nhưng các trường khác (role/usage) phải bình thường
+	// 但其他字段（role/usage）phải正常
 	if entries[0]["role"] != "assistant" {
 		t.Errorf("role lost: %v", entries[0]["role"])
 	}

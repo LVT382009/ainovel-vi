@@ -4,12 +4,12 @@ import (
 	"testing"
 
 	"github.com/voocel/agentcore"
-	"github.com/ainovel-vi/ainovel-cli/internal/models"
+	"github.com/voocel/ainovel-cli/internal/models"
 )
 
-// makeUsageMsg builds an OnMessage-callback-acceptable message (with Usage).
-// Role must be explicitly set to assistant: UsageTracker.Record now filters by role,
-// only assistant messages get accumulated (other roles naturally carry no usage).
+// makeUsageMsg 构造一条 OnMessage 回调能接受消息（带 Usage）.
+// Role phải显式置成 assistant:UsageTracker.Record 现在按nhân vật筛，
+// 只有 assistant 消息才会được累计（其它nhân vật天然không带 usage）.
 func makeUsageMsg(input, cacheRead, cacheWrite, output int) agentcore.AgentMessage {
 	return agentcore.Message{
 		Role: agentcore.RoleAssistant,
@@ -19,9 +19,8 @@ func makeUsageMsg(input, cacheRead, cacheWrite, output int) agentcore.AgentMessa
 	}
 }
 
-// Test_pushSample_RingBuffer verifies the sliding window's rotation semantics:
-// first N pushes append directly; after that, pushSample overwrites the oldest entry by sampleIdx.
-// recentSums always reflects "the most recent N samples".
+// Test_pushSample_RingBuffer xác minh滑动窗轮转语义:
+// trước N 次直接 append;之sau按 sampleIdx 覆盖最旧条目.recentSums 始终反映"最近 N 次".
 func Test_pushSample_RingBuffer(t *testing.T) {
 	var tot agentTotals
 
@@ -49,10 +48,10 @@ func Test_pushSample_RingBuffer(t *testing.T) {
 	}
 }
 
-// Test_UsageTracker_RecordAccumulates verifies that Record accumulates correctly across roles,
-// overall total = sum of all roles; per-role totals are tracked independently.
+// Test_UsageTracker_RecordAccumulates xác minh Record 多 role 累计正确，
+// 整体合并 = 所有 role 之和;per-role 各自独立.
 func Test_UsageTracker_RecordAccumulates(t *testing.T) {
-	tk := NewUsageTracker(nil, nil) // modelSet=nil → falls back to provider Cost, does not affect accumulation logic
+	tk := NewUsageTracker(nil, nil) // modelSet=nil → 走 provider Cost phòng hờ，không影响累计logic
 
 	tk.Record("writer", makeUsageMsg(1000, 800, 0, 200))
 	tk.Record("writer", makeUsageMsg(1500, 1200, 100, 300))
@@ -70,7 +69,7 @@ func Test_UsageTracker_RecordAccumulates(t *testing.T) {
 	if len(per) != 2 {
 		t.Fatalf("per-agent len=%d want 2", len(per))
 	}
-	// PerAgent is sorted by CacheRead descending: writer (2000) should come before editor (0)
+	// PerAgent 按 CacheRead 降序:writer (2000) 应排在 editor (0) trước
 	if per[0].Role != "writer" || per[1].Role != "editor" {
 		t.Fatalf("per-agent order = %s,%s want writer,editor", per[0].Role, per[1].Role)
 	}
@@ -79,9 +78,8 @@ func Test_UsageTracker_RecordAccumulates(t *testing.T) {
 	}
 }
 
-// Test_UsageTracker_ArchitectAliasNormalized verifies that architect_short/mid/long
-// are all normalized to the same "architect" key (avoiding being split into multiple rows
-// by /model-switching sub-roles).
+// Test_UsageTracker_ArchitectAliasNormalized xác minh architect_short/mid/long
+// 都归一到同一个 "architect" key（避免được /model 切换子nhân vật拆成多行）.
 func Test_UsageTracker_ArchitectAliasNormalized(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
 	tk.Record("architect_short", makeUsageMsg(100, 50, 0, 20))
@@ -169,16 +167,16 @@ func Test_UsageTracker_ProviderOnlyDoesNotInventModelKey(t *testing.T) {
 	}
 }
 
-// Test_UsageTracker_RecentWindowReflectsLatest verifies the sliding window reflects "the most recent N samples",
-// not dragged down by early low-hit entries — this is exactly the "early drag vs steady-state low-hit" problem P1 solves.
+// Test_UsageTracker_RecentWindowReflectsLatest xác minh滑动窗反映"最近 N 次"，
+// khôngđược早期低命trong拖累 — 这正是 P1 要解决"trước期拖累 vs 稳态低命trong"问题.
 func Test_UsageTracker_RecentWindowReflectsLatest(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
 
-	// first 5 calls have extremely low cache hits (first chuuong scene)
+	// trước 5 次极低命trong（首章cảnh）
 	for i := 0; i < 5; i++ {
 		tk.Record("writer", makeUsageMsg(1000, 0, 0, 200))
 	}
-	// next 8 calls (>5) have high cache hits (steady-state scene)
+	// sau 8 次（>5）高命trong（稳态cảnh）
 	for i := 0; i < 8; i++ {
 		tk.Record("writer", makeUsageMsg(1000, 900, 0, 200))
 	}
@@ -189,13 +187,13 @@ func Test_UsageTracker_RecentWindowReflectsLatest(t *testing.T) {
 	}
 	w := per[0]
 
-	// cumulative: 8 out of 13 calls had cache hits → 7200/13000 ≈ 55.4%
+	// 累计:13 次trong 8 次有命trong → 7200/13000 ≈ 55.4%
 	cumulativeRate := float64(w.CacheRead) / float64(w.Input) * 100
 	if cumulativeRate < 50 || cumulativeRate > 60 {
 		t.Errorf("cumulative hit rate = %.1f%%, want ~55%%", cumulativeRate)
 	}
 
-	// sliding window: among the most recent 10 calls, 8 high-hit + 2 zero-hit → 7200/10000 = 72%
+	// 滑动窗:最近 10 次trong 8 次高命trong + 2 次零命trong → 7200/10000 = 72%
 	if w.RecentSamples != recentSampleCap {
 		t.Errorf("recent samples = %d, want %d (window full)", w.RecentSamples, recentSampleCap)
 	}
@@ -203,15 +201,15 @@ func Test_UsageTracker_RecentWindowReflectsLatest(t *testing.T) {
 	if recentRate < 70 || recentRate > 75 {
 		t.Errorf("recent hit rate = %.1f%%, want ~72%% (proves window dropped early misses)", recentRate)
 	}
-	// key point: recent-N rate is clearly higher than cumulative, proving early 0s have been dropped from the window
+	// 关键:近 N 次明显高于累计，证明早期 0 đãđược丢出窗
 	if recentRate <= cumulativeRate {
 		t.Errorf("recent (%.1f%%) must exceed cumulative (%.1f%%) once window slides past early misses",
 			recentRate, cumulativeRate)
 	}
 }
 
-// Test_computeSaved verifies the saved algorithm: CacheRead × (InputPrice - CacheReadPrice);
-// returns 0 when price diff ≤ 0 or InputCost ≤ 0 (CacheWrite premium is not deducted).
+// Test_computeSaved xác minh saved thuật toán:CacheRead × (Input价 - CacheRead价);
+// 价差 ≤ 0 或 InputCost ≤ 0 时trả về 0（CacheWrite 溢价không抵扣）.
 func Test_computeSaved(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -220,27 +218,27 @@ func Test_computeSaved(t *testing.T) {
 		want  float64
 	}{
 		{
-			name:  "anthropic 5m cache hit saves 90%",
+			name:  "anthropic 5m 命trong节省 90%",
 			usage: agentcore.Usage{Input: 100_000, CacheRead: 80_000},
 			entry: models.ModelEntry{InputCostPer1M: 3.0, CacheReadCostPer1M: 0.3},
 			want:  80_000 * (3.0 - 0.3) / 1_000_000, // 0.216
 		},
 		{
-			name:  "no cache hit saved=0",
+			name:  "không có命trong saved=0",
 			usage: agentcore.Usage{Input: 100_000, CacheRead: 0},
 			entry: models.ModelEntry{InputCostPer1M: 3.0, CacheReadCostPer1M: 0.3},
 			want:  0,
 		},
 		{
-			name:  "model with no pricing saved=0",
+			name:  "modelchưa标价 saved=0",
 			usage: agentcore.Usage{Input: 100_000, CacheRead: 50_000},
 			entry: models.ModelEntry{InputCostPer1M: 0, CacheReadCostPer1M: 0},
 			want:  0,
 		},
 		{
-			name:  "abnormal price diff saved=0",
+			name:  "异常价差 saved=0",
 			usage: agentcore.Usage{Input: 100_000, CacheRead: 50_000},
-			entry: models.ModelEntry{InputCostPer1M: 1.0, CacheReadCostPer1M: 2.0}, // cache is more expensive than input
+			entry: models.ModelEntry{InputCostPer1M: 1.0, CacheReadCostPer1M: 2.0}, // bộ đệm反而更贵
 			want:  0,
 		},
 	}
@@ -254,20 +252,18 @@ func Test_computeSaved(t *testing.T) {
 	}
 }
 
-// Test_UsageTracker_CacheCapableSticky verifies that once CacheCapable is set to true it never reverts.
-// If a cache-supporting model was ever used → cumulative hit data is valid;
-// switching mid-session to a non-capable model must not reset the flag.
+// Test_UsageTracker_CacheCapableSticky xác minh CacheCapable 一旦置 true 就khôngquay lại.
+// 历史上跑过支持 cache model → 累计命trongdữ liệu有效;trong途切到không支持modelkhông应让标记quay lại.
 //
-// We simulate by directly assigning perAgent (the resolveCost path needs ModelSet+Registry,
-// which is already covered by integration tests).
+// 通过构造 perAgent 直接赋值模拟（resolveCost đường dẫncần ModelSet+Registry，集成层đã覆盖）.
 func Test_UsageTracker_CacheCapableSticky(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
 
-	// simulate "once ran a cache-supporting model + had cache hits"
+	// 模拟"曾经跑过支持 cache model + 命trong过"
 	tk.perAgent["writer"] = &agentTotals{
 		Input: 1000, CacheRead: 500, Output: 200, CacheCapable: true,
 	}
-	// subsequently append a "non-cache-supporting model call"
+	// tiếp theo追加一次"không支持 cache model调用"
 	tk.Record("writer", makeUsageMsg(500, 0, 0, 100))
 
 	per := tk.PerAgent()
@@ -283,10 +279,10 @@ func Test_UsageTracker_CacheCapableSticky(t *testing.T) {
 	}
 }
 
-// Test_UsageTracker_PerAgentSkipsZero verifies that roles with zero token consumption are not present in PerAgent.
+// Test_UsageTracker_PerAgentSkipsZero xác minhchưa消费 token  role không出现在 PerAgent trong.
 func Test_UsageTracker_PerAgentSkipsZero(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
-	// construct a role that consumes zero tokens (edge case)
+	// 构造一个 role 但không消费 token（极端情况）
 	tk.perAgent["ghost"] = &agentTotals{}
 	tk.Record("writer", makeUsageMsg(100, 50, 0, 20))
 
@@ -296,13 +292,13 @@ func Test_UsageTracker_PerAgentSkipsZero(t *testing.T) {
 	}
 }
 
-// Test_UsageTracker_MissingAssistantUsageCounted verifies the counting boundary
-// for missingAssistantUsage:
-//   - Accumulation path only checks Usage != nil (not tied to Role)
-//   - Diagnostic path requires Role=Assistant AND Content non-empty — only this looks like
-//     "a real LLM response that didn't get usage", matching the typical upstream streaming
-//     scenario where OpenAI didn't send the include_usage final chunk. Other cases
-//     (user/tool messages, empty-content assistant) are NOT counted as missing.
+// Test_UsageTracker_MissingAssistantUsageCounted xác minh missingAssistantUsage
+// 计数判定边界:
+//   - 累加đường dẫn只看 Usage != nil（không绑死 Role）
+//   - 诊断đường dẫn要求 Role=Assistant 且 Content 非空 — 这才像"一次真 LLM 响应却
+//     没拿到 usage"，对应上游 streaming 没发 OpenAI include_usage 那条 final
+//     chunk 典型表现.其它情形（user/tool 消息,空 content  assistant）
+//     都không算 missing.
 func Test_UsageTracker_MissingAssistantUsageCounted(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
 
@@ -313,15 +309,15 @@ func Test_UsageTracker_MissingAssistantUsageCounted(t *testing.T) {
 		}
 	}
 
-	// assistant + has Content + nil Usage → looks like a real response missing usage, counted in diagnostics
+	// assistant + 有 Content + nil Usage → 看起来是真响应但缺 usage，计入诊断
 	tk.Record("writer", withContent("hi"))
 	tk.Record("writer", withContent("again"))
-	// assistant but Content is empty → error recovery path or placeholder message, NOT counted as missing
+	// assistant 但 Content 为空 → 异常khôi phụcđường dẫn或占位消息，không算 missing
 	tk.Record("writer", agentcore.Message{Role: agentcore.RoleAssistant})
-	// user/tool messages naturally carry no usage; regardless of Content, they are NOT counted as missing
+	// user/tool 消息天然không携带 usage，không có论 Content 是否为空都không算 missing
 	tk.Record("writer", agentcore.Message{Role: agentcore.RoleUser, Content: []agentcore.ContentBlock{agentcore.TextBlock("u")}})
 	tk.Record("writer", agentcore.Message{Role: agentcore.RoleTool, Content: []agentcore.ContentBlock{agentcore.TextBlock("t")}})
-	// normal message with usage → goes through accumulation path, not counted in diagnostics
+	// 正常带 usage → 走累加đường dẫn，không计入诊断
 	tk.Record("writer", makeUsageMsg(100, 50, 0, 20))
 
 	if got := tk.MissingAssistantUsage(); got != 2 {
@@ -329,45 +325,44 @@ func Test_UsageTracker_MissingAssistantUsageCounted(t *testing.T) {
 	}
 	_, in, _, _, _ := tk.Totals()
 	if in != 100 {
-		t.Errorf("normal accumulation path corrupted, input=%d want 100", in)
+		t.Errorf("正常đường dẫn累计được破坏，input=%d want 100", in)
 	}
 }
 
-// Test_UsageTracker_CacheCapableFromFacts verifies that CacheCapable can still be set to true
-// based on "facts" even when the model is not found in the registry:
-// self-hosted / domestic proxy backend models are often not in the BerriAI/litellm
-// pricing index, so resolveCost returns capable=false; but as long as the backend actually
-// returned CacheRead or CacheWrite > 0, it proves the model objectively supports prompt cache,
-// and the per-role row should not display "not enabled".
+// Test_UsageTracker_CacheCapableFromFacts xác minh CacheCapable 在注册表查không到该model时
+// 仍能根据"事实"标记为 true:自建 / 国内代理sau端model经常không在 BerriAI/litellm
+//  pricing 索引里，resolveCost trả về capable=false;但只要 backend 真trả về了
+// CacheRead 或 CacheWrite > 0，就证明该model客观支持 prompt cache，per-role 行
+// không该显示"chưa启用".
 func Test_UsageTracker_CacheCapableFromFacts(t *testing.T) {
-	tk := NewUsageTracker(nil, nil) // modelSet=nil → resolveCost always returns capable=false
+	tk := NewUsageTracker(nil, nil) // modelSet=nil → resolveCost 永远 capable=false
 
-	// one call with CacheWrite (simulates first cache write; registry doesn't mark capable, but facts prove support)
+	// 一次有 CacheWrite（模拟首次ghi cache，注册表没标 capable，但事实证明支持）
 	tk.Record("writer", makeUsageMsg(1000, 0, 200, 100))
 	per := tk.PerAgent()
 	if len(per) != 1 || !per[0].CacheCapable {
-		t.Fatalf("CacheWrite > 0 should immediately set CacheCapable=true, got %+v", per)
+		t.Fatalf("CacheWrite > 0 应立即标记 CacheCapable=true，got %+v", per)
 	}
 	if !tk.OverallCacheCapable() {
-		t.Errorf("overall CacheCapable should also be set to true concurrently")
+		t.Errorf("overall CacheCapable 也应đồng bộ置 true")
 	}
 
-	// converse: a role with zero cache activity must keep CacheCapable=false
+	// 反向:完全không có cache 活动 role，CacheCapable phải保持 false
 	tk.Record("editor", makeUsageMsg(500, 0, 0, 100))
 	per = tk.PerAgent()
 	for _, a := range per {
 		if a.Role == "editor" && a.CacheCapable {
-			t.Errorf("editor had no CacheRead/Write at all, CacheCapable must not be incorrectly set to true")
+			t.Errorf("editor 全程không có CacheRead/Write，CacheCapable không应đượclỗi标记为 true")
 		}
 	}
 }
 
-// Test_UsageTracker_AccumulatesAnyRoleWithUsage verifies that the accumulation path is decoupled from Role:
-// even if a future adapter attaches usage to a non-assistant-role message,
-// it still accumulates correctly. This upholds the "assembly rules decoupled from accumulation rules" contract.
+// Test_UsageTracker_AccumulatesAnyRoleWithUsage xác minh累加đường dẫn解耦于 Role:
+// 即使sẽ来某个 adapter 把 usage 装配到非 assistant nhân vật message 上，
+// 仍能正确累计.守住"装配规则với累加规则解耦"契约.
 func Test_UsageTracker_AccumulatesAnyRoleWithUsage(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
-	// construct a theoretically uncommon non-assistant message that carries Usage
+	// 构造一条理论上không太常见,带 Usage 非 assistant 消息
 	hypothetical := agentcore.Message{
 		Role:  agentcore.RoleSystem,
 		Usage: &agentcore.Usage{Input: 200, Output: 50, CacheRead: 100},
@@ -376,16 +371,15 @@ func Test_UsageTracker_AccumulatesAnyRoleWithUsage(t *testing.T) {
 
 	_, in, out, cr, _ := tk.Totals()
 	if in != 200 || out != 50 || cr != 100 {
-		t.Errorf("did not accumulate by Usage field, got (in=%d out=%d cr=%d) want (200 50 100)", in, out, cr)
+		t.Errorf("chưa按 Usage 字段累加，got (in=%d out=%d cr=%d) want (200 50 100)", in, out, cr)
 	}
 	if tk.MissingAssistantUsage() != 0 {
-		t.Errorf("messages with Usage should not be counted as missing")
+		t.Errorf("有 Usage không应计入 missing")
 	}
 }
 
-// Test_UsageTracker_OnCostCallback verifies the budget sentinel wiring point:
-// after each accounting, the lock-free callback carries the latest cumulative cost
-// (including the provider self-reported cost path).
+// Test_UsageTracker_OnCostCallback xác minh预算哨兵接线点:每次记账sau
+// 锁外回调携带最新累计成本（含 provider 自报 cost đường dẫn）.
 func Test_UsageTracker_OnCostCallback(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
 	var got []float64
@@ -405,13 +399,13 @@ func Test_UsageTracker_OnCostCallback(t *testing.T) {
 	}
 }
 
-// Test_UsageTracker_OnMissingUsageOnce verifies the blind-spot callback fires only on the first trigger.
+// Test_UsageTracker_OnMissingUsageOnce xác minh盲区回调只在首次kích hoạt.
 func Test_UsageTracker_OnMissingUsageOnce(t *testing.T) {
 	tk := NewUsageTracker(nil, nil)
 	fired := 0
 	tk.SetOnMissingUsage(func() { fired++ })
 
-	noUsage := agentcore.Message{Role: agentcore.RoleAssistant, Content: []agentcore.ContentBlock{agentcore.TextBlock("noidung")}}
+	noUsage := agentcore.Message{Role: agentcore.RoleAssistant, Content: []agentcore.ContentBlock{agentcore.TextBlock("正文")}}
 	tk.Record("writer", noUsage)
 	tk.Record("writer", noUsage)
 	tk.Record("editor", noUsage)
