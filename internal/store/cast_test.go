@@ -1,0 +1,199 @@
+package store
+
+import (
+	"testing"
+
+	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+)
+
+func newCastTestStore(t *testing.T) *Store {
+	t.Helper()
+	s := NewStore(t.TempDir())
+	if err := s.Init(); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	return s
+}
+
+func TestCastMergeAppearances_NewEntries(t *testing.T) {
+	s := newCastTestStore(t)
+	intros := []domain.CastIntro{{Name: "Lão Chu", BriefRole: "chủ quán trọ"}}
+	if err := s.Cast.MergeAppearances(5, []string{"Lão Chu", "A Vân"}, intros, nil); err != nil {
+		t.Fatalf("MergeAppearances: %v", err)
+	}
+
+	entries, err := s.Cast.Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("expected 2 entries, got %d", len(entries))
+	}
+	for _, e := range entries {
+		if e.FirstSeenChapter != 5 || e.LastSeenChapter != 5 || e.AppearanceCount != 1 {
+			t.Errorf("entry %s: unexpected appearance fields %+v", e.Name, e)
+		}
+		if e.Name == "Lão Chu" && e.BriefRole != "chủ quán trọ" {
+			t.Errorf("expected BriefRole chủ quán trọ for Lão Chu, got %q", e.BriefRole)
+		}
+		if e.Name == "A Vân" && e.BriefRole != "" {
+			t.Errorf("A Vân không có intro, BriefRole phải rỗng, nhận được %q", e.BriefRole)
+		}
+	}
+}
+
+func TestCastMergeAppearances_AccumulatesOnRepeat(t *testing.T) {
+	s := newCastTestStore(t)
+	if err := s.Cast.MergeAppearances(5, []string{"Lão Chu"}, nil, nil); err != nil {
+		t.Fatalf("first merge: %v", err)
+	}
+	if err := s.Cast.MergeAppearances(8, []string{"Lão Chu"}, nil, nil); err != nil {
+		t.Fatalf("second merge: %v", err)
+	}
+
+	entries, _ := s.Cast.Load()
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(entries))
+	}
+	e := entries[0]
+	if e.FirstSeenChapter != 5 || e.LastSeenChapter != 8 || e.AppearanceCount != 2 {
+		t.Fatalf("expected first=5,last=8,count=2; got %+v", e)
+	}
+	if len(e.AppearanceChapters) != 2 || e.AppearanceChapters[0] != 5 || e.AppearanceChapters[1] != 8 {
+		t.Errorf("AppearanceChapters wrong: %v", e.AppearanceChapters)
+	}
+}
+
+func TestCastMergeAppearances_IsIdempotent(t *testing.T) {
+	s := newCastTestStore(t)
+	if err := s.Cast.MergeAppearances(5, []string{"Lão Chu"}, nil, nil); err != nil {
+		t.Fatalf("first merge: %v", err)
+	}
+	// Cùng một chuong commit lap lại (truong hop phuc hoi crash hoac viet lai)
+	if err := s.Cast.MergeAppearances(5, []string{"Lão Chu"}, nil, nil); err != nil {
+		t.Fatalf("second merge: %v", err)
+	}
+
+	entries, _ := s.Cast.Load()
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 entry, got %d", len(entries))
+	}
+	if entries[0].AppearanceCount != 1 {
+		t.Errorf("expected AppearanceCount=1 after duplicate, got %d", entries[0].AppearanceCount)
+	}
+}
+
+func TestCastMergeAppearances_FiltersCoreCharacters(t *testing.T) {
+	s := newCastTestStore(t)
+	core := map[string]bool{"Lâm Mặc": true, "Lý Thanh Nghiên": true}
+	if err := s.Cast.MergeAppearances(3, []string{"Lâm Mặc", "Lý Thanh Nghiên", "Lão Chu"}, nil, core); err != nil {
+		t.Fatalf("MergeAppearances: %v", err)
+	}
+
+	entries, _ := s.Cast.Load()
+	if len(entries) != 1 || entries[0].Name != "Lão Chu" {
+		t.Fatalf("expected only Lão Chu in ledger, got %+v", entries)
+	}
+}
+
+func TestCastMergeAppearances_BackfillsBriefRole(t *testing.T) {
+	s := newCastTestStore(t)
+	// Truong 5 gioi thieu Lão Chu nhung Writer quen dien brief_role
+	if err := s.Cast.MergeAppearances(5, []string{"Lão Chu"}, nil, nil); err != nil {
+		t.Fatalf("first merge: %v", err)
+	}
+	// Truong 8 xuat hien lai, Writer lan nay dien bu brief_role
+	intros := []domain.CastIntro{{Name: "Lão Chu", BriefRole: "chủ quán trọ"}}
+	if err := s.Cast.MergeAppearances(8, []string{"Lão Chu"}, intros, nil); err != nil {
+		t.Fatalf("second merge: %v", err)
+	}
+
+	entries, _ := s.Cast.Load()
+	if entries[0].BriefRole != "chủ quán trọ" {
+		t.Errorf("expected BriefRole chủ quán trọ backfilled, got %q", entries[0].BriefRole)
+	}
+}
+
+func TestCastMergeAppearances_NoOverwriteBriefRole(t *testing.T) {
+	s := newCastTestStore(t)
+	// Truong 5 dinh BriefRole=chủ quán trọ
+	if err := s.Cast.MergeAppearances(5,
+		[]string{"Lão Chu"},
+		[]domain.CastIntro{{Name: "Lão Chu", BriefRole: "chủ quán trọ"}},
+		nil,
+	); err != nil {
+		t.Fatalf("first merge: %v", err)
+	}
+	// Truong 8 Writer sai truyen BriefRole khac (khong nen de)
+	if err := s.Cast.MergeAppearances(8,
+		[]string{"Lão Chu"},
+		[]domain.CastIntro{{Name: "Lão Chu", BriefRole: "tay sai sòng bạc"}},
+		nil,
+	); err != nil {
+		t.Fatalf("second merge: %v", err)
+	}
+
+	entries, _ := s.Cast.Load()
+	if entries[0].BriefRole != "chủ quán trọ" {
+		t.Errorf("expected BriefRole NOT overwritten, got %q", entries[0].BriefRole)
+	}
+}
+
+func TestCastRecentActive_OrdersByLastSeen(t *testing.T) {
+	s := newCastTestStore(t)
+	_ = s.Cast.MergeAppearances(3, []string{"A"}, nil, nil)
+	_ = s.Cast.MergeAppearances(10, []string{"B"}, nil, nil)
+	_ = s.Cast.MergeAppearances(7, []string{"C"}, nil, nil)
+
+	recent, err := s.Cast.RecentActive(2)
+	if err != nil {
+		t.Fatalf("RecentActive: %v", err)
+	}
+	if len(recent) != 2 {
+		t.Fatalf("expected 2, got %d", len(recent))
+	}
+	if recent[0].Name != "B" || recent[1].Name != "C" {
+		t.Errorf("expected order B, C; got %s, %s", recent[0].Name, recent[1].Name)
+	}
+}
+
+func TestCastRecentActive_SkipsPromoted(t *testing.T) {
+	s := newCastTestStore(t)
+	if err := s.Cast.Save([]domain.CastEntry{
+		{Name: "đã thăng nhân vật chính", LastSeenChapter: 20, AppearanceCount: 8, Promoted: true},
+		{Name: "nhân vật phụ tích cực", LastSeenChapter: 18, AppearanceCount: 3},
+		{Name: "nhân vật phụ khác", LastSeenChapter: 15, AppearanceCount: 2},
+	}); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	recent, err := s.Cast.RecentActive(10)
+	if err != nil {
+		t.Fatalf("RecentActive: %v", err)
+	}
+	if len(recent) != 2 {
+		t.Fatalf("expected 2 (Promoted excluded), got %d: %+v", len(recent), recent)
+	}
+	for _, e := range recent {
+		if e.Promoted {
+			t.Errorf("Promoted entry leaked into RecentActive: %+v", e)
+		}
+	}
+	if recent[0].Name != "nhân vật phụ tích cực" {
+		t.Errorf("expected first=nhân vật phụ tích cực, got %s", recent[0].Name)
+	}
+}
+
+func TestCastMergeAppearances_NoOpOnEmpty(t *testing.T) {
+	s := newCastTestStore(t)
+	if err := s.Cast.MergeAppearances(5, nil, nil, nil); err != nil {
+		t.Fatalf("MergeAppearances empty: %v", err)
+	}
+	if err := s.Cast.MergeAppearances(0, []string{"Lão Chu"}, nil, nil); err != nil {
+		t.Fatalf("MergeAppearances chapter=0: %v", err)
+	}
+	entries, _ := s.Cast.Load()
+	if len(entries) != 0 {
+		t.Errorf("expected empty ledger, got %d entries", len(entries))
+	}
+}

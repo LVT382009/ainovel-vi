@@ -1,0 +1,148 @@
+package imp
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/ainovel-vi/ainovel-cli/internal/domain"
+	"github.com/ainovel-vi/ainovel-cli/internal/store"
+	"github.com/ainovel-vi/ainovel-cli/internal/tools"
+)
+
+const validAnalyzerEnvelope = `=== SUMMARY ===
+Lâm Vãn nhận được tin tức nặc danh, tại văn khố phát hiện tất cả người mất tích đều họ Trần, và tìm thấy địa chỉ tổ thất họ Trần bên cạnh vật tế.
+
+=== CHARACTERS ===
+["Lâm Vãn","quản lý văn khố"]
+
+=== KEY_EVENTS ===
+["Lâm Vãn nhận thư nặc danh","tại văn khố phát hiện điểm chung họ Trần","tìm thấy địa chỉ tổ thất"]
+
+=== TIMELINE ===
+[
+  {"time":"chiều tối","event":"Lâm Vãn nhận thư nặc danh","characters":["Lâm Vãn"]},
+  {"time":"hôm sau","event":"thăm văn khố","characters":["Lâm Vãn","quản lý văn khố"]}
+]
+
+=== FORESHADOW ===
+[
+  {"id":"hk-chen-family","action":"plant","description":"liên hệ giữa gia tộc họ Trần và các vụ mất tích liên hoàn"}
+]
+
+=== RELATIONSHIPS ===
+[]
+
+=== STATE_CHANGES ===
+[
+  {"entity":"Lâm Vãn","field":"location","old_value":"tòa soạn","new_value":"văn khố","reason":"truy tìm manh mối"}
+]
+
+=== HOOK_TYPE ===
+mystery
+
+=== DOMINANT_STRAND ===
+quest
+`
+
+func TestParseAnalyzer_Valid(t *testing.T) {
+	got, err := parseAnalyzerOutput(validAnalyzerEnvelope)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if got.HookType != "mystery" || got.DominantStrand != "quest" {
+		t.Errorf("hook/strand: %+v", got)
+	}
+	if len(got.Characters) != 2 || len(got.KeyEvents) != 3 {
+		t.Errorf("counts: %+v", got)
+	}
+	if len(got.ForeshadowUpdates) != 1 || got.ForeshadowUpdates[0].ID != "hk-chen-family" {
+		t.Errorf("foreshadow: %+v", got.ForeshadowUpdates)
+	}
+	if len(got.TimelineEvents) != 2 {
+		t.Errorf("timeline: %+v", got.TimelineEvents)
+	}
+	if len(got.RelationshipChanges) != 0 {
+		t.Errorf("relationships should be empty: %+v", got.RelationshipChanges)
+	}
+	if len(got.StateChanges) != 1 || got.StateChanges[0].Field != "location" {
+		t.Errorf("state changes: %+v", got.StateChanges)
+	}
+}
+
+func TestParseAnalyzer_RejectsInvalidHookType(t *testing.T) {
+	bad := strings.Replace(validAnalyzerEnvelope, "mystery", "weird", 1)
+	if _, err := parseAnalyzerOutput(bad); err == nil ||
+		!strings.Contains(err.Error(), "invalid hook_type") {
+		t.Fatalf("want hook_type error, got %v", err)
+	}
+}
+
+func TestParseAnalyzer_RejectsPlantWithoutDescription(t *testing.T) {
+	bad := strings.Replace(
+		validAnalyzerEnvelope,
+		`{"id":"hk-chen-family","action":"plant","description":"liên hệ giữa gia tộc họ Trần và các vụ mất tích liên hoàn"}`,
+		`{"id":"hk-chen-family","action":"plant"}`,
+		1,
+	)
+	if _, err := parseAnalyzerOutput(bad); err == nil ||
+		!strings.Contains(err.Error(), "requires description") {
+		t.Fatalf("want plant-without-desc error, got %v", err)
+	}
+}
+
+func TestParseAnalyzer_MissingRequiredTag(t *testing.T) {
+	bad := strings.Replace(validAnalyzerEnvelope, "=== HOOK_TYPE ===\nmystery\n", "", 1)
+	if _, err := parseAnalyzerOutput(bad); err == nil ||
+		!strings.Contains(err.Error(), "missing required tags") {
+		t.Fatalf("want missing-tag error, got %v", err)
+	}
+}
+
+func TestPersistChapter_FullPipeline(t *testing.T) {
+	dir := t.TempDir()
+	st := store.NewStore(dir)
+	if err := st.Progress.Init("ch-test", 2); err != nil {
+		t.Fatal(err)
+	}
+
+	// Chuẩn bị foundation: dùng ReverseFoundation+PersistFoundation mô phỏng Phase 2 hoàn thành
+	fr := mustParse(t, validEnvelope, 2)
+	if err := PersistFoundation(context.Background(), st, domain.PlanningTierShort, fr); err != nil {
+		t.Fatal(err)
+	}
+
+	a, err := parseAnalyzerOutput(validAnalyzerEnvelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitTool := tools.NewCommitChapterTool(st)
+	body := "Lâm Vãn mở thư nặc danh, phát hiện một dòng chữ ngoệo ngoéo...\n\n（nội dung tóm tắt, >500 từ để LoadChapterContent vượt kiểm tra）"
+	body = strings.Repeat(body, 10) // Tích đủ số từ
+
+	if err := PersistChapter(context.Background(), st, commitTool, 1, "Chương đầu", body, a); err != nil {
+		t.Fatalf("PersistChapter: %v", err)
+	}
+
+	prog, _ := st.Progress.Load()
+	if len(prog.CompletedChapters) != 1 || prog.CompletedChapters[0] != 1 {
+		t.Errorf("completed chapters wrong: %+v", prog.CompletedChapters)
+	}
+
+	hooks, err := st.World.LoadForeshadowLedger()
+	if err != nil {
+		t.Fatalf("load hooks: %v", err)
+	}
+	if len(hooks) != 1 || hooks[0].ID != "hk-chen-family" {
+		t.Errorf("foreshadow not persisted: %+v", hooks)
+	}
+
+	// Gửi lại cùng chương lần hai phải lũy đẳng (commit_chapter.IsChapterCompleted ngắn mạch)
+	if err := PersistChapter(context.Background(), st, commitTool, 1, "Chương đầu", body, a); err != nil {
+		t.Errorf("re-import should be idempotent, got: %v", err)
+	}
+	prog2, _ := st.Progress.Load()
+	if len(prog2.CompletedChapters) != 1 {
+		t.Errorf("re-import duplicated completion: %+v", prog2.CompletedChapters)
+	}
+}
