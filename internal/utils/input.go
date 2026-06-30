@@ -5,8 +5,8 @@ import (
 	"unicode"
 )
 
-// CleanInputText xóa终端nhậptrong没有业务意义控制字符，保留用户可见văn bản.
-// 单行nhậpcảnh下，粘贴văn bản里换行和制表符会được归一为空格.
+// CleanInputText xóa终端nhậptrong没有业务ý nghĩa控制ký tự，保留用户可见văn bản.
+// 单行nhậpcảnh下，粘贴văn bản里xuống dòng和制表符会được归一为空格.
 func CleanInputText(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r == '\n' || r == '\r' || r == '\t' {
@@ -19,7 +19,7 @@ func CleanInputText(s string) string {
 	}, s)
 }
 
-// CleanInputLine 清洗单行人工nhập，并去掉首尾空白.
+// CleanInputLine 清洗单行nhân tạonhập，并去掉首尾空白.
 func CleanInputLine(s string) string {
 	return strings.TrimSpace(CleanInputText(s))
 }

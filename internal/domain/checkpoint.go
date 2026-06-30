@@ -5,22 +5,22 @@ import (
 	"time"
 )
 
-// ScopeKind 标识 checkpoint 作用域kiểu.
+// ScopeKind nhận dạng checkpoint vai trò域kiểu.
 type ScopeKind string
 
 const (
 	ScopeChapter ScopeKind = "chapter"
-	ScopeArc     ScopeKind = "arc"
-	ScopeVolume  ScopeKind = "volume"
-	ScopeGlobal  ScopeKind = "global"
+	ScopeArc ScopeKind = "arc"
+	ScopeVolume ScopeKind = "volume"
+	ScopeGlobal ScopeKind = "global"
 )
 
-// Scope 定位一条 checkpoint 所属创作范围.
+// Scope 定位一条 checkpoint 所属sáng tácphạm vi.
 type Scope struct {
-	Kind    ScopeKind `json:"kind"`
-	Chapter int       `json:"chapter,omitempty"`
-	Volume  int       `json:"volume,omitempty"`
-	Arc     int       `json:"arc,omitempty"`
+	Kind ScopeKind `json:"kind"`
+	Chapter int `json:"chapter,omitempty"`
+	Volume int `json:"volume,omitempty"`
+	Arc int `json:"arc,omitempty"`
 }
 
 // ChapterScope 构造一个chương级 Scope.
@@ -28,17 +28,17 @@ func ChapterScope(chapter int) Scope {
 	return Scope{Kind: ScopeChapter, Chapter: chapter}
 }
 
-// ArcScope 构造一个弧级 Scope.
+// ArcScope 构造一个chuỗi级 Scope.
 func ArcScope(volume, arc int) Scope {
 	return Scope{Kind: ScopeArc, Volume: volume, Arc: arc}
 }
 
-// VolumeScope 构造一个卷级 Scope.
+// VolumeScope 构造一个tập级 Scope.
 func VolumeScope(volume int) Scope {
 	return Scope{Kind: ScopeVolume, Volume: volume}
 }
 
-// GlobalScope 构造一个全局 Scope.
+// GlobalScope 构造一个toàn cục Scope.
 func GlobalScope() Scope {
 	return Scope{Kind: ScopeGlobal}
 }
@@ -56,7 +56,7 @@ func (s Scope) String() string {
 	}
 }
 
-// Matches 判断两个 Scope 是否相同.
+// Matches 判断两个 Scope 是否giống.
 func (s Scope) Matches(other Scope) bool {
 	if s.Kind != other.Kind {
 		return false
@@ -73,13 +73,13 @@ func (s Scope) Matches(other Scope) bool {
 	}
 }
 
-// Checkpoint ghi chép某个 step 成功hoàn thành事实.
-// 由công cụ在nguyên tửghi xuốngsau追加到 JSONL，是khôi phục和观察唯一事实来源.
+// Checkpoint ghi chép某个 step thành cônghoàn thành事实.
+// 由công cụ在nguyên tửghi xuốngsauthêm vào到 JSONL，是khôi phục和quan sát唯一事实来源.
 type Checkpoint struct {
-	Seq        int64     `json:"seq"`
-	Scope      Scope     `json:"scope"`
-	Step       string    `json:"step"`
-	Artifact   string    `json:"artifact,omitempty"`
-	Digest     string    `json:"digest,omitempty"`
+	Seq int64 `json:"seq"`
+	Scope Scope `json:"scope"`
+	Step string `json:"step"`
+	Artifact string `json:"artifact,omitempty"`
+	Digest string `json:"digest,omitempty"`
 	OccurredAt time.Time `json:"occurred_at"`
 }

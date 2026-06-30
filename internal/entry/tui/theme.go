@@ -2,23 +2,23 @@ package tui
 
 import "github.com/charmbracelet/lipgloss"
 
-// 主题色板 — 暖调书卷气
+// chủ đề色板 — 暖调书tập气
 // AdaptiveColor: Light = 亮底色值, Dark = 暗底色值
 //
-// 设计原则:Light 一档稳定không动（亮底đã调出满意效果）;Dark 一档统一比 Light
-// 提亮 ~25% lightness,略升饱和，保证暗底有足够对比度（colorDim 之trước #6b6355
-// 在 #1c1c1c 黑底上几乎không可见，分隔线/辅助文字全消失）.
+// thiết kế原则:Light 一档ổn địnhkhông动(亮底đã调出hài lònghiệu quả);Dark 一档thống nhất比 Light
+// 提亮 ~25% lightness,略升饱和，bảo đảm暗底有足够so sánh度(colorDim 之trước #6b6355
+// 在 #1c1c1c 黑底上几乎không可见，分隔线/bổ trợ文字全消失).
 //
-// colorAccent2 暗底từ #7a9e7e 改为青绿 #5fb8a3，跟 colorSuccess "健康绿"拉
+// colorAccent2 暗底từ #7a9e7e 改为青绿 #5fb8a3，跟 colorSuccess "khỏe绿"拉
 // 开 — 之trước两者完全同色，让 architect agent 色标和"高命trong"喜悦感混淆.
-// bodyTextColor 是"trong性正文"trước景策略:
-//   - 暗色终端 → NoColor，继承终端mặc địnhtrước景，避免我们硬塞 #e8e0d0 米白在用户自配
-//     暖底/冷底主题上撞色（用户实测暗底mặc định色更耐读）.
-//   - 亮色终端 → 用 colorText  Light 档（深棕 #3d3529），保留品牌暖调;
-//     亮底mặc định黑色对比度太硬，原本调过深棕在亮底视觉更柔和.
+// bodyTextColor 是"trong性nội dung chính"trước景chiến lược:
+// - 暗色终端 → NoColor，kế thừa终端mặc địnhtrước景，避免我们硬塞 #e8e0d0 米白在用户自配
+// 暖底/冷底chủ đề上撞色(用户实测暗底mặc định色更耐读).
+// - 亮色终端 → 用 colorText Light 档(深棕 #3d3529)，保留品牌暖调;
+// 亮底mặc định黑色so sánh度太硬，原本调过深棕在亮底视觉更柔和.
 //
-// AdaptiveColor 两端都phải给颜色值，没有"không có色"档，所以这里khởi động时判一次背景，
-// 之sau所有概览值/chương正文/命令mô tả等"trong性正文"统一引用 bodyTextColor.
+// AdaptiveColor hai đầu都phải给màu值，没有"không có色"档，所以这里khởi động时判一次背景，
+// 之sau所有概览值/chươngnội dung chính/lệnhmô tả等"trong性nội dung chính"thống nhấttham chiếu bodyTextColor.
 var bodyTextColor lipgloss.TerminalColor = func() lipgloss.TerminalColor {
 	if lipgloss.HasDarkBackground() {
 		return lipgloss.NoColor{}
@@ -27,63 +27,63 @@ var bodyTextColor lipgloss.TerminalColor = func() lipgloss.TerminalColor {
 }()
 
 var (
-	colorText    = lipgloss.AdaptiveColor{Light: "#3d3529", Dark: "#e8e0d0"}
-	colorDim     = lipgloss.AdaptiveColor{Light: "#8a7e6b", Dark: "#8a8175"}
-	colorMuted   = lipgloss.AdaptiveColor{Light: "#7a7060", Dark: "#b8b09c"}
-	colorAccent  = lipgloss.AdaptiveColor{Light: "#b8860b", Dark: "#e5b449"}
+	colorText = lipgloss.AdaptiveColor{Light: "#3d3529", Dark: "#e8e0d0"}
+	colorDim = lipgloss.AdaptiveColor{Light: "#8a7e6b", Dark: "#8a8175"}
+	colorMuted = lipgloss.AdaptiveColor{Light: "#7a7060", Dark: "#b8b09c"}
+	colorAccent = lipgloss.AdaptiveColor{Light: "#b8860b", Dark: "#e5b449"}
 	colorAccent2 = lipgloss.AdaptiveColor{Light: "#3d7a42", Dark: "#5fb8a3"}
 	colorRunning = lipgloss.AdaptiveColor{Light: "#6f8641", Dark: "#b5d075"}
 	colorSuccess = lipgloss.AdaptiveColor{Light: "#3d7a42", Dark: "#7ec488"}
-	colorError   = lipgloss.AdaptiveColor{Light: "#b5433a", Dark: "#e07060"}
-	colorReview  = lipgloss.AdaptiveColor{Light: "#b07530", Dark: "#e09b5a"}
+	colorError = lipgloss.AdaptiveColor{Light: "#b5433a", Dark: "#e07060"}
+	colorReview = lipgloss.AdaptiveColor{Light: "#b07530", Dark: "#e09b5a"}
 	colorContext = lipgloss.AdaptiveColor{Light: "#6b5a9e", Dark: "#a890d8"}
-	colorTool    = lipgloss.AdaptiveColor{Light: "#3a7a8a", Dark: "#7ec5d8"}
+	colorTool = lipgloss.AdaptiveColor{Light: "#3a7a8a", Dark: "#7ec5d8"}
 )
 
-// trạng thái标签颜色ánh xạ
+// trạng tháinhãnmàuánh xạ
 var statusColors = map[string]lipgloss.AdaptiveColor{
-	"READY":    colorDim,
-	"PAUSING":  colorAccent,
-	"PAUSED":   colorAccent,
-	"RUNNING":  colorRunning,
-	"REVIEW":   colorReview,
-	"REWRITE":  colorReview,
+	"READY": colorDim,
+	"PAUSING": colorAccent,
+	"PAUSED": colorAccent,
+	"RUNNING": colorRunning,
+	"REVIEW": colorReview,
+	"REWRITE": colorReview,
 	"COMPLETE": colorSuccess,
-	"ERROR":    colorError,
+	"ERROR": colorError,
 }
 
-// trạng thái展示:图标 + trong文标签.với整体暖调主题一致，避免实心色块突兀.
-// RUNNING  icon 留空，由 spinner frame 动态填充，让动态感融入trạng thái指示本身.
+// trạng thái展示:图标 + trong文nhãn.vớitổng thể暖调chủ đềnhất quán，避免实心色块突兀.
+// RUNNING icon 留空，由 spinner frame độngđệm，让động感融入trạng thái指示本身.
 var statusDisplay = map[string]struct {
-	icon  string
+	icon string
 	label string
 }{
-	"READY":    {"○", "就绪"},
-	"RUNNING":  {"", "运行trong"},
-	"REVIEW":   {"◆", "xem xét"},
-	"REWRITE":  {"◆", "返工"},
+	"READY": {"○", "sẵn sàng"},
+	"RUNNING": {"", "đang chạytrong"},
+	"REVIEW": {"◆", "xem xét"},
+	"REWRITE": {"◆", "返工"},
 	"COMPLETE": {"●", "hoàn thành"},
-	"PAUSED":   {"⏸", "tạm dừng"},
-	"PAUSING":  {"⏸", "tạm dừngtrong"},
-	"ERROR":    {"✕", "lỗi"},
+	"PAUSED": {"⏸", "tạm dừng"},
+	"PAUSING": {"⏸", "tạm dừngtrong"},
+	"ERROR": {"✕", "lỗi"},
 }
 
-// sự kiện分类颜色ánh xạ
+// sự kiệnphân loạimàuánh xạ
 var categoryColors = map[string]lipgloss.AdaptiveColor{
 	"DISPATCH": colorAccent,
-	"DONE":     colorSuccess,
-	"TOOL":     colorTool,
-	"SYSTEM":   colorAccent,
-	"USER":     colorAccent2,
-	"REVIEW":   colorReview,
-	"CHECK":    colorSuccess,
-	"ERROR":    colorError,
-	"AGENT":    colorMuted,
-	"CONTEXT":  colorContext,
-	"COMPACT":  colorContext,
+	"DONE": colorSuccess,
+	"TOOL": colorTool,
+	"SYSTEM": colorAccent,
+	"USER": colorAccent2,
+	"REVIEW": colorReview,
+	"CHECK": colorSuccess,
+	"ERROR": colorError,
+	"AGENT": colorMuted,
+	"CONTEXT": colorContext,
+	"COMPACT": colorContext,
 }
 
-// cơ bản样式
+// cơ bảnkiểu
 var (
 	baseBorder = lipgloss.RoundedBorder()
 
@@ -105,11 +105,11 @@ var (
 			Foreground(colorMuted).
 			Width(10)
 
-	// fieldValueStyle / cardContentStyle 用 bodyTextColor —— 概览区值（运行态,
-	// đãhoàn thànhchương数,字数等）,đại cương条目,nhân vật列表,chươngtóm tắt等"trong性正文内容"
-	// 在暗底跟随终端mặc địnhtrước景色（避免硬塞米白撞主题），亮底走深棕保留暖调.
-	// 语义性强元素（标题,高亮值,trạng thái,lỗi,命trong率染色等）仍走 colorAccent /
-	// colorError 等主题色.
+	// fieldValueStyle / cardContentStyle 用 bodyTextColor — — 概览区值(đang chạy态,
+	// đãhoàn thànhchương数,字数等),đại cương条目,nhân vật列表,chươngtóm tắt等"trong性nội dung chính内容"
+	// 在暗底跟随终端mặc địnhtrước景色(避免硬塞米白撞chủ đề)，亮底走深棕保留暖调.
+	// 语义性强phần tử(标题,nổi bật值,trạng thái,lỗi,命trong率染色等)仍走 colorAccent /
+	// colorError 等chủ đề色.
 	fieldValueStyle = lipgloss.NewStyle().Foreground(bodyTextColor)
 
 	highlightValueStyle = lipgloss.NewStyle().

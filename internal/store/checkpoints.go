@@ -15,24 +15,24 @@ import (
 
 const checkpointsFile = "meta/checkpoints.jsonl"
 
-// CheckpointStore 管理 step 级 checkpoint 追加với查询.
-// 磁盘格式:meta/checkpoints.jsonl，只追加;查询走内存镜像.
-// khôngbiến:cache 是 checkpoints.jsonl 镜像，由 Append/Reset 单点维护.
-// đồng thời:cache 受 io.mu 保护，写走 Lock,读走 RLock.
+// CheckpointStore quản lý checkpoint cấp step, thêm với truy vấn.
+// Định dạng đĩa: meta/checkpoints.jsonl, chỉ thêm; truy vấn qua bản sao bộ nhớ.
+// không đổi: cache là bản sao checkpoints.jsonl, do Append/Reset duy trì tại một điểm.
+// đồng thời: cache được bảo vệ bởi io.mu, ghi đi Lock, đọc đi RLock.
 type CheckpointStore struct {
-	io     *IO
+	io *IO
 	seqGen atomic.Int64
-	cache  []domain.Checkpoint
+	cache []domain.Checkpoint
 }
 
-// NewCheckpointStore tạo checkpoint lưu trữ，từ磁盘一次性tảiđã有 checkpoint 到 cache.
+// NewCheckpointStore tạo checkpoint lưu trữ, từ đĩa tải tất cả checkpoint đã có vào cache.
 func NewCheckpointStore(io *IO) *CheckpointStore {
 	cs := &CheckpointStore{io: io}
 	cs.loadFromDisk()
 	return cs
 }
 
-// loadFromDisk 一次性把磁盘 jsonl 读进 cache 并khôi phục seqGen.
+// loadFromDisk 一次性把đĩa jsonl 读进 cache 并khôi phục seqGen.
 func (cs *CheckpointStore) loadFromDisk() {
 	cs.io.mu.Lock()
 	defer cs.io.mu.Unlock()
@@ -47,8 +47,8 @@ func (cs *CheckpointStore) loadFromDisk() {
 	cs.seqGen.Store(maxSeq)
 }
 
-// Append 追加一条 checkpoint.
-// 幂等:相同 Scope + Step + Digest đã存在则跳过ghi，直接trả vềđã有ghi chép.
+// Append thêm vào一条 checkpoint.
+// 幂等:giống Scope + Step + Digest đã存在则bỏ quaghi，trực tiếptrả vềđã有ghi chép.
 func (cs *CheckpointStore) Append(scope domain.Scope, step, artifact, digest string) (*domain.Checkpoint, error) {
 	cs.io.mu.Lock()
 	defer cs.io.mu.Unlock()
@@ -62,15 +62,15 @@ func (cs *CheckpointStore) Append(scope domain.Scope, step, artifact, digest str
 		}
 	}
 
-	// seq 写成功sau才推进，避免写失败留下永久跳号.
+	// seq 写thành côngsau才推进，避免写thất bại留下vĩnh viễn跳号.
 	// đã持 io.mu 写锁，Load+Store 之间không会đượcđồng thời抢占.
 	seq := cs.seqGen.Load() + 1
 	cp := domain.Checkpoint{
-		Seq:        seq,
-		Scope:      scope,
-		Step:       step,
-		Artifact:   artifact,
-		Digest:     digest,
+		Seq: seq,
+		Scope: scope,
+		Step: step,
+		Artifact: artifact,
+		Digest: digest,
 		OccurredAt: time.Now(),
 	}
 
@@ -87,7 +87,7 @@ func (cs *CheckpointStore) Append(scope domain.Scope, step, artifact, digest str
 	return &cp, nil
 }
 
-// AppendArtifact 计算 artifact 内容指纹sau追加 checkpoint.
+// AppendArtifact 计算 artifact 内容指纹sauthêm vào checkpoint.
 func (cs *CheckpointStore) AppendArtifact(scope domain.Scope, step, artifact string) (*domain.Checkpoint, error) {
 	if artifact == "" {
 		return cs.Append(scope, step, "", "")
@@ -100,7 +100,7 @@ func (cs *CheckpointStore) AppendArtifact(scope domain.Scope, step, artifact str
 	return cs.Append(scope, step, artifact, "sha256:"+hex.EncodeToString(sum[:]))
 }
 
-// Latest trả về指定 scope 最新 checkpoint.
+// Latest trả về指定 scope mới nhất checkpoint.
 func (cs *CheckpointStore) Latest(scope domain.Scope) *domain.Checkpoint {
 	cs.io.mu.RLock()
 	defer cs.io.mu.RUnlock()
@@ -113,7 +113,7 @@ func (cs *CheckpointStore) Latest(scope domain.Scope) *domain.Checkpoint {
 	return nil
 }
 
-// LatestByStep trả về指定 scope + step 最新 checkpoint.
+// LatestByStep trả về指定 scope + step mới nhất checkpoint.
 func (cs *CheckpointStore) LatestByStep(scope domain.Scope, step string) *domain.Checkpoint {
 	cs.io.mu.RLock()
 	defer cs.io.mu.RUnlock()
@@ -126,7 +126,7 @@ func (cs *CheckpointStore) LatestByStep(scope domain.Scope, step string) *domain
 	return nil
 }
 
-// LatestGlobal trả về全局最新 checkpoint（không区分 scope）.
+// LatestGlobal trả vềtoàn cụcmới nhất checkpoint(không区分 scope).
 func (cs *CheckpointStore) LatestGlobal() *domain.Checkpoint {
 	cs.io.mu.RLock()
 	defer cs.io.mu.RUnlock()
@@ -137,7 +137,7 @@ func (cs *CheckpointStore) LatestGlobal() *domain.Checkpoint {
 	return &cp
 }
 
-// All trả về全部 checkpoint 列表副本（按 seq 递增）.
+// All trả vềtoàn bộ checkpoint 列表bản sao(按 seq tăng dần).
 func (cs *CheckpointStore) All() []domain.Checkpoint {
 	cs.io.mu.RLock()
 	defer cs.io.mu.RUnlock()
@@ -149,8 +149,8 @@ func (cs *CheckpointStore) All() []domain.Checkpoint {
 	return out
 }
 
-// Reset 清空 checkpoint tệpvới cache.仅在新建小说时使用.
-// 先删tệp再清内存:xóa失败时保留 cache với seqGen，避免内存với磁盘trạng thái错位.
+// Reset xóa sạch checkpoint tệpvới cache.仅在新建tiểu thuyết时使用.
+// 先删tệp再清bộ nhớ:xóathất bại时保留 cache với seqGen，避免bộ nhớvớiđĩatrạng thái错位.
 func (cs *CheckpointStore) Reset() error {
 	cs.io.mu.Lock()
 	defer cs.io.mu.Unlock()
@@ -162,7 +162,7 @@ func (cs *CheckpointStore) Reset() error {
 	return nil
 }
 
-// readCheckpointsFile 解析 jsonl;跳过格式lỗi行以容忍尾部截断.
+// readCheckpointsFile phân tích jsonl;bỏ quađịnh dạnglỗi行以容忍尾部截断.
 func readCheckpointsFile(path string) []domain.Checkpoint {
 	f, err := os.Open(path)
 	if err != nil {

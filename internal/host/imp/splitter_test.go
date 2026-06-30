@@ -11,15 +11,15 @@ import (
 
 func TestSplitText_Chinese(t *testing.T) {
 	src := `第一章 初见
-张三走进客栈，要了一壶酒。
+张三走进客栈，要了一壶酒.
 
-李四从角落抬起头。
+李四从角落抬起头.
 
 第二章 离别
-天亮时张三起身告辞。
+天亮时张三起身告辞.
 
-第三章：决战
-雪夜，二人相对。`
+第三章:决战
+雪夜，二人相对.`
 
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 3 {
@@ -42,10 +42,10 @@ func TestSplitText_Chinese(t *testing.T) {
 
 func TestSplitText_ChineseWithMarkdownPrefix(t *testing.T) {
 	src := `# 第1章 起航
-正文一。
+nội dung chính一.
 
 ## 第二回 风浪
-正文二。`
+nội dung chính二.`
 
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
@@ -82,11 +82,11 @@ A blade fell.`
 }
 
 func TestSplitText_Volume(t *testing.T) {
-	src := `第一卷 风起
-卷一正文。
+	src := `第一tập 风起
+tập一nội dung chính.
 
-卷二 云涌
-卷二正文。`
+tập二 云涌
+tập二nội dung chính.`
 
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
@@ -99,22 +99,22 @@ func TestSplitText_Volume(t *testing.T) {
 
 func TestSplitText_SpecialUnits(t *testing.T) {
 	src := `楔子
-古老的传说。
+古老的传说.
 
 第一章 启程
-踏上旅途。
+踏上旅途.
 
-尾声：归乡
-多年以后。
+hồi kết:归乡
+多年以后.
 
-番外
-番外正文。`
+phần phụ
+phần phụnội dung chính.`
 
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 4 {
 		t.Fatalf("want 4, got %d", len(got))
 	}
-	wantTitles := []string{"楔子", "启程", "归乡", "番外"}
+	wantTitles := []string{"楔子", "启程", "归乡", "phần phụ"}
 	for i, w := range wantTitles {
 		if got[i].Title != w {
 			t.Errorf("unit %d title: got %q want %q", i+1, got[i].Title, w)
@@ -143,10 +143,10 @@ Years later.`
 
 func TestSplitText_NoTitle_FallsBack(t *testing.T) {
 	src := `第一章
-没有空格的标题，正文紧跟。
+没有空格的标题，nội dung chính紧跟.
 
 第二章
-第二段正文。`
+第二đoạnnội dung chính.`
 
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
@@ -158,8 +158,8 @@ func TestSplitText_NoTitle_FallsBack(t *testing.T) {
 }
 
 func TestSplitText_NoMatches(t *testing.T) {
-	src := `这是一段没有任何章节标题的文本。
-全部按一段处理。`
+	src := `这是一đoạn没有任何chương标题的văn bản.
+toàn bộ按一đoạnxử lý.`
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 0 {
 		t.Errorf("want empty, got %d", len(got))
@@ -168,12 +168,12 @@ func TestSplitText_NoMatches(t *testing.T) {
 
 func TestSplitText_EmptyChapterSkipped(t *testing.T) {
 	src := `第一章 标题
-正文。
+nội dung chính.
 
 第二章 空章
 
 第三章 末章
-末章正文。`
+末章nội dung chính.`
 
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
@@ -205,7 +205,7 @@ END OF EBOOK`
 }
 
 func TestSplitText_FullWidthSpace(t *testing.T) {
-	src := "第一章　风起\n北风卷地.\n\n第2章　\n云动.\n"
+	src := "第一章　风起\n北风tập地.\n\n第2章　\n云动.\n"
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
 		t.Fatalf("want 2, got %d", len(got))
@@ -219,7 +219,7 @@ func TestSplitText_FullWidthSpace(t *testing.T) {
 }
 
 func TestSplitText_BodyPrefix(t *testing.T) {
-	src := "正文 第一章 风起\n北风.\n\n正文　第二章　云涌\n乌云.\n"
+	src := "nội dung chính 第一章 风起\n北风.\n\nnội dung chính　第二章　云涌\n乌云.\n"
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
 		t.Fatalf("want 2, got %d", len(got))
@@ -232,7 +232,7 @@ func TestSplitText_BodyPrefix(t *testing.T) {
 func TestSplitFile_ReadsAndSplits(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "novel.txt")
-	src := "第一章 起\n正文 A\n\n第二章 终\n正文 B\n"
+	src := "第一章 起\nnội dung chính A\n\n第二章 终\nnội dung chính B\n"
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestSplitFile_ReadsAndSplits(t *testing.T) {
 func TestSplitFile_EmptyError(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "empty.txt")
-	if err := os.WriteFile(path, []byte("   \n  \n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(" \n \n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, err := SplitFile(path)
@@ -258,7 +258,7 @@ func TestSplitFile_EmptyError(t *testing.T) {
 }
 
 func TestSplitFile_GBKEncoded(t *testing.T) {
-	src := "第一章 起\n正文 A\n\n第二章 终\n正文 B\n"
+	src := "第一章 起\nnội dung chính A\n\n第二章 终\nnội dung chính B\n"
 	data, err := simplifiedchinese.GB18030.NewEncoder().Bytes([]byte(src))
 	if err != nil {
 		t.Fatal(err)
@@ -283,7 +283,7 @@ func TestSplitFile_GBKEncoded(t *testing.T) {
 func TestSplitFile_UTF8BOM(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "bom.txt")
-	src := "\uFEFF第一章 起\n正文 A\n"
+	src := "\uFEFF第一章 起\nnội dung chính A\n"
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -298,25 +298,25 @@ func TestSplitFile_UTF8BOM(t *testing.T) {
 
 func TestSplitText_SectionAndAct(t *testing.T) {
 	src := `第一节 开端
-正文一。
+nội dung chính一.
 
-第二幕 高潮
-正文二。`
+第二幕 cao trào
+nội dung chính二.`
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
 		t.Fatalf("want 2, got %d", len(got))
 	}
-	if got[0].Title != "开端" || got[1].Title != "高潮" {
+	if got[0].Title != "开端" || got[1].Title != "cao trào" {
 		t.Errorf("titles: %+v", got)
 	}
 }
 
 func TestSplitText_UppercaseNumbers(t *testing.T) {
 	src := `第壹章 起
-正文一。
+nội dung chính一.
 
 第贰拾章 终
-正文二。`
+nội dung chính二.`
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 2 {
 		t.Fatalf("want 2, got %d", len(got))
@@ -327,14 +327,14 @@ func TestSplitText_UppercaseNumbers(t *testing.T) {
 }
 
 func TestSplitText_BracketWrapped(t *testing.T) {
-	src := `【第一章 风起】
-正文一。
+	src := `[第一章 风起]
+nội dung chính一.
 
 〖第二章 云涌〗
-正文二。
+nội dung chính二.
 
-【楔子】
-楔子正文。`
+[楔子]
+楔子nội dung chính.`
 	got := splitText(src, defaultChapterRegex)
 	if len(got) != 3 {
 		t.Fatalf("want 3, got %d", len(got))

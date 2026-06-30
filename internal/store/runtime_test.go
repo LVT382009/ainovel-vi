@@ -11,17 +11,17 @@ func TestRuntimeStoreAppendQueueAssignsSeq(t *testing.T) {
 	store := NewStore(dir)
 
 	first, err := store.Runtime.AppendQueue(domain.RuntimeQueueItem{
-		Kind:     domain.RuntimeQueueUIEvent,
+		Kind: domain.RuntimeQueueUIEvent,
 		Priority: domain.RuntimePriorityBackground,
-		Summary:  "first",
+		Summary: "first",
 	})
 	if err != nil {
 		t.Fatalf("AppendQueue first: %v", err)
 	}
 	second, err := store.Runtime.AppendQueue(domain.RuntimeQueueItem{
-		Kind:     domain.RuntimeQueueControl,
+		Kind: domain.RuntimeQueueControl,
 		Priority: domain.RuntimePriorityControl,
-		Summary:  "second",
+		Summary: "second",
 	})
 	if err != nil {
 		t.Fatalf("AppendQueue second: %v", err)
@@ -47,17 +47,17 @@ func TestRuntimeStoreAppendTaskLog(t *testing.T) {
 	store := NewStore(dir)
 
 	if err := store.Runtime.AppendTaskLog("task-1", domain.RuntimeTaskLogEntry{
-		Agent:   "writer",
-		Event:   "stream",
+		Agent: "writer",
+		Event: "stream",
 		Summary: "bắt đầu落稿",
 	}); err != nil {
 		t.Fatalf("AppendTaskLog 1: %v", err)
 	}
 	if err := store.Runtime.AppendTaskLog("task-1", domain.RuntimeTaskLogEntry{
-		Agent:   "writer",
-		Event:   "tool",
-		Tool:    "draft_chapter",
-		Summary: "正文xuấthoàn thành",
+		Agent: "writer",
+		Event: "tool",
+		Tool: "draft_chapter",
+		Summary: "nội dung chínhxuấthoàn thành",
 	}); err != nil {
 		t.Fatalf("AppendTaskLog 2: %v", err)
 	}
@@ -80,9 +80,9 @@ func TestRuntimeStoreLoadQueueAfter(t *testing.T) {
 
 	for _, summary := range []string{"one", "two", "three"} {
 		if _, err := store.Runtime.AppendQueue(domain.RuntimeQueueItem{
-			Kind:     domain.RuntimeQueueUIEvent,
+			Kind: domain.RuntimeQueueUIEvent,
 			Priority: domain.RuntimePriorityBackground,
-			Summary:  summary,
+			Summary: summary,
 		}); err != nil {
 			t.Fatalf("AppendQueue %s: %v", summary, err)
 		}
@@ -105,12 +105,12 @@ func TestRuntimeStoreReset(t *testing.T) {
 	store := NewStore(dir)
 
 	_, _ = store.Runtime.AppendQueue(domain.RuntimeQueueItem{
-		Kind:     domain.RuntimeQueueUIEvent,
+		Kind: domain.RuntimeQueueUIEvent,
 		Priority: domain.RuntimePriorityBackground,
-		Summary:  "queued",
+		Summary: "queued",
 	})
 	_ = store.Runtime.AppendTaskLog("task-1", domain.RuntimeTaskLogEntry{
-		Event:   "stream_delta",
+		Event: "stream_delta",
 		Summary: "delta",
 	})
 

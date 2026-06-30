@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// ChronicLowDimension 检测某评审维度跨多章持续低分.
+// ChronicLowDimension phát hiện một chiều đánh giá liên tục điểm thấp qua nhiều chương.
 func ChronicLowDimension(snap *Snapshot) []Finding {
 	if len(snap.Reviews) < 2 {
 		return nil
@@ -33,21 +33,21 @@ func ChronicLowDimension(snap *Snapshot) []Finding {
 			continue
 		}
 		findings = append(findings, Finding{
-			Rule:       "ChronicLowDimension",
-			Category:   CatQuality,
-			Severity:   SevWarning,
+			Rule: "ChronicLowDimension",
+			Category: CatQuality,
+			Severity: SevWarning,
 			Confidence: ConfMedium,
-			AutoLevel:  AutoNone,
-			Target:     "prompt.writer",
-			Title:      fmt.Sprintf("维度 [%s] 持续低分 (均值 %.0f)", name, avg),
-			Evidence:   fmt.Sprintf("共 %d 次评审，均分 %.1f", count, avg),
-			Suggestion: fmt.Sprintf("kiểm tra Writer prompt trong关于 %s 指引是否清晰，或 Editor prompt  %s 评分标准是否合理.", name, name),
+			AutoLevel: AutoNone,
+			Target: "prompt.writer",
+			Title: fmt.Sprintf("Chiều [%s] liên tục điểm thấp (trung bình %.0f)", name, avg),
+			Evidence: fmt.Sprintf("Tổng %d lần đánh giá, điểm trung bình %.1f", count, avg),
+			Suggestion: fmt.Sprintf("kiểm tra Writer prompt về hướng dẫn %s có rõ ràng không, hoặc Editor prompt tiêu chuẩn chấm điểm %s có hợp lý không.", name, name),
 		})
 	}
 	return findings
 }
 
-// ContractMissPattern 检测合同履约率过低.
+// ContractMissPattern phát hiện tỷ lệ hoàn thành hợp đồng quá thấp.
 func ContractMissPattern(snap *Snapshot) []Finding {
 	if len(snap.Reviews) == 0 {
 		return nil
@@ -70,19 +70,19 @@ func ContractMissPattern(snap *Snapshot) []Finding {
 		return nil
 	}
 	return []Finding{{
-		Rule:       "ContractMissPattern",
-		Category:   CatQuality,
-		Severity:   SevWarning,
+		Rule: "ContractMissPattern",
+		Category: CatQuality,
+		Severity: SevWarning,
 		Confidence: ConfMedium,
-		AutoLevel:  AutoNone,
-		Target:     "prompt.writer",
-		Title:      fmt.Sprintf("合同履约率低 (%.0f%% chưa达成)", rate*100),
-		Evidence:   fmt.Sprintf("chưa达成: [%s]，共 %d/%d", strings.Join(missedChapters, ", "), missed, total),
-		Suggestion: "Writer 可能chưa读 contract，或 contract required_beats 过于激进.kiểm tra plan_chapter 和 writer.md 配合.",
+		AutoLevel: AutoNone,
+		Target: "prompt.writer",
+		Title: fmt.Sprintf("Tỷ lệ hoàn thành hợp đồng thấp (%.0f%% chưa đạt)", rate*100),
+		Evidence: fmt.Sprintf("Chưa đạt: [%s], tổng %d/%d", strings.Join(missedChapters, ", "), missed, total),
+		Suggestion: "Writer có thể chưa đọc contract, hoặc contract required_beats quá mức. kiểm tra plan_chapter và writer.md phối hợp.",
 	}}
 }
 
-// HookWeakChain 检测chương hook 评分连续偏弱.
+// HookWeakChain phát hiện điểm hook chương liên tục yếu.
 func HookWeakChain(snap *Snapshot) []Finding {
 	if len(snap.Reviews) < ThresholdHookWeakChain {
 		return nil
@@ -116,19 +116,19 @@ func HookWeakChain(snap *Snapshot) []Finding {
 		}
 	}
 	return []Finding{{
-		Rule:       "HookWeakChain",
-		Category:   CatQuality,
-		Severity:   SevWarning,
+		Rule: "HookWeakChain",
+		Category: CatQuality,
+		Severity: SevWarning,
 		Confidence: ConfMedium,
-		AutoLevel:  AutoNone,
-		Target:     "prompt.writer",
-		Title:      fmt.Sprintf("章末钩子连续偏弱（连续 %d 章）", len(weakChain)),
-		Evidence:   strings.Join(parts, ", "),
-		Suggestion: "kiểm tra writer.md trong hook_goal thực thi是否清晰，必要时在 plan_chapter trong明确本章追读欲望，并校准 Editor 对 hook 举证标准.",
+		AutoLevel: AutoNone,
+		Target: "prompt.writer",
+		Title: fmt.Sprintf("Hook cuối chương liên tục yếu (liên tiếp %d chương)", len(weakChain)),
+		Evidence: strings.Join(parts, ", "),
+		Suggestion: "kiểm tra writer.md trong hook_goal thực thi có rõ ràng không,必要时 trong plan_chapter xác định rõ mong muốn truy đọc của chương, và hiệu chuẩn Editor tiêu chuẩn chứng cứ cho hook.",
 	}}
 }
 
-// PayoffMissPattern 检测带 payoff_points chương长期chưa兑现.
+// PayoffMissPattern phát hiện chương có payoff_points nhưng dài hạn chưa thực hiện.
 func PayoffMissPattern(snap *Snapshot) []Finding {
 	var total, missed int
 	var details []string
@@ -155,19 +155,19 @@ func PayoffMissPattern(snap *Snapshot) []Finding {
 	}
 	sort.Strings(details)
 	return []Finding{{
-		Rule:       "PayoffMissPattern",
-		Category:   CatQuality,
-		Severity:   SevWarning,
+		Rule: "PayoffMissPattern",
+		Category: CatQuality,
+		Severity: SevWarning,
 		Confidence: ConfMedium,
-		AutoLevel:  AutoNone,
-		Target:     "prompt.writer",
-		Title:      fmt.Sprintf("爽点/情节点兑现率偏低 (%.0f%% chưa达成)", rate*100),
-		Evidence:   fmt.Sprintf("chưa兑现chương: [%s]，共 %d/%d", strings.Join(details, ", "), missed, total),
-		Suggestion: "kiểm tra plan_chapter  payoff_points 是否过多或过空，确保 Writer 在正文里明确兑现，而không是只做铺垫.",
+		AutoLevel: AutoNone,
+		Target: "prompt.writer",
+		Title: fmt.Sprintf("爽点/情nút兑现率偏低 (%.0f%% chưa达成)", rate*100),
+		Evidence: fmt.Sprintf("chưa兑现chương: [%s]，共 %d/%d", strings.Join(details, ", "), missed, total),
+		Suggestion: "kiểm tra plan_chapter payoff_points 是否过多或过空，确保 Writer 在nội dung chính里minh bạch兑现，而không是只做tiền đề.",
 	}}
 }
 
-// ExcessiveRewrites 检测改写率过高.
+// ExcessiveRewrites phát hiệnviết lại率过高.
 func ExcessiveRewrites(snap *Snapshot) []Finding {
 	if len(snap.Reviews) < 2 {
 		return nil
@@ -188,19 +188,19 @@ func ExcessiveRewrites(snap *Snapshot) []Finding {
 		return nil
 	}
 	return []Finding{{
-		Rule:       "ExcessiveRewrites",
-		Category:   CatQuality,
-		Severity:   SevWarning,
+		Rule: "ExcessiveRewrites",
+		Category: CatQuality,
+		Severity: SevWarning,
 		Confidence: ConfMedium,
-		AutoLevel:  AutoNone,
-		Target:     "prompt.editor",
-		Title:      fmt.Sprintf("改写率过高 (%d/%d = %.0f%%)", rewrites, total, rate*100),
-		Evidence:   fmt.Sprintf("共 %d 次评审，%d 次 rewrite", total, rewrites),
-		Suggestion: "Writer 持续产出低于 Editor 阈值内容.kiểm tra Writer prompt 质量标准是否với Editor 评审标准对齐.",
+		AutoLevel: AutoNone,
+		Target: "prompt.editor",
+		Title: fmt.Sprintf("viết lại率过高 (%d/%d = %.0f%%)", rewrites, total, rate*100),
+		Evidence: fmt.Sprintf("共 %d 次评审，%d 次 rewrite", total, rewrites),
+		Suggestion: "Writer liên tụcsản phẩm低于 Editor ngưỡng内容.kiểm tra Writer prompt chất lượngchuẩn mực是否với Editor 评审chuẩn mựccăn.",
 	}}
 }
 
-// WordCountAnomaly 检测chương字数异常.
+// WordCountAnomaly phát hiệnchương字数bất thường.
 func WordCountAnomaly(snap *Snapshot) []Finding {
 	if snap.Progress == nil || len(snap.Progress.ChapterWordCounts) < 3 {
 		return nil
@@ -229,15 +229,15 @@ func WordCountAnomaly(snap *Snapshot) []Finding {
 		return nil
 	}
 	return []Finding{{
-		Rule:       "WordCountAnomaly",
-		Category:   CatQuality,
-		Severity:   SevInfo,
+		Rule: "WordCountAnomaly",
+		Category: CatQuality,
+		Severity: SevInfo,
 		Confidence: ConfLow,
-		AutoLevel:  AutoNone,
-		Target:     "context.window",
-		Title:      fmt.Sprintf("chương字数异常 (均值 %d 字)", int(math.Round(avg))),
-		Evidence:   strings.Join(anomalies, "; "),
-		Suggestion: "极短chương可能是xuất截断（token 限制），极长chương可能消耗过多上下文窗口.kiểm tramodel max_tokens cấu hình.",
+		AutoLevel: AutoNone,
+		Target: "context.window",
+		Title: fmt.Sprintf("chương字数bất thường (均值 %d 字)", int(math.Round(avg))),
+		Evidence: strings.Join(anomalies, "; "),
+		Suggestion: "极短chương可能是xuất截断(token hạn chế)，极长chương可能tiêu thụ过多ngữ cảnh窗口.kiểm tramodel max_tokens cấu hình.",
 	}}
 }
 

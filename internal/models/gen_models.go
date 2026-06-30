@@ -1,6 +1,6 @@
 //go:build ignore
 
-// gen_models.go từ OpenRouter API 拉全量model，生成编译期基线 models_generated.go.
+// gen_models.go từ OpenRouter API 拉toàn bộmodel，tạobiên dịch期基线 models_generated.go.
 // 用法: go generate ./internal/models/...
 package main
 
@@ -19,26 +19,26 @@ import (
 
 const (
 	openRouterURL = "https://openrouter.ai/api/v1/models"
-	// maxModelAgeDays 决定基线trong保留多老model.超过这个年龄视作đã过时（GPT-3.5,
-	// 原版 GPT-4,Llama 2,Mistral 7b 等），直接剔除以减小二进制体积和查询噪声.
-	// 同 pricing.go 运行期lọc保持一致.
+	// maxModelAgeDays 决定基线trong保留多老model.超过这个年龄视作đã过时(GPT-3.5,
+	// 原版 GPT-4,Llama 2,Mistral 7b 等)，trực tiếp剔除以减小二进制体积和查询噪声.
+	// 同 pricing.go đang chạy期lọc保持nhất quán.
 	maxModelAgeDays = 730
 )
 
-// với pricing.go 保持一致.
+// với pricing.go 保持nhất quán.
 var providerMap = map[string]string{
-	"anthropic":  "anthropic",
-	"openai":     "openai",
-	"google":     "gemini",
-	"deepseek":   "deepseek",
-	"qwen":       "qwen",
-	"x-ai":       "grok",
-	"z-ai":       "glm",
+	"anthropic": "anthropic",
+	"openai": "openai",
+	"google": "gemini",
+	"deepseek": "deepseek",
+	"qwen": "qwen",
+	"x-ai": "grok",
+	"z-ai": "glm",
 	"meta-llama": "meta-llama",
-	"mistralai":  "mistral",
+	"mistralai": "mistral",
 	"moonshotai": "moonshot",
-	"xiaomi":     "mimo",
-	"minimax":    "minimax",
+	"xiaomi": "mimo",
+	"minimax": "minimax",
 }
 
 type apiResponse struct {
@@ -46,18 +46,18 @@ type apiResponse struct {
 }
 
 type apiModel struct {
-	ID            string       `json:"id"`
-	Name          string       `json:"name"`
-	ContextLength int          `json:"context_length"`
-	Created       int64        `json:"created"`
-	Pricing       *apiPricing  `json:"pricing"`
-	TopProvider   *apiProvider `json:"top_provider"`
+	ID string `json:"id"`
+	Name string `json:"name"`
+	ContextLength int `json:"context_length"`
+	Created int64 `json:"created"`
+	Pricing *apiPricing `json:"pricing"`
+	TopProvider *apiProvider `json:"top_provider"`
 }
 
 type apiPricing struct {
-	Prompt          string `json:"prompt"`
-	Completion      string `json:"completion"`
-	InputCacheRead  string `json:"input_cache_read"`
+	Prompt string `json:"prompt"`
+	Completion string `json:"completion"`
+	InputCacheRead string `json:"input_cache_read"`
 	InputCacheWrite string `json:"input_cache_write"`
 }
 
@@ -66,14 +66,14 @@ type apiProvider struct {
 }
 
 type entry struct {
-	Provider            string
-	ID                  string
-	Name                string
-	ContextWindow       int
-	MaxTokens           int
-	InputCostPer1M      float64
-	OutputCostPer1M     float64
-	CacheReadCostPer1M  float64
+	Provider string
+	ID string
+	Name string
+	ContextWindow int
+	MaxTokens int
+	InputCostPer1M float64
+	OutputCostPer1M float64
+	CacheReadCostPer1M float64
 	CacheWriteCostPer1M float64
 }
 
@@ -130,9 +130,9 @@ func convert(m apiModel) (entry, bool) {
 	}
 
 	e := entry{
-		Provider:      prov,
-		ID:            modelID,
-		Name:          cleanName(m.Name),
+		Provider: prov,
+		ID: modelID,
+		Name: cleanName(m.Name),
 		ContextWindow: m.ContextLength,
 	}
 	if m.TopProvider != nil {
@@ -147,8 +147,8 @@ func convert(m apiModel) (entry, bool) {
 	return e, true
 }
 
-// isTooOld 判断 created 时间戳是否超过 maxModelAgeDays.
-// 0 或负值视为dữ liệu缺失，按"老model"xử lý直接剔除.
+// isTooOld 判断 created dấu thời gian是否超过 maxModelAgeDays.
+// 0 或负值视为dữ liệumất，按"老model"xử lýtrực tiếp剔除.
 func isTooOld(created int64) bool {
 	if created <= 0 {
 		return true

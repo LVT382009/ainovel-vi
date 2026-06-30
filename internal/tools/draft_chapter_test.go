@@ -35,7 +35,7 @@ func TestDraftChapterRejectsUnfinishedPendingRewrite(t *testing.T) {
 	args, err := json.Marshal(map[string]any{
 		"chapter": 65,
 		"content": "lỗighichưa来chương.",
-		"mode":    "write",
+		"mode": "write",
 	})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
@@ -60,17 +60,17 @@ func TestDraftChapterRejectsUnexpandedLayeredChapter(t *testing.T) {
 	}
 	if err := s.Outline.SaveLayeredOutline([]domain.VolumeOutline{{
 		Index: 1,
-		Title: "第一卷",
+		Title: "第一tập",
 		Arcs: []domain.ArcOutline{{
 			Index: 1,
-			Title: "第一弧",
+			Title: "第一chuỗi",
 			Chapters: []domain.OutlineEntry{
 				{Chapter: 1, Title: "一"},
 				{Chapter: 2, Title: "二"},
 			},
 		}, {
-			Index:             2,
-			Title:             "第二弧",
+			Index: 2,
+			Title: "第二chuỗi",
 			EstimatedChapters: 3,
 		}},
 	}}); err != nil {
@@ -86,8 +86,8 @@ func TestDraftChapterRejectsUnexpandedLayeredChapter(t *testing.T) {
 	tool := NewDraftChapterTool(s)
 	args, err := json.Marshal(map[string]any{
 		"chapter": 3,
-		"content": "越界正文.",
-		"mode":    "write",
+		"content": "vượt biênnội dung chính.",
+		"mode": "write",
 	})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)

@@ -12,12 +12,12 @@ import (
 
 type askUserRequest struct {
 	questions []tools.Question
-	resultCh  chan askUserResult
+	resultCh chan askUserResult
 }
 
 type askUserResult struct {
 	resp *tools.AskUserResponse
-	err  error
+	err error
 }
 
 type askUserBridge struct {
@@ -33,7 +33,7 @@ func newAskUserBridge() *askUserBridge {
 func (b *askUserBridge) handler(ctx context.Context, questions []tools.Question) (*tools.AskUserResponse, error) {
 	req := askUserRequest{
 		questions: questions,
-		resultCh:  make(chan askUserResult, 1),
+		resultCh: make(chan askUserResult, 1),
 	}
 	select {
 	case b.requests <- req:
@@ -50,22 +50,22 @@ func (b *askUserBridge) handler(ctx context.Context, questions []tools.Question)
 }
 
 type askUserState struct {
-	request  askUserRequest
-	index    int
-	cursor   int
-	typing   bool
-	input    string
+	request askUserRequest
+	index int
+	cursor int
+	typing bool
+	input string
 	selected map[int]bool
-	answers  map[string]string
-	notes    map[string]string
+	answers map[string]string
+	notes map[string]string
 }
 
 func newAskUserState(req askUserRequest) *askUserState {
 	return &askUserState{
-		request:  req,
+		request: req,
 		selected: make(map[int]bool),
-		answers:  make(map[string]string),
-		notes:    make(map[string]string),
+		answers: make(map[string]string),
+		notes: make(map[string]string),
 	}
 }
 
@@ -82,7 +82,7 @@ func (s *askUserState) choiceLabel(idx int) string {
 	if idx < len(q.Options) {
 		return q.Options[idx].Label
 	}
-	return "自由nhập"
+	return "tự donhập"
 }
 
 func (s *askUserState) choiceDescription(idx int) string {
@@ -171,7 +171,7 @@ func (s *askUserState) submit() {
 	s.request.resultCh <- askUserResult{
 		resp: &tools.AskUserResponse{
 			Answers: s.answers,
-			Notes:   s.notes,
+			Notes: s.notes,
 		},
 	}
 }
@@ -207,7 +207,7 @@ func renderAskUserModal(width, height int, state *askUserState) string {
 	b.WriteString("\n\n")
 
 	for idx := 0; idx < state.optionCount(); idx++ {
-		prefix := "  "
+		prefix := " "
 		if state.cursor == idx {
 			prefix = lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Render("› ")
 		}
@@ -221,7 +221,7 @@ func renderAskUserModal(width, height int, state *askUserState) string {
 		}
 		b.WriteString(prefix + cardContentStyle.Render(label))
 		b.WriteString("\n")
-		b.WriteString("  " + lipgloss.NewStyle().Foreground(colorDim).Render(state.choiceDescription(idx)))
+		b.WriteString(" " + lipgloss.NewStyle().Foreground(colorDim).Render(state.choiceDescription(idx)))
 		b.WriteString("\n")
 	}
 
@@ -242,12 +242,12 @@ func renderAskUserModal(width, height int, state *askUserState) string {
 		b.WriteString("\n")
 	}
 
-	hint := "↑↓ 选择 · Enter 确认 · Esc đóng"
+	hint := "↑↓ chọn lọc · Enter đồng ý · Esc đóng"
 	if q.MultiSelect {
-		hint = "↑↓ 选择 · Space 勾选 · Enter nộp · Esc đóng"
+		hint = "↑↓ chọn lọc · Space 勾选 · Enter nộp · Esc đóng"
 	}
 	if state.typing {
-		hint = "nhập补充内容 · Enter 确认 · Esc trả về选项"
+		hint = "nhập补充内容 · Enter đồng ý · Esc trả vềtùy chọn"
 	}
 	b.WriteString("\n")
 	b.WriteString(lipgloss.NewStyle().Foreground(colorDim).Render(hint))

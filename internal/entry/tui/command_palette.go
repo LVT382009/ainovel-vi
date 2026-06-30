@@ -9,9 +9,9 @@ import (
 )
 
 type commandPaletteItem struct {
-	Name        string
-	Aliases     []string
-	Usage       string
+	Name string
+	Aliases []string
+	Usage string
 	Description string
 	AutoExecute bool
 }
@@ -150,7 +150,7 @@ func renderCommandPalette(width int, items []commandPaletteItem, cursor int) str
 	var body []string
 	selectedIdx := cursor - start
 	for i, item := range visible {
-		prefix := "  "
+		prefix := " "
 		nameRenderer := nameStyle
 		descRenderer := descStyle
 		if i == selectedIdx {
@@ -160,8 +160,8 @@ func renderCommandPalette(width int, items []commandPaletteItem, cursor int) str
 		}
 
 		name := nameRenderer.Render(item.Name)
-		// truncateWidth 按视觉宽度截断（trong文字符算 2 列）;用 truncate 会按 rune 数算，
-		// trong文cảnh实际宽度 = 期望 2 倍，导致弹窗溢出.
+		// truncateWidth 按视觉chiều rộng截断(trong文ký tự算 2 列);用 truncate 会按 rune 数算，
+		// trong文cảnh实际chiều rộng = 期望 2 倍，导致弹窗tràn.
 		desc := truncateWidth(item.Description, max(12, contentW-18))
 		descText := descRenderer.Render(desc)
 		line := prefix + name
@@ -175,16 +175,16 @@ func renderCommandPalette(width int, items []commandPaletteItem, cursor int) str
 	if selectedIdx < 0 || selectedIdx >= len(visible) {
 		selectedIdx = 0
 	}
-	hint := mutedStyle.Render("↑↓ 选择 · Tab/Enter 接受 · Esc đóng")
+	hint := mutedStyle.Render("↑↓ chọn lọc · Tab/Enter 接受 · Esc đóng")
 	usage := "Usage: " + visible[selectedIdx].Usage
 	if remaining > 0 {
-		usage = usage + " · 还有 " + strconv.Itoa(remaining) + " 个命令"
+		usage = usage + " · 还有 " + strconv.Itoa(remaining) + " 个lệnh"
 	}
 	usageLine := mutedStyle.Render(truncateWidth(usage, contentW))
 	body = append(body, usageLine+strings.Repeat(" ", max(0, contentW-lipgloss.Width(usageLine))))
 	body = append(body, hint+strings.Repeat(" ", max(0, contentW-lipgloss.Width(hint))))
 
-	return renderPaddedModalFrame(boxW, len(body)+2, "命令", "", body)
+	return renderPaddedModalFrame(boxW, len(body)+2, "lệnh", "", body)
 }
 
 func commandPaletteWindow(total, cursor, limit int) (start, end int) {

@@ -14,12 +14,12 @@ import (
 	"github.com/voocel/ainovel-cli/internal/utils"
 )
 
-// renderTopBar 渲染顶部trạng thái栏.
-// 左侧:provider/model，trong间:书名，右侧:trạng thái胶囊.
+// renderTopBar hiển thị thanh trạng thái phía trên.
+// Trái: provider/model, giữa: tên sách, phải: viên capsul trạng thái.
 func renderTopBar(snap host.UISnapshot, width int, spinnerFrame, version string) string {
 	novelName := snap.NovelName
 	if novelName == "" {
-		novelName = "chưa定书名"
+		novelName = "chưa đặt tên sách"
 	}
 
 	var infoParts []string
@@ -104,9 +104,9 @@ func renderTopBar(snap host.UISnapshot, width int, spinnerFrame, version string)
 		Render(content)
 }
 
-// renderStatePanel 把trạng thái侧栏内容(đã在 stateVP trong)包进左侧带右边框盒子.
-// với renderDetailPanel 对称:内容由 renderStateContent 生成并喂进 viewport，这里只负责框.
-// MaxHeight 钳高，防止窗口缩小时溢出比右栏高（见 panels_test.go 高度契约）.
+// renderStatePanel bọc nội dung thanh bên trạng thái (đã trong stateVP) vào hộp bên trái có viền phải.
+// Đối xứng với renderDetailPanel: nội dung do renderStateContent tạo và đưa vào viewport, ở đây chỉ phụ trách khung.
+// MaxHeight kẹp chiều cao, ngăn tràn khi cửa sổ thu nhỏ cao hơn cột phải (xem panels_test.go hợp đồng chiều cao).
 func renderStatePanel(vp viewport.Model, width, height int, focused bool) string {
 	borderColor := colorDim
 	if focused {
@@ -122,7 +122,7 @@ func renderStatePanel(vp viewport.Model, width, height int, focused bool) string
 	return style.Render(vp.View())
 }
 
-// renderStateContent 生成trạng thái侧栏纯内容(không含边框/外框)，供 stateVP.SetContent 使用.
+// renderStateContent tạo nội dung thanh bên trạng thái thuần (không chứa viền/khung ngoài), cho stateVP.SetContent sử dụng.
 func renderStateContent(snap host.UISnapshot, contentW int) string {
 	contentW = max(12, contentW)
 	agents := sidebarAgents(snap.Agents)
@@ -135,37 +135,37 @@ func renderStateContent(snap host.UISnapshot, contentW int) string {
 	}
 
 	var overview strings.Builder
-	overview.WriteString(renderField("运行态", snapshotRuntimeStateLabel(snap.RuntimeState)))
-	overview.WriteString(renderField("阶段", snapshotPhaseLabel(snap.Phase)))
-	overview.WriteString(renderField("流程", snapshotFlowLabel(snap.Flow)))
+	overview.WriteString(renderField("Trạng thái chạy", snapshotRuntimeStateLabel(snap.RuntimeState)))
+	overview.WriteString(renderField("Giai đoạn", snapshotPhaseLabel(snap.Phase)))
+	overview.WriteString(renderField("Luồng", snapshotFlowLabel(snap.Flow)))
 	if snap.Layered {
-		overview.WriteString(renderField("đãhoàn thành", fmt.Sprintf("%d 章", snap.CompletedCount)))
-		// 分层动态规划:右栏只展示hiện tại弧đã展开chương，"đã规划"也用同一个口径，
-		// 否则会把骨架弧 EstimatedChapters 粗估算（如 92）混进来，với可见đại cương对không上.
-		// progress.TotalChapters 那个值仅用于nội bộ ContextProfile 决策，không要泄漏到 UI.
+		overview.WriteString(renderField("đã hoàn thành", fmt.Sprintf("%d chương", snap.CompletedCount)))
+		// Phân lớp quy hoạch động: cột phải chỉ hiển thị chuỗi hiện tại đã mở chương, "Đã quy hoạch" cũng dùng cùng chuẩn,
+		// nếu không sẽ đưa ước tính thô chuỗi khung EstimatedChapters (như 92) vào, khiến đại cương không khớp.
+		// progress.TotalChapters giá trị đó chỉ dùng cho quyết sát nội bộ ContextProfile, không rò rỉ ra UI.
 		if planned := len(snap.Outline); planned > 0 {
-			overview.WriteString(renderField("đã规划", fmt.Sprintf("%d 章", planned)))
+			overview.WriteString(renderField("Đã quy hoạch", fmt.Sprintf("%d chương", planned)))
 		}
 	} else {
 		switch {
 		case snap.TotalChapters > 0:
-			overview.WriteString(renderField("进度", fmt.Sprintf("%d / %d 章", snap.CompletedCount, snap.TotalChapters)))
+			overview.WriteString(renderField("Tiến độ", fmt.Sprintf("%d / %d chương", snap.CompletedCount, snap.TotalChapters)))
 		default:
-			overview.WriteString(renderField("đãhoàn thành", fmt.Sprintf("%d 章", snap.CompletedCount)))
+			overview.WriteString(renderField("đã hoàn thành", fmt.Sprintf("%d chương", snap.CompletedCount)))
 		}
 	}
-	overview.WriteString(renderField("字数", formatNumber(snap.TotalWordCount)))
+	overview.WriteString(renderField("Số chữ", formatNumber(snap.TotalWordCount)))
 	if label, ch := inProgressDisplay(snap); label != "" {
-		overview.WriteString(renderField(label, fmt.Sprintf("第 %d 章", ch)))
+		overview.WriteString(renderField(label, fmt.Sprintf("Chương %d", ch)))
 	}
 	if headline := snapshotHeadline(snap); headline != "" {
 		label := "hiện tại"
 		if !snap.IsRunning {
-			label = "待khôi phục"
+			label = "Chờ khôi phục"
 		}
 		overview.WriteString(renderHighlightField(label, truncate(headline, contentW-10)))
 	}
-	sections = append(sections, renderSidebarSection("概览", overview.String(), contentW))
+	sections = append(sections, renderSidebarSection("Tổng quan", overview.String(), contentW))
 
 	if len(agents) > 0 {
 		var agentBody strings.Builder
@@ -174,28 +174,28 @@ func renderStateContent(snap host.UISnapshot, contentW int) string {
 			agentBody.WriteString("\n")
 		}
 		if len(idleAgents) > 0 {
-			agentBody.WriteString(lipgloss.NewStyle().Foreground(colorDim).Render("待命: " + truncate(strings.Join(idleAgents, " · "), max(8, contentW-2))))
+			agentBody.WriteString(lipgloss.NewStyle().Foreground(colorDim).Render("Chờ lệnh: " + truncate(strings.Join(idleAgents, " · "), max(8, contentW-2))))
 			agentBody.WriteString("\n")
 		}
-		sections = append(sections, renderSidebarSection("运行nhân vật", agentBody.String(), contentW))
+		sections = append(sections, renderSidebarSection("Nhân vật chạy", agentBody.String(), contentW))
 	}
 
 	if len(snap.PendingRewrites) > 0 {
 		var rewrite strings.Builder
 		rewrite.WriteString(renderHighlightField("hàng đợi", fmt.Sprintf("%v", snap.PendingRewrites)))
 		if snap.RewriteReason != "" {
-			rewrite.WriteString(renderField("原因", truncate(snap.RewriteReason, contentW-10)))
+			rewrite.WriteString(renderField("Nguyên nhân", truncate(snap.RewriteReason, contentW-10)))
 		}
-		sections = append(sections, renderSidebarSection("返工", rewrite.String(), contentW))
+		sections = append(sections, renderSidebarSection("Làm lại", rewrite.String(), contentW))
 	}
 
 	if snap.PendingSteer != "" {
-		sections = append(sections, renderSidebarSection("干预",
-			renderHighlightField("待xử lý", truncate(snap.PendingSteer, contentW-10)), contentW))
+		sections = append(sections, renderSidebarSection("Cán thiệp",
+			renderHighlightField("Chờ xử lý", truncate(snap.PendingSteer, contentW-10)), contentW))
 	}
 
 	if body := renderUsageSidebar(snap, contentW); body != "" {
-		sections = append(sections, renderSidebarSection("用量", body, contentW))
+		sections = append(sections, renderSidebarSection("Lượng sử dụng", body, contentW))
 	}
 
 	if body := renderCacheSidebar(snap, contentW); body != "" {
@@ -203,7 +203,7 @@ func renderStateContent(snap host.UISnapshot, contentW int) string {
 	}
 
 	if body := renderContextSidebar(snap, contentW); body != "" {
-		sections = append(sections, renderSidebarSection("上下文", body, contentW))
+		sections = append(sections, renderSidebarSection("Ngữ cảnh", body, contentW))
 	}
 
 	return strings.Join(sections, "\n\n")
@@ -225,7 +225,7 @@ func renderAgentLine(agent host.AgentSnapshot, width int) string {
 	if agent.Tool != "" {
 		detail = agent.Tool
 	}
-	if agent.State == "idle" && detail == "待命" {
+	if agent.State == "idle" && detail == "Chờ lệnh" {
 		detail = ""
 	}
 	if detail != "" && detail != taskLine {
@@ -291,10 +291,10 @@ func sidebarIdleAgents(agents []host.AgentSnapshot) []string {
 	return names
 }
 
-// inProgressDisplay 计算"进行trong"字段标签和chương号.
-// 根据 flow 选择动词（打磨/重写/写作）;in_progress_chapter với flow khôngkhớp时视为 stale:
-//   - polishing/rewriting 模式下chươngkhông在 pending_rewrites trong → quay lại到hàng đợi首章
-//   - 字段为 0 时không渲染
+// inProgressDisplay tính nhãn trường "đang chạy" và số chương.
+// Theo flow chọn động từ (dẽo/viết lại/viết); in_progress_chapter với flow không khớp thì xem là stale:
+//   - ở chế độ polishing/rewriting chương không trong pending_rewrites → quay về chương đầu hàng đợi
+//   - Trường bằng 0 thì không render
 func inProgressDisplay(snap host.UISnapshot) (label string, chapter int) {
 	ch := snap.InProgressChapter
 	switch snap.Flow {
@@ -305,7 +305,7 @@ func inProgressDisplay(snap host.UISnapshot) (label string, chapter int) {
 			}
 			ch = snap.PendingRewrites[0]
 		}
-		return "打磨trong", ch
+		return "Đang dẽo", ch
 	case "rewriting":
 		if ch <= 0 || !slices.Contains(snap.PendingRewrites, ch) {
 			if len(snap.PendingRewrites) == 0 {
@@ -313,27 +313,27 @@ func inProgressDisplay(snap host.UISnapshot) (label string, chapter int) {
 			}
 			ch = snap.PendingRewrites[0]
 		}
-		return "重写trong", ch
+		return "Đang viết lại", ch
 	default:
 		if ch <= 0 {
 			return "", 0
 		}
-		return "写作trong", ch
+		return "Đang viết", ch
 	}
 }
 
 func snapshotHeadline(snap host.UISnapshot) string {
 	if snap.PendingSteer != "" {
 		if !snap.IsRunning {
-			return "待khôi phục:xử lý用户干预"
+			return "Chờ khôi phục: xử lý cán thiệp người dùng"
 		}
-		return "chờxử lý用户干预"
+		return "Chờ xử lý cán thiệp người dùng"
 	}
 	if len(snap.PendingRewrites) > 0 {
 		if !snap.IsRunning {
-			return "待khôi phục:返工xử lý"
+			return "Chờ khôi phục: xử lý làm lại"
 		}
-		return "chờ返工xử lý"
+		return "Chờ xử lý làm lại"
 	}
 	return ""
 }
@@ -341,15 +341,15 @@ func snapshotHeadline(snap host.UISnapshot) string {
 func snapshotPhaseLabel(phase string) string {
 	switch phase {
 	case "premise":
-		return "trước提"
+		return "Tiềm ẩn"
 	case "outline":
 		return "đại cương"
 	case "writing":
-		return "写作"
+		return "Viết"
 	case "complete":
 		return "hoàn thành"
 	case "init":
-		return "初始化"
+		return "Khởi tạo"
 	default:
 		if phase == "" {
 			return "-"
@@ -361,15 +361,15 @@ func snapshotPhaseLabel(phase string) string {
 func snapshotRuntimeStateLabel(state string) string {
 	switch state {
 	case "running":
-		return "运行trong"
+		return "Đang chạy"
 	case "pausing":
 		return "tạm dừngtrong"
 	case "paused":
 		return "đãtạm dừng"
 	case "completed":
-		return "đãhoàn thành"
+		return "đã hoàn thành"
 	default:
-		return "空闲"
+		return "Rảnh"
 	}
 }
 
@@ -378,15 +378,15 @@ func snapshotFlowLabel(flow string) string {
 	case "":
 		return "-"
 	case "writing":
-		return "写作"
+		return "Viết"
 	case "reviewing":
-		return "评审"
+		return "Xem xét"
 	case "rewriting":
-		return "重写"
+		return "Viết lại"
 	case "polishing":
-		return "打磨"
+		return "Dẽo mỏng"
 	case "steering":
-		return "干预"
+		return "Cán thiệp"
 	default:
 		return flow
 	}
@@ -400,14 +400,14 @@ func renderUsageSidebar(snap host.UISnapshot, width int) string {
 	b.WriteString(renderField("nhập", formatTokensCompact(snap.TotalInputTokens)))
 	b.WriteString(renderField("xuất", formatTokensCompact(snap.TotalOutputTokens)))
 	if cost := formatCostUSD(snap.TotalCostUSD); cost != "" {
-		b.WriteString(renderField("费用", cost))
+		b.WriteString(renderField("Chi phí", cost))
 	}
 	if saved := formatCostUSD(snap.TotalSavedUSD); saved != "" {
-		b.WriteString(renderField("节省", saved))
+		b.WriteString(renderField("Tiết kiệm", saved))
 	}
 	if snap.BudgetLimitUSD > 0 {
 		pct := snap.TotalCostUSD / snap.BudgetLimitUSD * 100
-		b.WriteString(renderField("预算", fmt.Sprintf("$%.2f/$%.2f (%.0f%%)", snap.TotalCostUSD, snap.BudgetLimitUSD, pct)))
+		b.WriteString(renderField("Ngân sách", fmt.Sprintf("$%.2f/$%.2f (%.0f%%)", snap.TotalCostUSD, snap.BudgetLimitUSD, pct)))
 	}
 
 	agentStats := usageStatsByCost(snap.CachePerAgent)
@@ -480,22 +480,22 @@ func modelDisplayName(model string) string {
 	return model
 }
 
-// renderCacheSidebar 渲染左栏"bộ đệm"区块.
+// renderCacheSidebar render khối "bộ đệm" cột trái.
 //
-// 三种态:
-//  1. 完全没消费 token:trả về空，section không渲染
-//  2. hiện tại会话所有 role 都跑是không支持 prompt cache model:仅渲染一行"chưa启用"gợi ý
-//  3. đã启用:顶部"命trong率累计/近10 · 节省 · 读/写"+ 分隔 + per-role 行
+// Ba trạng thái:
+//  1. hoàn toàn chưa tiêu token: trả về rỗng, section không render
+//  2. phiên hiện tại tất cả role chạy model không hỗ trợ prompt cache: chỉ render một dòng gợi ý "chưa bật"
+//  3. đã bật: đầu "tỷ lệ trúng cache lũy kế/gần10 · tiết kiệm · đọc/ghi" + phân cách + dòng per-role
 //
-// per-role 行 capable 时显示"累计/近10%"双数字;không capable 时显示"chưa启用".
-// 通过累计 vs 近 N 次对比可以识别"trước期拖累"vs"稳态低命trong".
+// dòng per-role capable thì hiển thị "lũy kế/gần10%" hai số; không capable thì hiển thị "chưa bật".
+// So sánh lũy kế vs gần N lần có thể nhận diện "kéo lùi trước kỳ" vs "ổn định tỷ lệ trúng thấp".
 func renderCacheSidebar(snap host.UISnapshot, width int) string {
-	// 上游 streaming 没发 OpenAI  final usage chunk —— 累计dữ liệu全为 0，
-	// 但这không是"没启用 cache"也không是"用量太低được门控藏起来"，phải显式gợi ý，
-	// 否则用户会一直以为左栏写了bộ đệm代码却显示không出来.ưu tiên最高.
+	// Upstream streaming chưa gửi final usage chunk OpenAI —— dữ liệu lũy kế toàn bằng 0,
+	// Nhưng đây không phải "chưa bật cache" cũng không phải "lượng dùng quá thấp bị cửa ẩn", phải gợi ý tường minh,
+	// nếu không người dùng sẽ luôn nghĩ cột trái đã viết code bộ đệm mà không hiển thị. Ưu tiên cao nhất.
 	if snap.MissingAssistantUsage > 0 && snap.TotalInputTokens <= 0 {
 		warn := lipgloss.NewStyle().Foreground(colorError).Bold(true).
-			Render(fmt.Sprintf("⚠ 上游chưa返 usage（%d 次）", snap.MissingAssistantUsage))
+			Render(fmt.Sprintf("⚠ upstream chưa trả usage(%d lần)", snap.MissingAssistantUsage))
 		hint := lipgloss.NewStyle().Foreground(colorDim).Italic(true).
 			Render(truncate("kiểm tra provider stream_options.include_usage", max(8, width-2)))
 		return warn + "\n" + hint + "\n"
@@ -505,38 +505,38 @@ func renderCacheSidebar(snap host.UISnapshot, width int) string {
 		return ""
 	}
 
-	// 全程chưa启用 → 显示一行解释，避免用户误判为"0% 命trongcần排查"
+	// Toàn trình chưa bật → hiển thị một dòng giải thích, tránh người dùng nhầm thành "0% tỷ lệ trúng cần kiểm tra"
 	if !snap.OverallCacheCapable && snap.TotalCacheReadTokens == 0 && snap.TotalCacheWriteTokens == 0 {
 		return lipgloss.NewStyle().Foreground(colorDim).Italic(true).
-			Render(truncate("hiện tạimodelchưa启用 prompt cache", max(8, width-2))) + "\n"
+			Render(truncate("model hiện tại chưa bật prompt cache", max(8, width-2))) + "\n"
 	}
 
 	var b strings.Builder
 
-	// 顶部综合指标:累计 + 近 N 各占一行，标签明示，避免 "X% · 近N Y%" 这种
-	// 三种分隔符（百分号 / trong点 / 文字）混杂导致语义không清.
+	// Chỉ số tổng hợp đầu: lũy kế + gần N mỗi dòng, nhãn tường minh, tránh "X% · gần N Y%" loại này
+	// ba loại phân cách (phần trăm / chấm giữa / văn bản) trộn lẫn khiến ngữ nghĩa không rõ.
 	overallHit := cacheHitRate(snap.TotalCacheReadTokens, snap.TotalInputTokens)
-	b.WriteString(renderField("累计命trong", colorPercent(overallHit)))
+	b.WriteString(renderField("Trúng cache lũy kế", colorPercent(overallHit)))
 	if snap.OverallRecentSamples > 0 && snap.OverallRecentInput > 0 {
 		recent := cacheHitRate(snap.OverallRecentCacheRead, snap.OverallRecentInput)
-		b.WriteString(renderField(fmt.Sprintf("近%d命trong", snap.OverallRecentSamples), colorPercent(recent)))
+		b.WriteString(renderField(fmt.Sprintf("Trúng cache gần%d", snap.OverallRecentSamples), colorPercent(recent)))
 	}
 
 	if savedStr := formatCostUSD(snap.TotalSavedUSD); savedStr != "" {
-		b.WriteString(renderField("节省", savedStr))
+		b.WriteString(renderField("Tiết kiệm", savedStr))
 	}
 
-	// 读/写量分两行.写量为 0 在 OpenAI / Gemini 系协议是常态——
-	// 这两家是自动透明 caching，cache ghi完全免费（首次chưa命trong按正常nhập价，
-	// 建立 cache không收任何溢价），所以协议本身không暴露 cache_creation 字段，没必要.
-	// 只有 Anthropic / Bedrock 系才报写量，因为他们写要加价（5m +25%/1h +100%），
-	// phải把这个量给用户用于计费.
-	b.WriteString(renderField("bộ đệm读量", formatTokensCompact(snap.TotalCacheReadTokens)))
+	// Lượng đọc/ghi chia hai dòng. Lượng ghi bằng 0 ở protokol OpenAI / Gemini là bình thường ——
+	// Hai nhà này tự động caching minh bạch, cache ghi hoàn toàn miễn phí (lần đầu chưa trúng cache tính giá nhập bình thường,
+	// thiết lập cache không thu thêm phí), nên protokol bản thân không bộc lộ trường cache_creation, không cần.
+	// Chỉ Anthropic / Bedrock mới báo lượng ghi, vì họ ghi phải thêm phí (5m +25%/1h +100%),
+	// phải đưa lượng này cho người dùng dùng để tính phí.
+	b.WriteString(renderField("Lượng đọc bộ đệm", formatTokensCompact(snap.TotalCacheReadTokens)))
 	if snap.TotalCacheWriteTokens > 0 {
-		b.WriteString(renderField("bộ đệm写量", formatTokensCompact(snap.TotalCacheWriteTokens)))
+		b.WriteString(renderField("Lượng ghi bộ đệm", formatTokensCompact(snap.TotalCacheWriteTokens)))
 	} else if snap.TotalCacheReadTokens > 0 {
-		hint := lipgloss.NewStyle().Foreground(colorDim).Italic(true).Render("(自动bộ đệmkhông có溢价)")
-		b.WriteString(renderField("bộ đệm写量", "0 "+hint))
+		hint := lipgloss.NewStyle().Foreground(colorDim).Italic(true).Render("(Tự động bộ đệm không phí thêm)")
+		b.WriteString(renderField("Lượng ghi bộ đệm", "0 "+hint))
 	}
 
 	if len(snap.CachePerAgent) > 0 {
@@ -551,56 +551,56 @@ func renderCacheSidebar(snap host.UISnapshot, width int) string {
 	return b.String()
 }
 
-// colorPercent 把百分比按命trong率分档着色sau转字符串，仅用于值列.
+// colorPercent phân bậc tô màu theo tỷ lệ trúng cache rồi chuyển thành chuỗi, chỉ dùng cho cột giá trị.
 func colorPercent(p float64) string {
 	return lipgloss.NewStyle().Foreground(cacheHitColor(p)).Bold(true).
 		Render(formatPercent(p))
 }
 
-// renderCacheAgentLine 渲染单个 role 行:role + 命trong率 + bộ đệm读 / 总nhập.
+// renderCacheAgentLine render dòng role đơn: role + tỷ lệ trúng cache + đọc bộ đệm / tổng nhập.
 //
-// 把分子分母都摆出来（cacheRead / input）让用户一眼就能验算命trong率来源，
-// 也能识别"高百分比但小样本"侥幸dữ liệu（比如 100% / 1k 可信度低于 80% / 300k）.
+// Đưa cả tử lẫn mẫu (cacheRead / input) để người dùng một mắt có thể kiểm tra nguồn tỷ lệ trúng cache,
+// Cũng nhận diện được dữ liệu "tỷ lệ cao nhưng mẫu nhỏ" may mắn (ví dụ 100% / 1k độ tin cậy thấp hơn 80% / 300k).
 //
-// 百分比优先用滑动窗稳态值;窗内không có样本时回落到累计.整个左栏只有这一处用 "/"，
-// 语义专一（数学除号:cache 命trong量 / 总nhập量），không会với其它分隔符混淆.
+// Tỷ lệ ưu tiên dùng giá trị ổn định cửa trượt; trong cửa không có mẫu thì lùi về lũy kế. Toàn cột trái chỉ chỗ này dùng "/",
+// Ngữ nghĩa chuyên biệt (dấu chia toán học: lượng trúng cache / tổng lượng nhập), không nhầm với phân cách khác.
 //
-// 三种态:
+// Ba trạng thái:
 //
-//	chưa启用     "WRITER        chưa启用"
-//	đã启用     "WRITER        85%  · 323k / 394k"
-//	không có cache  显式"chưa启用"，không混进 0/0 干扰判读
+//	chưa bật     "WRITER        chưa bật"
+//	đã bật     "WRITER        85%  · 323k / 394k"
+//	không có cache  tường minh "chưa bật", không trộn vào 0/0 gây nhiễu đánh giá
 func renderCacheAgentLine(a host.AgentCacheStat, width int) string {
-	// role 名với"运行nhân vật"区保持完全一致;Width 取 12 让最长 COORDINATOR
-	// 仍能保留 1 列尾随空格做分隔，其它 role 自动右侧填充.
+	// Tên role với khu "Nhân vật chạy" giữ hoàn toàn nhất quán; Width lấy 12 để COORDINATOR dài nhất
+	// Vẫn giữ 1 cột khoảng trắng đuôi làm phân cách, role khác tự động đệm phải.
 	roleStyle := lipgloss.NewStyle().Foreground(eventAgentColor(a.Role)).Width(12)
 	role := roleStyle.Render(agentDisplayName(a.Role))
 
 	if !a.CacheCapable {
 		dim := lipgloss.NewStyle().Foreground(colorDim).Italic(true)
 		_ = width
-		return role + dim.Render("chưa启用")
+		return role + dim.Render("chưa bật")
 	}
 
-	// 稳态命trong率优先;窗内không có样本时回落到累计.
+	// Tỷ lệ trúng cache ổn định ưu tiên; trong cửa không có mẫu thì lùi về lũy kế.
 	hit := cacheHitRate(a.RecentCacheRead, a.RecentInput)
 	if a.RecentSamples == 0 || a.RecentInput == 0 {
 		hit = cacheHitRate(a.CacheRead, a.Input)
 	}
-	// 百分比固定 4 列宽（"100%"），避免读量列在 "5%" với "85%" 之间左右跳.
+	// Tỷ lệ cố định 4 cột rộng ("100%"), tránh cột đọc lượng nhảy trái phải giữa "5%" với "85%".
 	pctCell := lipgloss.NewStyle().Width(4).
 		Render(colorPercent(hit))
 
-	// 累计读 / 累计nhập — 即便上方百分比是滑动窗值，分子分母都用累计，因为
-	// "看出规模"才是这一列主诉求;百分比单独提供稳态tín hiệu即可.
+	// Đọc lũy kế / nhập lũy kế — dù tỷ lệ phần trăm trên là giá trị cửa trượt, tử mẫu đều dùng lũy kế, vì
+	// "Thấy quy mô" mới là yêu cầu chính cột này; tỷ lệ phần trăm riêng cung cấp tín hiệu ổn định là đủ.
 	tokens := lipgloss.NewStyle().Foreground(colorDim).Render(
 		" · " + formatTokensCompact(a.CacheRead) + " / " + formatTokensCompact(a.Input))
 	_ = width
 	return role + pctCell + tokens
 }
 
-// cacheHitRate 在 input đã含 cacheRead 语义下直接除得百分比.
-// input == 0 时trả về 0，避免出现假命trong.
+// cacheHitRate trong ngữ nghĩa input đã chứa cacheRead thì chia trực tiếp ra tỷ lệ phần trăm.
+// Khi input == 0 thì trả về 0, tránh xuất hiện trúng cache giả.
 func cacheHitRate(cacheRead, input int) float64 {
 	if input <= 0 {
 		return 0
@@ -608,8 +608,8 @@ func cacheHitRate(cacheRead, input int) float64 {
 	return float64(cacheRead) / float64(input) * 100
 }
 
-// cacheHitColor 命trong率染色:≥50% 绿 / 20–50% 黄 / <20% 红.
-// 用với上下文使用率相反方向:bộ đệm命trong率越高越健康.
+// cacheHitColor tô màu tỷ lệ trúng cache: ≥50% xanh / 20–50% vàng / <20% đỏ.
+// Dùng hướng ngược với tỷ lệ sử dụng ngữ cảnh: tỷ lệ trúng bộ đệm càng cao càng khỏe.
 func cacheHitColor(percent float64) lipgloss.AdaptiveColor {
 	switch {
 	case percent >= 50:
@@ -631,8 +631,8 @@ func formatPercent(p float64) string {
 	return fmt.Sprintf("%.0f%%", p)
 }
 
-// formatTokensCompact 把 token 数渲染成 "8.2k" / "1.4M" 这种紧凑形式.
-// 用于狭窄 per-role 行，避免和 formatNumber 逗号风格挤出去.
+// formatTokensCompact render số token thành dạng gọn "8.2k" / "1.4M".
+// Dùng cho dòng per-role hẹp, tránh bị tràn ra ngoài với phong cách dấu phẩy formatNumber.
 func formatTokensCompact(n int) string {
 	if n <= 0 {
 		return "0"
@@ -651,21 +651,21 @@ func renderContextSidebar(snap host.UISnapshot, width int) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(renderContextUsageField("主上下文", snap.ContextPercent, snap.ContextTokens, snap.ContextWindow))
+	b.WriteString(renderContextUsageField("Ngữ cảnh chính", snap.ContextPercent, snap.ContextTokens, snap.ContextWindow))
 	if strategy := contextStrategyLabel(snap.ContextStrategy); strategy != "" {
-		b.WriteString(renderField("最近策略", truncate(strategy, max(8, width-12))))
+		b.WriteString(renderField("Chiến lược gần đây", truncate(strategy, max(8, width-12))))
 	}
 	if scope := contextScopeLabel(snap.ContextScope); scope != "" {
-		b.WriteString(renderField("hiện tại视图", scope))
+		b.WriteString(renderField("Chế độ xem hiện tại", scope))
 	}
 	if snap.ContextSummaryCount > 0 {
-		b.WriteString(renderField("tóm tắt", fmt.Sprintf("%d 条", snap.ContextSummaryCount)))
+		b.WriteString(renderField("Tóm tắt", fmt.Sprintf("%d mục", snap.ContextSummaryCount)))
 	}
 	if snap.ContextActiveMessages > 0 {
-		b.WriteString(renderField("消息数", fmt.Sprintf("%d", snap.ContextActiveMessages)))
+		b.WriteString(renderField("Số tin nhắn", fmt.Sprintf("%d", snap.ContextActiveMessages)))
 	}
 	if snap.ContextCompactedCount > 0 || snap.ContextKeptCount > 0 {
-		b.WriteString(renderField("最近重写", fmt.Sprintf("%d → %d", snap.ContextCompactedCount, snap.ContextKeptCount)))
+		b.WriteString(renderField("Viết lại gần đây", fmt.Sprintf("%d → %d", snap.ContextCompactedCount, snap.ContextKeptCount)))
 	}
 	return b.String()
 }
@@ -673,15 +673,15 @@ func renderContextSidebar(snap host.UISnapshot, width int) string {
 func contextScopeLabel(scope string) string {
 	switch scope {
 	case "baseline":
-		return "基线"
+		return "Cơ sở"
 	case "projected":
-		return "投影"
+		return "Phép chiếu"
 	case "recovered":
 		return "khôi phục"
 	case "committed":
 		return "đãnộp"
 	case "skipped":
-		return "熔断跳过"
+		return "Nhảy cầu chì"
 	default:
 		return scope
 	}
@@ -692,11 +692,11 @@ func contextStrategyLabel(strategy string) string {
 	case "":
 		return ""
 	case "tool_result_microcompact":
-		return "công cụkết quả微压缩"
+		return "Nén vi kết quả công cụ"
 	case "light_trim":
-		return "轻裁剪"
+		return "Cắt nhẹ"
 	case "full_summary":
-		return "完整tóm tắt"
+		return "Tóm tắt đầy đủ"
 	default:
 		return strategy
 	}
@@ -762,11 +762,11 @@ func agentOrder(name string) int {
 func agentStateLabel(state string) string {
 	switch state {
 	case "running":
-		return "运行trong"
+		return "Đang chạy"
 	case "failed":
-		return "异常"
+		return "Bất thường"
 	case "idle":
-		return "待命"
+		return "Chờ lệnh"
 	default:
 		return state
 	}
@@ -801,31 +801,31 @@ func taskStatusColor(status string) lipgloss.AdaptiveColor {
 func taskKindLabel(kind string) string {
 	switch kind {
 	case "foundation_plan":
-		return "cơ bản规划"
+		return "Quy hoạch cơ bản"
 	case "chapter_write":
-		return "chương写作"
+		return "Viết chương"
 	case "chapter_review":
-		return "chương评审"
+		return "Xem xét chương"
 	case "chapter_rewrite":
-		return "chương重写"
+		return "Viết lại chương"
 	case "chapter_polish":
-		return "chương打磨"
+		return "Dẽo mỏng chương"
 	case "arc_expand":
-		return "弧展开"
+		return "Mở rộng chuỗi"
 	case "volume_append":
-		return "下一卷规划"
+		return "Quy hoạch tập tiếp"
 	case "steer_apply":
-		return "xử lý干预"
+		return "Xử lý cán thiệp"
 	case "coordinator_decision":
-		return "điều phối推进"
+		return "Đẩy mạnh điều phối"
 	default:
 		return kind
 	}
 }
 
-// renderEventContent sẽsự kiện列表渲染为层次化sự kiện流.
-// DISPATCH 作为顶级标题，子代理công cụ缩进显示，形成清晰调度树.
-// spinnerFrame 用于给"进行trong"行渲染动态图标（跟 topbar spinner đồng bộ）.
+// renderEventContent sẽ render danh sách sự kiện thành dòng sự kiện phân cấp.
+// DISPATCH làm tiêu đề cấp cao, công cụ agent con thụt lề hiển thị, tạo cây điều phối rõ ràng.
+// spinnerFrame dùng cho dòng "đang chạy" render icon động (đồng bộ với topbar spinner).
 func renderEventContent(events []host.Event, width, spinnerFrame int) string {
 	var b strings.Builder
 	for i, ev := range events {
@@ -837,7 +837,7 @@ func renderEventContent(events []host.Event, width, spinnerFrame int) string {
 	return b.String()
 }
 
-// 进行trong调用类sự kiện使用 spinner 帧（bubbles.Spinner.Dot，独立于顶栏 MiniDot）.
+// sự kiện loại gọi đang chạy dùng frame spinner (bubbles.Spinner.Dot, độc lập với MiniDot thanh trên).
 var eventRunningFrames = toolSpinnerFrames
 
 func runningSpinner(frame int) string {
@@ -857,7 +857,7 @@ func renderEventLine(ev host.Event, width, spinnerFrame int) string {
 
 	switch {
 	case ev.Category == "DISPATCH":
-		// 三态:进行trong（accent spinner + 加粗）/ 失败（红 ✕）/ hoàn thành（绿 ✓）
+		// Ba trạng thái: đang chạy (accent spinner + đậm) / thất bại (đỏ ✕) / hoàn thành (xanh ✓)
 		var icon string
 		switch {
 		case running:
@@ -869,7 +869,7 @@ func renderEventLine(ev host.Event, width, spinnerFrame int) string {
 		}
 		sum := renderDispatchSummary(ev.Summary, maxSumW)
 		if running {
-			// 进行trong保持原样但加粗
+			// Đang chạy giữ nguyên nhưng đậm
 			sum = lipgloss.NewStyle().Bold(true).Render(sum)
 		}
 		line := tsStr + " " + icon + " " + sum
@@ -879,14 +879,14 @@ func renderEventLine(ev host.Event, width, spinnerFrame int) string {
 		return line
 
 	case ev.Category == "DONE":
-		// 兼容旧 replay dữ liệu;新流程không再产生 DONE 独立sự kiện
+		// Tương thích dữ liệu replay cũ; quy trình mới không còn tạo sự kiện DONE độc lập
 		icon := lipgloss.NewStyle().Foreground(colorSuccess).Render("✓")
 		color := eventAgentColor(ev.Agent)
 		name := lipgloss.NewStyle().Foreground(color).Render(agentDisplayName(ev.Agent))
 		return tsStr + " " + icon + " " + name + durStr
 
 	case ev.Category == "TOOL" && ev.Depth == 0:
-		// coordinator 自身công cụ
+		// công cụ của coordinator bản thân
 		var icon, sum string
 		switch {
 		case running:
@@ -906,7 +906,7 @@ func renderEventLine(ev host.Event, width, spinnerFrame int) string {
 		return line
 
 	case ev.Category == "TOOL":
-		// subagent nội bộcông cụ（Depth=1）
+		// công cụ nội bộ subagent (Depth=1)
 		var icon, sum string
 		switch {
 		case running:
@@ -949,8 +949,8 @@ func renderEventLine(ev host.Event, width, spinnerFrame int) string {
 		return tsStr + " " + indent + icon + " " + sum
 
 	case ev.Category == "USER":
-		// 用户在nhập框gửi Steer / Continue văn bản回显;với SYSTEM  ⚙ 拉开形态，用 ✎ 暗示"nhập".
-		// 颜色用 colorAccent2（青绿）với SYSTEM 金色拉开，避免误读为系统消息.
+		// Người dùng trong ô nhập gửi Steer / Continue hồi hiển; với SYSTEM ⚙ tách hình thái, dùng ✎ ngụ ý "nhập".
+		// Màu dùng colorAccent2 (xanh lá)tách ra với SYSTEM màu vàng, tránh nhầm thành tin nhắn hệ thống.
 		icon := lipgloss.NewStyle().Foreground(colorAccent2).Bold(true).Render("✎")
 		sum := lipgloss.NewStyle().Foreground(colorAccent2).Render(truncate(ev.Summary, maxSumW))
 		return tsStr + " " + indent + icon + " " + sum
@@ -965,7 +965,7 @@ func renderEventLine(ev host.Event, width, spinnerFrame int) string {
 		return tsStr + " " + indent + icon + " " + sum
 
 	default:
-		// đã知 category 走ánh xạ色;chưa知 category 跟随终端mặc địnhtrước景，避免硬塞 colorText.
+		// đã biết category đi màu ánh xạ; chưa biết category theo mặc định trước cảnh terminal, tránh nhét colorText cứng.
 		if color, ok := categoryColors[ev.Category]; ok {
 			icon := lipgloss.NewStyle().Foreground(color).Render("·")
 			sum := lipgloss.NewStyle().Foreground(color).Render(truncate(ev.Summary, maxSumW))
@@ -976,11 +976,11 @@ func renderEventLine(ev host.Event, width, spinnerFrame int) string {
 	}
 }
 
-// renderDispatchSummary 渲染 DISPATCH tóm tắt:Agent 名用nhân vật色，任务用淡色.
+// renderDispatchSummary render tóm tắt DISPATCH: Tên Agent dùng màu nhân vật, nhiệm vụ dùng màu nhạt.
 func renderDispatchSummary(summary string, maxW int) string {
 	agentName := summary
 	taskPart := ""
-	if idx := strings.Index(summary, "（"); idx > 0 {
+	if idx := strings.Index(summary, "("); idx > 0 {
 		agentName = summary[:idx]
 		taskPart = summary[idx:]
 	}
@@ -1000,7 +1000,7 @@ func renderDispatchSummary(summary string, maxW int) string {
 	return result
 }
 
-// eventAgentColor trả về Agent nhân vật对应主题色.
+// eventAgentColor trả về màu chủ đề tương ứng nhân vật Agent.
 func eventAgentColor(agent string) lipgloss.AdaptiveColor {
 	switch {
 	case strings.HasPrefix(agent, "architect"):
@@ -1014,7 +1014,7 @@ func eventAgentColor(agent string) lipgloss.AdaptiveColor {
 	}
 }
 
-// renderEventDuration sẽ Duration 渲染为淡色括号标注，零值trả về空.
+// renderEventDuration sẽ render Duration thành chú thích ngoặc nhạt, giá trị không trả về rỗng.
 func renderEventDuration(d time.Duration) string {
 	if d <= 0 {
 		return ""
@@ -1072,14 +1072,14 @@ func renderEventSparkle(frame, width int) string {
 	return " " + b.String()
 }
 
-// renderEventFlowViewport 用 viewport 包装渲染sự kiện流面板.
+// renderEventFlowViewport render bảng sự kiện dòng bằng cách bọc viewport.
 func renderEventFlowViewport(vp viewport.Model, width, height int, focused bool) string {
-	// 标题栏
+	// Thanh tiêu đề
 	titleColor := colorDim
 	if focused {
 		titleColor = colorAccent
 	}
-	title := lipgloss.NewStyle().Foreground(titleColor).Render(":: sự kiện流")
+	title := lipgloss.NewStyle().Foreground(titleColor).Render(":: Dòng sự kiện")
 	lineW := width - lipgloss.Width(title) - 4
 	if lineW < 0 {
 		lineW = 0
@@ -1099,12 +1099,12 @@ func renderEventFlowViewport(vp viewport.Model, width, height int, focused bool)
 	return header + "\n" + style.Render(vp.View())
 }
 
-// renderStreamPanel 渲染流式xuất面板（trong间列下半部分）.
+// renderStreamPanel render bảng xuất luồng (phần dưới cột giữa).
 func renderStreamPanel(vp viewport.Model, width, height int, focused, running bool, frame int) string {
-	// 分隔标题栏（始终醒目）:粗竖条trước缀 + 永远 Bold + 强调色，避免với思考淡灰斜体撞色
-	// focused 时额外下划线，区分焦点态.
+	// Phân cách thanh tiêu đề (luôn nổi bật): tiền tố thanh dọc thô + luôn Bold + màu nhấn, tránh đụng màu với suy nghĩ nghiêng xám nhạt
+	// Khi focused thêm gạch chân, phân biệt trạng thái tiêu điểm.
 	titleStyle := lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Underline(focused)
-	title := titleStyle.Render("▍实时xuất")
+	title := titleStyle.Render("▍Xuất thời gian thực")
 	if running {
 		status := renderStreamActivity(frame)
 		title += " " + status
@@ -1116,10 +1116,10 @@ func renderStreamPanel(vp viewport.Model, width, height int, focused, running bo
 	separator := lipgloss.NewStyle().Foreground(colorDim).Render(strings.Repeat("─", lineW))
 	header := " " + title + " " + separator
 
-	// viewport 内容（height chứa header 行，viewport 实际高度需减 1）.
-	// 外层 vpStyle không设 Foreground —— chương正文颜色由 renderChapterBlock nội bộ
-	// contentStyle 管（亮底深棕 / 暗底终端mặc định）.如果外层加 Foreground，亮底
-	// 主题下 agent 调度块（✻ 金色 + 青色 label）会được深棕"压"成普通正文色.
+	// Nội dung viewport (height chứa dòng header, viewport chiều cao thực tế cần trừ 1).
+	// vpStyle ngoài không đặt Foreground — màu nội dung chương do renderChapterBlock nội bộ
+	// contentStyle quản lý (nền sáng nâu đậm / nền tối mặc định terminal). Nếu ngoài thêm Foreground, nền sáng
+	// chủ đề khối điều phối agent (✻ vàng + label xanh) sẽ bị nâu đậm "ép" thành màu nội dung bình thường.
 	vpH := height - 1
 	if vpH < 1 {
 		vpH = 1
@@ -1162,9 +1162,9 @@ func renderStreamActivity(frame int) string {
 	return major + " " + minor
 }
 
-// renderStreamContent sẽ流式xuất按轮次渲染为语义分块.
-// Agent 调度块（以 ▸ 或 ✻ 开头）用 accent 标题 + dim 指令;正文块跟随终端mặc định色.
-// cursor 非空时追加在末尾，表示 AI 正在xuất.
+// renderStreamContent sẽ render xuất luồng theo vòng thành khối ngữ nghĩa.
+// Khối điều phối Agent (bắt đầu bằng ▸ hoặc ✻) dùng accent tiêu đề + dim lệnh; khối nội dung theo màu mặc định terminal.
+// cursor không rỗng thì ghép cuối, biểu thị AI đang xuất.
 func renderStreamContent(rounds []string, width int, cursor string) string {
 	if width < 24 {
 		width = 24
@@ -1189,19 +1189,19 @@ func renderStreamContent(rounds []string, width int, cursor string) string {
 	return result
 }
 
-// renderAgentBlock 渲染 Agent 调度块:图标 + 标题 + 分隔线 + 任务指令.
+// renderAgentBlock render khối điều phối Agent: icon + tiêu đề + phân cách + lệnh nhiệm vụ.
 //
-// label 用 colorAccent2 青绿 + Bold + Underline 三重强调 —— 之trước colorAccent
-// 金色 + Bold 在暗底跟 colorDim 灰思考行视觉太接近，分không出主次.青绿是冷色，
-// 跟思考行用暖灰在色相上完全拉开;Underline 在所有终端都稳定生效，比 Bold
-// 更可靠视觉锚.图标 ✻ 反过来用金色作锚点，跟 label 形成双色对比.
+// label dùng colorAccent2 xanh lá + Bold + Underline ba tầng nhấn —— trước colorAccent
+// vàng + Bold ở nền tối quá gần suy nghĩ xám colorDim, phân không ra chính phụ. Xanh lá là màu lạnh,
+// với suy nghĩ dùng xám ấm hoàn toàntách ra về sắc độ; Underline ổn định trên mọi terminal, hơn Bold
+// đáng tin cậy hơn làm neo thị giác. Icon ✻ ngược lại dùng vàng làm neo, với label tạo cặp tương phản.
 func renderAgentBlock(text string, width int) string {
 	headerLine, body, _ := strings.Cut(text, "\n")
 
 	iconStyle := lipgloss.NewStyle().Foreground(colorAccent).Bold(true)
 	labelStyle := lipgloss.NewStyle().Foreground(colorAccent2).Bold(true).Underline(true)
 
-	// 拆分trước缀图标（✻ 或 ▸）和正文 label，分别染色;không có图标旧格式保持单色.
+	// Tách icon tiền tố (✻ hoặc ▸) và label nội dung, lần lượt tô màu; không có icon định dạng cũ giữ đơn sắc.
 	var headerStyled string
 	if first, rest, ok := strings.Cut(headerLine, " "); ok && (first == "✻" || first == "▸") {
 		headerStyled = iconStyle.Render(first) + " " + labelStyle.Render(rest)
@@ -1209,7 +1209,7 @@ func renderAgentBlock(text string, width int) string {
 		headerStyled = labelStyle.Render(headerLine)
 	}
 
-	// 标题行 + 分隔线（lineW 用 headerLine 视觉宽度而非渲染sau字节宽度）
+	// Dòng tiêu đề + phân cách (lineW dùng độ rộng thị giác headerLine chứ không phải độ rộng byte sau render)
 	titleW := lipgloss.Width(headerLine)
 	lineW := max(0, width-titleW-1)
 	header := headerStyled +
@@ -1218,7 +1218,7 @@ func renderAgentBlock(text string, width int) string {
 	var b strings.Builder
 	b.WriteString(header)
 
-	// 任务指令:dim 色，缩进 2 格;với header 之间留一行空行，防止视觉贴一起.
+	// Lệnh nhiệm vụ: màu dim, lùi 2 ô; với header giữ một dòng trống, tránh dính thị giác.
 	body = strings.TrimSpace(body)
 	if body != "" {
 		taskStyle := lipgloss.NewStyle().Foreground(colorMuted)
@@ -1234,16 +1234,16 @@ func renderAgentBlock(text string, width int) string {
 	return b.String()
 }
 
-// renderChapterBlock 渲染正文块，自动区分思考内容和chương正文.
-// 思考内容（ThinkingSep 标记段落）用 colorDim 斜体;chương正文走 bodyTextColor:
-// 暗底继承终端mặc địnhtrước景，亮底用深棕保留暖调.
+// renderChapterBlock render khối nội dung, tự động phân biệt nội dung suy nghĩ và nội dung chương.
+// Nội dung suy nghĩ (đoạn ThinkingSep) dùng colorDim nghiêng; nội dung chương theo bodyTextColor:
+// nền tối kế thừa mặc định terminal, nền sáng dùng nâu đậm giữ tông ấm.
 func renderChapterBlock(text string, width int) string {
 	contentStyle := lipgloss.NewStyle().Foreground(bodyTextColor)
 	thinkStyle := lipgloss.NewStyle().Foreground(colorDim).Italic(true)
 	wrapW := max(16, width-4)
 
-	// 按 ThinkingSep 分割:奇数段是思考，偶数段是正文
-	// 格式:[正文] \x02 [思考] [正文] \x02 [思考] ...
+	// Phân cắt theo ThinkingSep: đoạn lẻ là suy nghĩ, đoạn chẵn là nội dung
+	// Định dạng:[nội dung] \x02 [suy nghĩ] [nội dung] \x02 [suy nghĩ] ...
 	parts := strings.Split(text, utils.ThinkingSep)
 
 	var b strings.Builder
@@ -1252,7 +1252,7 @@ func renderChapterBlock(text string, width int) string {
 		if part == "" {
 			continue
 		}
-		isThinking := i > 0 && i%2 != 0 // ThinkingSep 之sau奇数段是思考
+		isThinking := i > 0 && i%2 != 0 // đoạn lẻ sau ThinkingSep là suy nghĩ
 
 		style := contentStyle
 		if isThinking {
@@ -1262,7 +1262,7 @@ func renderChapterBlock(text string, width int) string {
 		lines := wrapStreamText(part, wrapW)
 		for j, line := range lines {
 			if b.Len() > 0 && j == 0 {
-				b.WriteString("\n\n") // 段间空行:思考với正文之间留出视觉间隔
+				b.WriteString("\n\n") // Dòng trống giữa đoạn: khoảng cách thị giác giữa suy nghĩ với nội dung
 			} else if j > 0 {
 				b.WriteString("\n")
 			}
@@ -1373,12 +1373,12 @@ func max(a, b int) int {
 	return b
 }
 
-// outlineGridThreshold đại cương切换多列chương阈值.
-// short tier 上限 25 章，20 以下单列一屏装得下,且能保留"进行trong"徽标;
-// 长篇 layered 模式滚动展开sau n 自然会突破 20，平滑切到多列.
+// outlineGridThreshold ngưỡng chuyển đa cột chương đại cương.
+// short tier mức 25 chương, dưới 20 một cột vừa một màn hình, và giữ được badge "đang chạy";
+// trường phái layered cuộn mở rộng tự nhiên sẽ vượt 20, chuyển mượt sang đa cột.
 const outlineGridThreshold = 20
 
-// renderOutlineSection 按chương数选布局:少则单列（含"进行trong"徽标），多则多列网格.
+// renderOutlineSection chọn bố cục theo số chương: ít thì đơn cột (có badge "đang chạy"), nhiều thì đa cột lưới.
 func renderOutlineSection(snap host.UISnapshot, contentW int) string {
 	if len(snap.Outline) < outlineGridThreshold {
 		return renderOutlineList(snap, contentW)
@@ -1386,7 +1386,7 @@ func renderOutlineSection(snap host.UISnapshot, contentW int) string {
 	return renderOutlineGrid(snap, contentW)
 }
 
-// renderOutlineList 单列chương列表（短篇用）.每行尾部带"进行trong"徽标，垂直阅读节奏更接近thư mục.
+// renderOutlineList danh sách chương đơn cột (dùng truyện ngắn). Mỗi dòng đuôi có badge "đang chạy", nhịp đọc dọc gần thư mục hơn.
 func renderOutlineList(snap host.UISnapshot, contentW int) string {
 	var b strings.Builder
 	for _, e := range snap.Outline {
@@ -1409,7 +1409,7 @@ func renderOutlineList(snap host.UISnapshot, contentW int) string {
 		title := truncate(e.Title, contentW-6)
 		line := marker + chStyle + " " + titleStyle.Render(title)
 		if snap.InProgressChapter == e.Chapter {
-			line += lipgloss.NewStyle().Foreground(colorAccent).Italic(true).Render(" 进行trong")
+			line += lipgloss.NewStyle().Foreground(colorAccent).Italic(true).Render(" đang chạy")
 		}
 		b.WriteString(line)
 		b.WriteString("\n")
@@ -1417,10 +1417,10 @@ func renderOutlineList(snap host.UISnapshot, contentW int) string {
 	return b.String()
 }
 
-// renderOutlineGrid 把đại cươngchương按"列优先"填充为多列网格，避免宽屏单列大量留白.
-// 列数按 contentW 自适应（1-4），列内chương连续递增（"读完一列再读下一列"）.
-// với单列布局取舍:放弃尾部" 进行trong"徽标——多列下徽标会破坏列对齐，
-// 且 ▸ 标记 + 金色 + 左侧概览栏"写作trong 第 N 章"đã经把进行trong信息说清楚.
+// renderOutlineGrid sắp xếp chương đại cương theo "cột trước" vào lưới đa cột, tránh nền rộng đơn cột bỏ trống nhiều.
+// Số cột tự theo contentW (1-4), chương trong cột liên tục tăng ("đọc xong một cột rồi đọc cột tiếp").
+// Chọn với bố cục đơn cột: bỏ badge đuôi "đang chạy" — đa cột badge sẽ phá căn cột,
+// và ▸ đánh dấu + vàng + cột tổng quan trái "đang viết Chương N" đã nói rõ thông tin đang chạy.
 func renderOutlineGrid(snap host.UISnapshot, contentW int) string {
 	n := len(snap.Outline)
 	if n == 0 {
@@ -1436,13 +1436,13 @@ func renderOutlineGrid(snap host.UISnapshot, contentW int) string {
 			titleW = w
 		}
 	}
-	// 标题宽度上限 14（约 7 个汉字）;偶尔出现长标题截断，避免一两个长标题撑大全体 cell
+	// Độ rộng tiêu đề trần 14 (khoảng 7 ký tự Hán); thỉnh thoảng tiêu đề dài bị cắt, tránh một hai tiêu đề dài làm to toàn cell
 	if titleW > 14 {
 		titleW = 14
 	} else if titleW < 4 {
 		titleW = 4
 	}
-	cellW := 3 + chNumW + titleW // marker(1) + 空格(1) + 章号 + 空格(1) + 标题
+	cellW := 3 + chNumW + titleW // marker(1) + khoảng trắng(1) + số chương + khoảng trắng(1) + tiêu đề
 	gutter := 4
 	cols := (contentW + gutter) / (cellW + gutter)
 	if cols < 1 {
@@ -1462,7 +1462,7 @@ func renderOutlineGrid(snap host.UISnapshot, contentW int) string {
 				break
 			}
 			cell := renderOutlineCell(snap.Outline[idx], snap, chNumW, titleW)
-			// tiếp theo列还有 cell 时按 cellW 补齐 + gutter;否则hiện tại cell 是行尾không补
+			// Cột tiếp theo còn cell thì đắp cellW + gutter; nếu không cell hiện tại là cuối dòng không đắp
 			if c < cols-1 && (c+1)*rows+r < n {
 				b.WriteString(cellStyle.Render(cell))
 				b.WriteString(gutterStr)
@@ -1475,7 +1475,7 @@ func renderOutlineGrid(snap host.UISnapshot, contentW int) string {
 	return b.String()
 }
 
-// renderOutlineCell 渲染单个chương cell:hoàn thành（绿●）/ 进行trong（金▸）/ chưabắt đầu（暗○）.
+// renderOutlineCell render cell chương đơn: hoàn thành (xanh ●) / đang chạy (vàng ▸) / chưa bắt đầu (tối ○).
 func renderOutlineCell(e host.OutlineSnapshot, snap host.UISnapshot, chNumW, titleW int) string {
 	chStr := fmt.Sprintf("%*d", chNumW, e.Chapter)
 	title := truncateWidth(e.Title, titleW)
@@ -1497,8 +1497,8 @@ func renderOutlineCell(e host.OutlineSnapshot, snap host.UISnapshot, chNumW, tit
 	return marker + " " + chRendered + " " + titleRendered
 }
 
-// truncateWidth 按"视觉宽度"截断（trong文字符算 2 列），với lipgloss.Width 同源.
-// 普通 truncate 按 rune 数算，对trong文会截到双倍宽度，这里cần列对齐时không能用.
+// truncateWidth cắt theo "độ rộng thị giác" (ký tự 중문 tính 2 cột), cùng nguồn với lipgloss.Width.
+// truncate bình thường tính theo số rune, với văn bản trung văn sẽ cắt đến độ rộng gấp đôi, ở đây cần căn cột thì không dùng được.
 func truncateWidth(s string, maxW int) string {
 	if lipgloss.Width(s) <= maxW {
 		return s
@@ -1516,8 +1516,8 @@ func truncateWidth(s string, maxW int) string {
 	return b.String()
 }
 
-// renderDetailContent 构建右侧详情面板内容.
-// 优先展示cơ bản设定（đại cương,nhân vật），然sau是运行时信息（nộp,xem xét等）.
+// renderDetailContent xây dựng nội dung bảng chi tiết bên phải.
+// Ưu tiên hiển thị thiết định cơ bản (đại cương, nhân vật), rồi sau là thông tin runtime (nộp, xem xét v.v.).
 func renderDetailContent(snap host.UISnapshot, contentW int) string {
 	var b strings.Builder
 
@@ -1525,24 +1525,24 @@ func renderDetailContent(snap host.UISnapshot, contentW int) string {
 	if len(snap.Outline) > 0 {
 		outlineHeader := ":: đại cương"
 		if snap.Layered {
-			outlineHeader = fmt.Sprintf(":: đại cương（%s · 动态规划đại cương）", snap.CurrentVolumeArc)
+			outlineHeader = fmt.Sprintf(":: Đại cương (%s · Quy hoạch động đại cương)", snap.CurrentVolumeArc)
 		}
 		b.WriteString(panelTitleStyle.Render(outlineHeader))
 		b.WriteString("\n")
 		b.WriteString(renderOutlineSection(snap, contentW))
-		// 滚动规划gợi ý
+		// Gợi ý quy hoạch cuộn
 		compassStyle := lipgloss.NewStyle().Foreground(colorDim).Italic(true)
 		if snap.Layered {
 			if snap.NextVolumeTitle != "" {
-				b.WriteString(compassStyle.Render("  ┄ 下一卷:" + snap.NextVolumeTitle))
+				b.WriteString(compassStyle.Render("  ┄ Tập tiếp:" + snap.NextVolumeTitle))
 				b.WriteString("\n")
 			}
-			b.WriteString(compassStyle.Render("  ··· tiếp theochương随创作推进自动生成"))
+			b.WriteString(compassStyle.Render("  ··· Chương tiếp theo sẽ tự động sinh khi sáng tác tiến triển"))
 			b.WriteString("\n")
 			if snap.CompassDirection != "" {
-				direction := fmt.Sprintf("  → 终局:%s", snap.CompassDirection)
+				direction := fmt.Sprintf("  → Kết cục:%s", snap.CompassDirection)
 				if snap.CompassScale != "" {
-					direction += "（" + snap.CompassScale + "）"
+					direction += "(" + snap.CompassScale + ")"
 				}
 				b.WriteString(compassStyle.Render(truncate(direction, contentW)))
 				b.WriteString("\n")
@@ -1562,11 +1562,11 @@ func renderDetailContent(snap host.UISnapshot, contentW int) string {
 		b.WriteString("\n")
 	}
 
-	// 配角生态:累计đãxuất hiện次要nhân vật总数 + 最近hoạt độngtrước 5 名
+	// Sinh thái nhân vật phụ: tổng số nhân vật phụ đã xuất hiện lũy kế + 5 người hoạt động gần nhất trước
 	if snap.SupportingCount > 0 {
-		b.WriteString(panelTitleStyle.Render(":: 配角生态"))
+		b.WriteString(panelTitleStyle.Render(":: Sinh thái nhân vật phụ"))
 		b.WriteString("\n")
-		b.WriteString(cardContentStyle.Render(truncate(fmt.Sprintf("đãxuất hiện:%d 位", snap.SupportingCount), contentW)))
+		b.WriteString(cardContentStyle.Render(truncate(fmt.Sprintf("Đã xuất hiện: %d vị", snap.SupportingCount), contentW)))
 		b.WriteString("\n")
 		for _, name := range snap.RecentSupporting {
 			b.WriteString(cardContentStyle.Render("· " + truncate(name, contentW-2)))
@@ -1575,9 +1575,9 @@ func renderDetailContent(snap host.UISnapshot, contentW int) string {
 		b.WriteString("\n")
 	}
 
-	// trước提
+	// Tiềm ẩn
 	if snap.Premise != "" {
-		b.WriteString(panelTitleStyle.Render(":: trước提"))
+		b.WriteString(panelTitleStyle.Render(":: Tiềm ẩn"))
 		b.WriteString("\n")
 		for _, line := range wrapStreamText(snap.Premise, contentW) {
 			b.WriteString(lipgloss.NewStyle().Foreground(colorDim).Render(line))
@@ -1587,14 +1587,14 @@ func renderDetailContent(snap host.UISnapshot, contentW int) string {
 	}
 
 	if snap.LastCommitSummary != "" {
-		b.WriteString(cardTitleStyle.Render("~ 最近nộp ~"))
+		b.WriteString(cardTitleStyle.Render("~ Nộp gần đây ~"))
 		b.WriteString("\n")
 		b.WriteString(cardContentStyle.Render(snap.LastCommitSummary))
 		b.WriteString("\n\n")
 	}
 
 	if snap.LastReviewSummary != "" {
-		b.WriteString(cardTitleStyle.Render("~ 最近xem xét ~"))
+		b.WriteString(cardTitleStyle.Render("~ Xem xét gần đây ~"))
 		b.WriteString("\n")
 		b.WriteString(cardContentStyle.Render(snap.LastReviewSummary))
 		b.WriteString("\n\n")
@@ -1612,7 +1612,7 @@ func renderDetailContent(snap host.UISnapshot, contentW int) string {
 	return b.String()
 }
 
-// renderDetailPanel 渲染右侧可滚动详情面板.
+// renderDetailPanel render bảng chi tiết cuộn được bên phải.
 func renderDetailPanel(vp viewport.Model, width, height int, focused bool) string {
 	borderColor := colorDim
 	if focused {
@@ -1629,21 +1629,21 @@ func renderDetailPanel(vp viewport.Model, width, height int, focused bool) strin
 	return style.Render(vp.View())
 }
 
-// renderWelcome 渲染新建态首屏.
+// renderWelcome render màn hình đầu trạng thái mới.
 func renderWelcome(width, height int, errMsg string, mode startupMode) string {
-	// 简洁标题
+	// Tiêu đề ngắn gọn
 	title := lipgloss.NewStyle().
 		Foreground(colorAccent).
 		Bold(true).
 		Render("A I N O V E L")
 
-	// 副标题
+	// Phụ đề
 	subtitle := lipgloss.NewStyle().
 		Foreground(colorMuted).
 		Italic(true).
 		Render("AI-Powered Novel Creation Engine")
 
-	// 分隔线
+	// Dòng phân cách
 	divW := 44
 	if divW > width-8 {
 		divW = width - 8
@@ -1651,12 +1651,12 @@ func renderWelcome(width, height int, errMsg string, mode startupMode) string {
 	divider := lipgloss.NewStyle().Foreground(colorDim).
 		Render(strings.Repeat("~", divW))
 
-	// 功能亮点
+	// Điểm nổi
 	features := []struct{ icon, label, desc string }{
-		{">>", "多model协作", "Architect 规划 / Writer 创作 / Editor xem xét"},
-		{"::", "断点khôi phục", "崩溃或trong断sautừ上次进度自动续写"},
-		{"<>", "实时干预", "创作过程trong随时调整剧情走向"},
-		{"##", "分层长篇", "支持卷-弧-章分层cấu trúc长篇创作"},
+		{">>", "Đa model hợp tác", "Architect quy hoạch / Writer sáng tác / Editor xem xét"},
+		{"::", "Khôi phục điểm gián đoạn", "sập hoặc gián đoạn thì tự động tiếp tục từ tiến độ lần trước"},
+		{"<>", "Cán thiệp thời gian thực", "trong quá trình sáng tác tùy chỉnh hướng cốt truyện"},
+		{"##", "Trường thiên phân lớp", "hỗ trợ cấu trúc phân lớp tập-chuỗi-chương sáng tác trường thiên"},
 	}
 	iconStyle := lipgloss.NewStyle().Foreground(colorAccent2).Bold(true)
 	featLabelStyle := lipgloss.NewStyle().Foreground(bodyTextColor)
@@ -1671,17 +1671,17 @@ func renderWelcome(width, height int, errMsg string, mode startupMode) string {
 	feats := strings.Join(featLines, "\n")
 
 	// nhậpgợi ý
-	prompt := lipgloss.NewStyle().Foreground(bodyTextColor).Render("在下方nhập你小说需求bắt đầu创作")
+	prompt := lipgloss.NewStyle().Foreground(bodyTextColor).Render("Nhập nhu cầu tiểu thuyết bên dưới để bắt đầu sáng tác")
 
 	modeLine := lipgloss.NewStyle().
 		Foreground(colorMuted).
-		Render("hiện tại模式:" + mode.label() + " · " + mode.subtitle())
+		Render("Chế độ hiện tại:" + mode.label() + " · " + mode.subtitle())
 
-	// 示例
+	// Ví dụ
 	examples := []string{
-		"写一部 12 章都市悬疑小说，主角是一名女法医",
-		"创作一部仙侠长篇，主角từ凡人修炼至飞升",
-		"写一个科幻短篇，讲述 AI 觉醒sau伦理困境",
+		"Viết tiểu thuyết trinh thám đô thị 12 chương, nhân vật chính là nữ pháp y",
+		"Sáng tác trường thiên tiên hiệp, nhân vật chính từ phàm nhân tu luyện đến phi thăng",
+		"Viết truyện ngắn khoa học viễn tưởng, kể về nan đề đạo đức sau khi AI thức tỉnh",
 	}
 	exStyle := lipgloss.NewStyle().Foreground(colorAccent)
 	dotStyle := lipgloss.NewStyle().Foreground(colorDim)
@@ -1691,7 +1691,7 @@ func renderWelcome(width, height int, errMsg string, mode startupMode) string {
 	}
 	exBlock := strings.Join(exLines, "\n")
 
-	// 组装
+	// Lắp ráp
 	var b strings.Builder
 	b.WriteString("\n")
 	b.WriteString(title)
@@ -1711,7 +1711,7 @@ func renderWelcome(width, height int, errMsg string, mode startupMode) string {
 	b.WriteString(exBlock)
 	b.WriteString("\n\n")
 	b.WriteString(lipgloss.NewStyle().Foreground(colorDim).Italic(true).
-		Render("Tab 切换模式 · 快速bắt đầu下 Enter 直接创作 · 共创规划下 Enter 进入hội thoại"))
+		Render("Tab chuyển chế độ · bắt đầu nhanh ấn Enter sáng tác ngay · quy hoạch cùng Enter vào hội thoại"))
 
 	if errMsg != "" {
 		b.WriteString("\n\n")

@@ -34,56 +34,56 @@ func Run(ctx context.Context, deps Deps, opts Options) (<-chan Event, error) {
 			}
 		}
 
-		emit(StageScan, 0, 0, "扫描 simulate 语料...", nil)
+		emit(StageScan, 0, 0, "quét simulate 语料...", nil)
 		sources, err := scanSources(opts.SourceDir)
 		if err != nil {
-			emit(StageError, 0, 0, "扫描 simulate thư mục失败", err)
+			emit(StageError, 0, 0, "quét simulate thư mụcthất bại", err)
 			return
 		}
 		if len(sources) == 0 {
-			emit(StageError, 0, 0, "simulate thư mụctrong没有可分析 .txt/.md/.markdown tệp", fmt.Errorf("no simulation sources"))
+			emit(StageError, 0, 0, "simulate thư mụctrong没有可phân tích .txt/.md/.markdown tệp", fmt.Errorf("no simulation sources"))
 			return
 		}
 
 		existing, err := deps.Store.Simulation.Load()
 		if err != nil {
-			emit(StageError, 0, len(sources), "đọc既有画像失败", err)
+			emit(StageError, 0, len(sources), "đọc既有画像thất bại", err)
 			return
 		}
 		pending := pendingSources(existing, sources)
 		if len(pending) == 0 {
-			emit(StageDone, 0, len(sources), "画像đã是最新，chưa发现新增或变更文章", nil)
+			emit(StageDone, 0, len(sources), "画像đã是mới nhất，chưakhám phá新增或thay đổi文章", nil)
 			return
 		}
 
 		reports := make([]domain.SimulationSourceReport, 0, len(pending))
 		for i, source := range pending {
 			if err := ctx.Err(); err != nil {
-				emit(StageError, i, len(pending), "用户取消画像分析", err)
+				emit(StageError, i, len(pending), "用户bỏ画像phân tích", err)
 				return
 			}
-			emit(StageAnalyze, i+1, len(pending), fmt.Sprintf("分析仿写语料 %d/%d:%s", i+1, len(pending), source.RelativePath), nil)
+			emit(StageAnalyze, i+1, len(pending), fmt.Sprintf("phân tích仿写语料 %d/%d:%s", i+1, len(pending), source.RelativePath), nil)
 			report, err := AnalyzeSource(ctx, deps.LLM, deps.Prompts.Source, source)
 			if err != nil {
-				emit(StageError, i+1, len(pending), "语料分析失败", err)
+				emit(StageError, i+1, len(pending), "语料phân tíchthất bại", err)
 				return
 			}
 			reports = append(reports, *report)
 		}
 
 		allReports := mergeSourceReports(existing, reports)
-		emit(StageMerge, len(pending), len(pending), "合并仿写画像...", nil)
+		emit(StageMerge, len(pending), len(pending), "hợp nhất仿写画像...", nil)
 		synthesis, err := MergeSynthesis(ctx, deps.LLM, deps.Prompts.Merge, existing, allReports)
 		if err != nil {
-			emit(StageError, len(pending), len(pending), "画像合并失败", err)
+			emit(StageError, len(pending), len(pending), "画像hợp nhấtthất bại", err)
 			return
 		}
 		profile := buildProfile(existing, opts.SourceDir, pending, reports, *synthesis, time.Now())
 		if err := deps.Store.Simulation.Save(profile); err != nil {
-			emit(StageError, len(pending), len(pending), "lưu仿写画像失败", err)
+			emit(StageError, len(pending), len(pending), "lưu仿写画像thất bại", err)
 			return
 		}
-		emit(StageDone, len(pending), len(pending), fmt.Sprintf("仿写画像đãcập nhật:新增/变更 %d 篇，累计 %d 篇", len(pending), len(profile.Corpus.Sources)), nil)
+		emit(StageDone, len(pending), len(pending), fmt.Sprintf("仿写画像đãcập nhật:新增/thay đổi %d 篇，tích lũy %d 篇", len(pending), len(profile.Corpus.Sources)), nil)
 	}()
 	return events, nil
 }
@@ -166,7 +166,7 @@ func buildProfile(
 ) domain.SimulationProfile {
 	stamp := now.Format(time.RFC3339)
 	profile := domain.SimulationProfile{
-		Version:   domain.SimulationProfileVersion,
+		Version: domain.SimulationProfileVersion,
 		CreatedAt: stamp,
 		UpdatedAt: stamp,
 		Corpus: domain.SimulationCorpusManifest{
@@ -253,20 +253,20 @@ func sortProfile(profile *domain.SimulationProfile) {
 func buildSourceUserPrompt(source scannedSource) string {
 	payload := map[string]any{
 		"relative_path": source.RelativePath,
-		"sha256":        source.SHA256,
-		"size_bytes":    source.SizeBytes,
-		"content":       compactSourceContent(source.content),
+		"sha256": source.SHA256,
+		"size_bytes": source.SizeBytes,
+		"content": compactSourceContent(source.content),
 	}
-	data, _ := json.MarshalIndent(payload, "", "  ")
+	data, _ := json.MarshalIndent(payload, "", " ")
 	return "Analyze this simulation corpus source and return only the requested JSON object.\n\n" + string(data)
 }
 
 func buildMergeUserPrompt(existing *domain.SimulationProfile, reports []domain.SimulationSourceReport) string {
 	payload := map[string]any{
 		"existing_profile": domain.CompactSimulationProfile(existing),
-		"source_reports":   reports,
+		"source_reports": reports,
 	}
-	data, _ := json.MarshalIndent(payload, "", "  ")
+	data, _ := json.MarshalIndent(payload, "", " ")
 	return "Merge these reports into a reusable writing simulation profile. Return only the requested JSON object.\n\n" + string(data)
 }
 

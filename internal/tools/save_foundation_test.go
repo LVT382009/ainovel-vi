@@ -18,9 +18,9 @@ func TestSaveFoundationPersistsPlanningTier(t *testing.T) {
 
 	tool := NewSaveFoundationTool(store)
 	args, err := json.Marshal(map[string]any{
-		"type":    "premise",
-		"content": "# 测试书名\n\n## 题材和基调\n测试",
-		"scale":   "long",
+		"type": "premise",
+		"content": "# kiểm thử书名\n\n## 题材和基调\nkiểm thử",
+		"scale": "long",
 	})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
@@ -58,7 +58,7 @@ func TestSaveFoundationPremiseSetsNovelName(t *testing.T) {
 		"content": `# 长夜燃灯
 
 ## 题材和基调
-东方玄幻，冷硬求生。`,
+东方玄幻，冷硬求生.`,
 	})
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
@@ -93,9 +93,9 @@ func TestSaveFoundationOutlineClearsLayeredStateWhenDowngrading(t *testing.T) {
 	tool := NewSaveFoundationTool(store)
 
 	layeredArgs, err := json.Marshal(map[string]any{
-		"type":    "layered_outline",
-		"content": `[{"index":1,"title":"第一卷","theme":"主题","arcs":[{"index":1,"title":"第一弧","goal":"目标","chapters":[{"chapter":1,"title":"第一章","core_event":"开局","hook":"继续"}]}]}]`,
-		"scale":   "long",
+		"type": "layered_outline",
+		"content": `[{"index":1,"title":"第一tập","theme":"chủ đề","arcs":[{"index":1,"title":"第一chuỗi","goal":"mục tiêu","chapters":[{"chapter":1,"title":"第一章","core_event":"开局","hook":"tiếp"}]}]}]`,
+		"scale": "long",
 	})
 	if err != nil {
 		t.Fatalf("Marshal layered args: %v", err)
@@ -105,9 +105,9 @@ func TestSaveFoundationOutlineClearsLayeredStateWhenDowngrading(t *testing.T) {
 	}
 
 	outlineArgs, err := json.Marshal(map[string]any{
-		"type":    "outline",
-		"content": `[{"chapter":1,"title":"第一章","core_event":"改为trong篇","hook":"继续"}]`,
-		"scale":   "mid",
+		"type": "outline",
+		"content": `[{"chapter":1,"title":"第一章","core_event":"改为trong篇","hook":"tiếp"}]`,
+		"scale": "mid",
 	})
 	if err != nil {
 		t.Fatalf("Marshal outline args: %v", err)
@@ -162,14 +162,14 @@ func TestSaveFoundationAppendVolume(t *testing.T) {
 
 	tool := NewSaveFoundationTool(s)
 
-	// 先tạo初始 layered_outline（卷1）
+	// 先tạoban đầu layered_outline(tập1)
 	layeredArgs, _ := json.Marshal(map[string]any{
 		"type": "layered_outline",
 		"content": []map[string]any{{
-			"index": 1, "title": "第一卷", "theme": "起步",
+			"index": 1, "title": "第一tập", "theme": "起步",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "首弧", "goal": "目标",
-				"chapters": []map[string]any{{"title": "第一章", "core_event": "开局", "hook": "继续"}},
+				"index": 1, "title": "首chuỗi", "goal": "mục tiêu",
+				"chapters": []map[string]any{{"title": "第一章", "core_event": "开局", "hook": "tiếp"}},
 			}},
 		}},
 		"scale": "long",
@@ -178,14 +178,14 @@ func TestSaveFoundationAppendVolume(t *testing.T) {
 		t.Fatalf("Execute layered: %v", err)
 	}
 
-	// append_volume:追加卷2
+	// append_volume:thêm vàotập2
 	appendArgs, _ := json.Marshal(map[string]any{
 		"type": "append_volume",
 		"content": map[string]any{
-			"index": 2, "title": "第二卷", "theme": "nâng cấp",
+			"index": 2, "title": "第二tập", "theme": "nâng cấp",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "弧一", "goal": "目标",
-				"chapters": []map[string]any{{"title": "新章", "core_event": "推进", "hook": "钩子"}},
+				"index": 1, "title": "chuỗi一", "goal": "mục tiêu",
+				"chapters": []map[string]any{{"title": "新章", "core_event": "推进", "hook": "móc nối"}},
 			}},
 		},
 	})
@@ -199,13 +199,13 @@ func TestSaveFoundationAppendVolume(t *testing.T) {
 		t.Fatalf("expected volume=2, got %v", result["volume"])
 	}
 
-	// xác minhđại cương有 2 卷
+	// xác minhđại cương有 2 tập
 	volumes, _ := s.Outline.LoadLayeredOutline()
 	if len(volumes) != 2 {
 		t.Fatalf("expected 2 volumes, got %d", len(volumes))
 	}
-	if volumes[1].Title != "第二卷" {
-		t.Fatalf("expected title '第二卷', got %q", volumes[1].Title)
+	if volumes[1].Title != "第二tập" {
+		t.Fatalf("expected title '第二tập', got %q", volumes[1].Title)
 	}
 }
 
@@ -221,28 +221,28 @@ func TestSaveFoundationAppendVolumeValidation(t *testing.T) {
 
 	tool := NewSaveFoundationTool(s)
 
-	// 初始卷
+	// ban đầutập
 	layeredArgs, _ := json.Marshal(map[string]any{
 		"type": "layered_outline",
 		"content": []map[string]any{{
-			"index": 1, "title": "第一卷", "theme": "起步",
+			"index": 1, "title": "第一tập", "theme": "起步",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "首弧", "goal": "目标",
-				"chapters": []map[string]any{{"title": "第一章", "core_event": "开局", "hook": "继续"}},
+				"index": 1, "title": "首chuỗi", "goal": "mục tiêu",
+				"chapters": []map[string]any{{"title": "第一章", "core_event": "开局", "hook": "tiếp"}},
 			}},
 		}},
 		"scale": "long",
 	})
 	tool.Execute(context.Background(), layeredArgs)
 
-	// Index không递增 → 应失败（cấu trúc性校验）
+	// Index khôngtăng dần → 应thất bại(cấu trúc性kiểm chứng)
 	appendArgs, _ := json.Marshal(map[string]any{
 		"type": "append_volume",
 		"content": map[string]any{
 			"index": 1, "title": "lặp lại Index", "theme": "x",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "弧一", "goal": "目标",
-				"chapters": []map[string]any{{"title": "章", "core_event": "sự kiện", "hook": "钩子"}},
+				"index": 1, "title": "chuỗi一", "goal": "mục tiêu",
+				"chapters": []map[string]any{{"title": "章", "core_event": "sự kiện", "hook": "móc nối"}},
 			}},
 		},
 	})
@@ -252,8 +252,8 @@ func TestSaveFoundationAppendVolumeValidation(t *testing.T) {
 	}
 }
 
-// TestSaveFoundationAppendVolumeRejectsAfterComplete xác minh Phase=Complete saukhông允许 append_volume.
-// 取代旧"Final 卷拒绝追加"语义（Final 字段đãxóa）.
+// TestSaveFoundationAppendVolumeRejectsAfterComplete xác minh Phase=Complete saukhôngcho phép append_volume.
+// 取代旧"Final tậptừ chốithêm vào"语义(Final trườngđãxóa).
 func TestSaveFoundationAppendVolumeRejectsAfterComplete(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -271,9 +271,9 @@ func TestSaveFoundationAppendVolumeRejectsAfterComplete(t *testing.T) {
 	appendArgs, _ := json.Marshal(map[string]any{
 		"type": "append_volume",
 		"content": map[string]any{
-			"index": 1, "title": "尝试续写", "theme": "x",
+			"index": 1, "title": "尝试tiếp viết", "theme": "x",
 			"arcs": []map[string]any{{
-				"index": 1, "title": "弧", "goal": "g",
+				"index": 1, "title": "chuỗi", "goal": "g",
 				"chapters": []map[string]any{{"title": "章", "core_event": "e", "hook": "h"}},
 			}},
 		},
@@ -294,9 +294,9 @@ func TestSaveFoundationUpdateCompass(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"type": "update_compass",
 		"content": map[string]any{
-			"ending_direction": "主角面对最终抉择",
-			"open_threads":     []string{"线索A", "quan hệB"},
-			"estimated_scale":  "预计 4-6 卷",
+			"ending_direction": "主角面对cuối cùng抉择",
+			"open_threads": []string{"线索A", "quan hệB"},
+			"estimated_scale": "预计 4-6 tập",
 		},
 	})
 	_, err := tool.Execute(context.Background(), args)
@@ -308,7 +308,7 @@ func TestSaveFoundationUpdateCompass(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadCompass: %v", err)
 	}
-	if compass == nil || compass.EndingDirection != "主角面对最终抉择" {
+	if compass == nil || compass.EndingDirection != "主角面对cuối cùng抉择" {
 		t.Fatalf("unexpected compass: %+v", compass)
 	}
 	if len(compass.OpenThreads) != 2 {
@@ -323,8 +323,8 @@ func TestSaveFoundationUpdateCompassOverridesLastUpdated(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 	if err := s.Progress.Save(&domain.Progress{
-		NovelName:         "光斑",
-		Phase:             domain.PhaseWriting,
+		NovelName: "光斑",
+		Phase: domain.PhaseWriting,
 		CompletedChapters: []int{1, 2, 3, 5, 4}, // 乱序，xác minh取 max 而非 len
 	}); err != nil {
 		t.Fatalf("Save progress: %v", err)
@@ -334,9 +334,9 @@ func TestSaveFoundationUpdateCompassOverridesLastUpdated(t *testing.T) {
 	args, _ := json.Marshal(map[string]any{
 		"type": "update_compass",
 		"content": map[string]any{
-			"ending_direction": "主角面对最终抉择",
-			"open_threads":     []string{"线索A"},
-			"last_updated":     0, // LLM 通常忘填或留 0
+			"ending_direction": "主角面对cuối cùng抉择",
+			"open_threads": []string{"线索A"},
+			"last_updated": 0, // LLM 通常忘填或留 0
 		},
 	})
 	if _, err := tool.Execute(context.Background(), args); err != nil {
@@ -361,8 +361,8 @@ func TestSaveFoundationUpdateCompassRequiresDirection(t *testing.T) {
 
 	tool := NewSaveFoundationTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"type":    "update_compass",
-		"content": map[string]any{"estimated_scale": "3 卷"},
+		"type": "update_compass",
+		"content": map[string]any{"estimated_scale": "3 tập"},
 	})
 	_, err := tool.Execute(context.Background(), args)
 	if err == nil {
@@ -382,11 +382,11 @@ func TestSaveFoundationAcceptsDirectJSONArrayContent(t *testing.T) {
 		"type": "outline",
 		"content": []map[string]any{
 			{
-				"chapter":    1,
-				"title":      "第一章",
+				"chapter": 1,
+				"title": "第一章",
 				"core_event": "主角登场",
-				"hook":       "继续",
-				"scenes":     []string{"cảnh一", "cảnh二"},
+				"hook": "tiếp",
+				"scenes": []string{"cảnh一", "cảnh二"},
 			},
 		},
 		"scale": "short",
@@ -408,9 +408,9 @@ func TestSaveFoundationAcceptsDirectJSONArrayContent(t *testing.T) {
 	}
 }
 
-// completeBookSetup 建一份处于 writing 阶段最小 Store，用于 complete_book 系列测试.
-// complete_book không校验 layered_outline chương齐全（判定责任在 LLM "完结判定清单"），
-// công cụ层只校验 PendingRewrites 为空,progress đã初始化.
+// completeBookSetup 建一份处于 writing phễu最小 Store，用于 complete_book 系列kiểm thử.
+// complete_book khôngkiểm chứng layered_outline chương齐全(判定trách nhiệm在 LLM "完结判定清单")，
+// công cụ层只kiểm chứng PendingRewrites 为空,progress đãkhởi tạo.
 func completeBookSetup(t *testing.T) *store.Store {
 	t.Helper()
 	dir := t.TempDir()
@@ -450,7 +450,7 @@ func TestSaveFoundationCompleteBookPushesPhaseComplete(t *testing.T) {
 }
 
 func TestSaveFoundationCompleteBookRejectsBeforeWriting(t *testing.T) {
-	// 规划阶段误调 complete_book phảiđược拒，否则会直接跳过整本写作.
+	// 规划phễu误调 complete_book phảiđược拒，否则会trực tiếpbỏ qua整本写作.
 	dir := t.TempDir()
 	s := store.NewStore(dir)
 	if err := s.Init(); err != nil {

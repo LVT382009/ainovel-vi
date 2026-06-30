@@ -9,8 +9,8 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// Snapshot 是对 output thư mục全部工件只读快照.
-// 所有规则hàm只nhận Snapshot，không直接访问tệp系统.
+// Snapshot la anh xa chi doc cua toan bo tac pham trong thu muc output.
+// Tat ca ham quy tac chi nhan Snapshot, khong truy cap truc tiep he thong tep.
 type Snapshot struct {
 	Progress      *domain.Progress
 	RunMeta       *domain.RunMeta
@@ -29,11 +29,11 @@ type Snapshot struct {
 	Plans         map[int]*domain.ChapterPlan
 	Summaries     map[int]*domain.ChapterSummary
 
-	LoadErrors []string // 非 NotExist tải失败，区分"không códữ liệu"和"đọc出错"
+	LoadErrors []string // Loi tai khong phai NotExist, phan biet "khong co du lieu" va "loi doc"
 }
 
-// Load từ store trongđọc全部工件，构建只读快照.
-// tệpkhông存在视为"không códữ liệu"（字段保持零值）;其他lỗighi chép到 LoadErrors.
+// Load tu store doc toan bo tac pham, xay dung anh xa chi doc.
+// Tep khong ton tai xem nhu "khong co du lieu" (truong giu gia tri mac dinh); loi khac ghi vao LoadErrors.
 func Load(s *store.Store) Snapshot {
 	snap := Snapshot{
 		Reviews:   make(map[int]*domain.ReviewEntry),
@@ -98,7 +98,7 @@ func Load(s *store.Store) Snapshot {
 	return snap
 }
 
-// CompletedCount trả vềđãhoàn thànhchương数（an toàn访问）.
+// CompletedCount tra ve so chuong da hoan thanh (truy cap an toan).
 func (s *Snapshot) CompletedCount() int {
 	if s.Progress == nil {
 		return 0
@@ -106,7 +106,7 @@ func (s *Snapshot) CompletedCount() int {
 	return len(s.Progress.CompletedChapters)
 }
 
-// LatestCompleted trả về最大đãhoàn thànhchương号;không có则trả về 0.
+// LatestCompleted tra ve so chuong lon nhat da hoan thanh; neu khong co thi tra ve 0.
 func (s *Snapshot) LatestCompleted() int {
 	if s.Progress == nil {
 		return 0

@@ -9,53 +9,53 @@ import (
 )
 
 type contextBuildState struct {
-	chapter         int
-	profile         domain.ContextProfile
-	progress        *domain.Progress
-	runMeta         *domain.RunMeta
-	currentEntry    *domain.OutlineEntry
-	chapterPlan     *domain.ChapterPlan
-	storyThreads    []domain.RecallItem
-	foreshadow      []domain.ForeshadowEntry
-	relationships   []domain.RelationshipEntry
+	chapter int
+	profile domain.ContextProfile
+	progress *domain.Progress
+	runMeta *domain.RunMeta
+	currentEntry *domain.OutlineEntry
+	chapterPlan *domain.ChapterPlan
+	storyThreads []domain.RecallItem
+	foreshadow []domain.ForeshadowEntry
+	relationships []domain.RelationshipEntry
 	allStateChanges []domain.StateChange
-	styleRules      *domain.WritingStyleRules
+	styleRules *domain.WritingStyleRules
 }
 
 type chapterContextEnvelope struct {
-	Working    map[string]any
-	Episodic   map[string]any
+	Working map[string]any
+	Episodic map[string]any
 	References map[string]any
-	Selected   map[string]any
+	Selected map[string]any
 }
 
 type architectContextEnvelope struct {
-	Planning   map[string]any
+	Planning map[string]any
 	Foundation map[string]any
 	References map[string]any
 }
 
 func newChapterContextEnvelope() chapterContextEnvelope {
 	return chapterContextEnvelope{
-		Working:    make(map[string]any),
-		Episodic:   make(map[string]any),
+		Working: make(map[string]any),
+		Episodic: make(map[string]any),
 		References: make(map[string]any),
-		Selected:   make(map[string]any),
+		Selected: make(map[string]any),
 	}
 }
 
 func newArchitectContextEnvelope() architectContextEnvelope {
 	return architectContextEnvelope{
-		Planning:   make(map[string]any),
+		Planning: make(map[string]any),
 		Foundation: make(map[string]any),
 		References: make(map[string]any),
 	}
 }
 
 func (e chapterContextEnvelope) apply(result map[string]any) {
-	// 合并而非替换:Execute chươngđường dẫn会先sau apply 两个信封（seed + buildChapterContext），
-	// 整体赋值会让第二次 apply 丢弃 seed 容器内容，working_memory.* 等 canonical
-	// đường dẫn随之失效（prompt 指针指向空气，model只能靠顶层镜像模糊容错）.
+	// hợp nhất而非thay thế:Execute chươngđường dẫn会先sau apply 两个信封(seed + buildChapterContext)，
+	// tổng thể赋值会让第二次 apply 丢弃 seed container内容，working_memory.* 等 canonical
+	// đường dẫn随之失效(prompt con trỏ指向空气，model只能靠顶层phản chiếumờ nhạt容错).
 	mergeEnvelopeSection(result, "working_memory", e.Working)
 	mergeEnvelopeSection(result, "episodic_memory", e.Episodic)
 	mergeEnvelopeSection(result, "reference_pack", e.References)
@@ -67,7 +67,7 @@ func (e chapterContextEnvelope) apply(result map[string]any) {
 	mergeContextSection(result, e.References)
 }
 
-// mergeEnvelopeSection 把 section 合并进 result[key] 既有容器;容器không存在时直接挂载.
+// mergeEnvelopeSection 把 section hợp nhất进 result[key] 既有container;containerkhông存在时trực tiếp挂载.
 func mergeEnvelopeSection(result map[string]any, key string, section map[string]any) {
 	if existing, ok := result[key].(map[string]any); ok {
 		for k, v := range section {
@@ -93,7 +93,7 @@ func mergeContextSection(result map[string]any, section map[string]any) {
 	}
 }
 
-// buildProgressStatus 仅在 Coordinator 调用（không传 chapter）时trả về进度tóm tắt,
+// buildProgressStatus 仅在 Coordinator 调用(không传 chapter)时trả vềtiến độtóm tắt,
 // Writer khôngcần这些信息,避免干扰写作.
 func (t *ContextTool) buildProgressStatus(result map[string]any) {
 	progress, err := t.store.Progress.Load()
@@ -101,12 +101,12 @@ func (t *ContextTool) buildProgressStatus(result map[string]any) {
 		return
 	}
 	status := map[string]any{
-		"phase":              string(progress.Phase),
-		"flow":               string(progress.Flow),
+		"phase": string(progress.Phase),
+		"flow": string(progress.Flow),
 		"completed_chapters": len(progress.CompletedChapters),
-		"total_chapters":     progress.TotalChapters,
-		"next_chapter":       progress.NextChapter(),
-		"total_word_count":   progress.TotalWordCount,
+		"total_chapters": progress.TotalChapters,
+		"next_chapter": progress.NextChapter(),
+		"total_word_count": progress.TotalWordCount,
 	}
 	if progress.InProgressChapter > 0 {
 		status["in_progress_chapter"] = progress.InProgressChapter
@@ -126,20 +126,20 @@ func (t *ContextTool) buildProgressStatus(result map[string]any) {
 	result["progress_status"] = status
 }
 
-// buildUserRules 把合并sau Bundle 注入 working_memory.user_rules（canonical đường dẫn）.
+// buildUserRules 把hợp nhấtsau Bundle 注入 working_memory.user_rules(canonical đường dẫn).
 //
 // 单点注入:writer / editor / architect / coordinator 任一đường dẫn调用 novel_context
-// 都能在 working_memory.user_rules 拿到一致偏好.architect đường dẫn原本没有 working_memory，
-// 由本hàm按需新建（仅装 user_rules）;chapter > 0 đường dẫn下 working_memory đã存在，直接嵌入.
+// 都能在 working_memory.user_rules 拿到nhất quánsở thích.architect đường dẫn原本没有 working_memory，
+// 由本hàm按需新建(仅装 user_rules);chapter > 0 đường dẫn下 working_memory đã存在，trực tiếp嵌入.
 //
-// 即便 Bundle 为空也注入，保持字段稳定，避免 LLM 看到 user_rules=null 而走异常分支.
+// 即便 Bundle 为空也注入，保持trườngổn định，避免 LLM 看到 user_rules=null 而走bất thường分支.
 //
-// 注入策略:只给 LLM 看 structured + preferences——这两项才是创作时cần遵循偏好.
-// sources / conflicts 是诊断信息（用户冲突排查），không进 LLM;由 CLI khởi động诊断面板按需展示.
+// 注入chiến lược:只给 LLM 看 structured + preferences — — 这两项才是sáng tác时cần遵循sở thích.
+// sources / conflicts 是诊断信息(用户xung đột排查)，không进 LLM;由 CLI khởi động诊断面板按需展示.
 func (t *ContextTool) buildUserRules(result map[string]any) {
 	bundle := rules.Merge(rules.Load(t.rulesOpts))
 	payload := map[string]any{
-		"structured":  bundle.Structured,
+		"structured": bundle.Structured,
 		"preferences": bundle.Preferences,
 	}
 	working, ok := result["working_memory"].(map[string]any)
@@ -150,11 +150,11 @@ func (t *ContextTool) buildUserRules(result map[string]any) {
 	working["user_rules"] = payload
 }
 
-// buildUserDirectives 把用户长效创作要求注入 working_memory.user_directives（canonical đường dẫn）.
+// buildUserDirectives 把用户长效sáng tác要求注入 working_memory.user_directives(canonical đường dẫn).
 //
 // với buildUserRules 同为单点注入:writer / editor / architect / coordinator 任一đường dẫn
-// 都拿到一致列表.空列表也注入 []，保持字段稳定（同 user_rules 先例），
-// 也让 prompt 指针一致性测试天然可解析.条目形状见 directiveFacts.
+// 都拿到nhất quán列表.空列表也注入 []，保持trườngổn định(同 user_rules 先例)，
+// 也让 prompt con trỏnhất quánkiểm thử天然可phân tích.条目形状见 directiveFacts.
 func (t *ContextTool) buildUserDirectives(result map[string]any, warn func(string, error)) {
 	list, err := t.store.Directives.Load()
 	if err != nil {
@@ -262,23 +262,23 @@ func (t *ContextTool) prepareChapterContext(chapter int, envelope *chapterContex
 	}
 	state.chapterPlan = chapterPlan
 
-	// 是否正在重写本章:决定 novel_context 是否补"重写专用"事实.
+	// 是否正在重写本章:决定 novel_context 是否补"重写chuyên dụng"事实.
 	isRewrite := progress != nil && slices.Contains(progress.PendingRewrites, chapter)
 
-	// 暴露 draft 是否đã存在事实:让 writer được重派时能自行判断跳过重写还是覆盖.
-	// 只暴露 exists + word_count，không注入正文（正文让 writer 按需用 read_chapter 拉）.
+	// 暴露 draft 是否đã存在事实:让 writer được重派时能自行判断bỏ qua重写还是覆盖.
+	// 只暴露 exists + word_count，không注入nội dung chính(nội dung chính让 writer 按需用 read_chapter 拉).
 	if _, draftWords, draftErr := t.store.Drafts.LoadChapterContent(chapter); draftErr == nil && draftWords > 0 {
 		envelope.Working["chapter_draft"] = map[string]any{
-			"exists":     true,
+			"exists": true,
 			"word_count": draftWords,
 		}
 	} else if draftErr != nil {
 		warn("chapter_draft", draftErr)
 	}
 
-	// 重写时把"为什么改 + 改哪里"交给 writer:理由来自返工hàng đợi，具体批评来自本章评审
-	// （selectReviewLessons 只召回 chapter-1..chapter-3，恰好漏掉本章本身，writer 又không có读评审công cụ）.
-	// 正文không在此注入——保持"正文按需 read_chapter 拉"约定không破.
+	// 重写时把"为什么改 + 改哪里"交给 writer:理由来自返工hàng đợi，cụ thể批评来自本章评审
+	// (selectReviewLessons 只召回 chapter-1..chapter-3，恰好漏掉本章本身，writer 又không có读评审công cụ).
+	// nội dung chínhkhông在此注入 — — 保持"nội dung chính按需 read_chapter 拉"thỏa thuậnkhông破.
 	if isRewrite {
 		brief := map[string]any{"reason": progress.RewriteReason}
 		if review, reviewErr := t.store.World.LoadReview(chapter); reviewErr == nil && review != nil {
@@ -353,10 +353,10 @@ func (t *ContextTool) buildChapterContext(result map[string]any, state contextBu
 	envelope.apply(result)
 }
 
-// buildStyleStats 对全部đãhoàn thànhchương做全书级风格统计，注入 episodic_memory.style_stats.
-// 弧内评审窗口对"章均几十次句式 tic,章末形态同构,跨章复读"天然失明，只有
-// 全书统计能暴露——统计归代码（确定性），裁定归 LLM（editor 在 aesthetic 维度
-// 按数字判分，writer 据此自避免）.章数không足时 stylestat trả về nil，không注入.
+// buildStyleStats 对toàn bộđãhoàn thànhchương做全书级风格đếm，注入 episodic_memory.style_stats.
+// chuỗi内评审窗口对"章均几十次句式 tic,章末形态同构,跨章复读"天然失明，只有
+// 全书đếm能暴露 — — đếm归代码(确定性)，裁定归 LLM(editor 在 aesthetic 维度
+// 按数字判分，writer 据此自避免).章数không足时 stylestat trả về nil，không注入.
 func (t *ContextTool) buildStyleStats(envelope *chapterContextEnvelope, state contextBuildState) {
 	if state.progress == nil || len(state.progress.CompletedChapters) == 0 {
 		return
@@ -365,7 +365,7 @@ func (t *ContextTool) buildStyleStats(envelope *chapterContextEnvelope, state co
 	slices.Sort(completed)
 	chapters := make([]string, 0, len(completed))
 	for _, ch := range completed {
-		// 个别章đọc失败跳过:统计是 best-effort 事实，không因单章缺失放弃全书视野
+		// 个别章đọcthất bạibỏ qua:đếm是 best-effort 事实，không因单章mấttừ bỏ全书视野
 		if text, err := t.store.Drafts.LoadChapterText(ch); err == nil && text != "" {
 			chapters = append(chapters, text)
 		}
@@ -379,8 +379,8 @@ func (t *ContextTool) buildStyleStats(envelope *chapterContextEnvelope, state co
 	}
 
 	stats := stylestat.Compute(stylestat.Input{
-		Chapters:  chapters,
-		Titles:    titles,
+		Chapters: chapters,
+		Titles: titles,
 		Stopwords: t.styleStopwords(),
 	})
 	if stats == nil {
@@ -389,7 +389,7 @@ func (t *ContextTool) buildStyleStats(envelope *chapterContextEnvelope, state co
 	envelope.Episodic["style_stats"] = stats
 }
 
-// styleStopwords 收集nhân vật名với别名供短语挖掘lọc——xuất hiện人名天然高频，không是文风问题.
+// styleStopwords thu thậpnhân vật名vớitên khác供短语挖掘lọc — — xuất hiện人名天然高频，không是文风问题.
 func (t *ContextTool) styleStopwords() []string {
 	var words []string
 	if chars, err := t.store.Characters.Load(); err == nil {
@@ -466,15 +466,15 @@ func (t *ContextTool) buildChapterEpisodicMemory(envelope *chapterContextEnvelop
 		envelope.Episodic["foreshadow_ledger"] = state.foreshadow
 	}
 
-	// 配角名册:召回最近hoạt động次要nhân vật，让 Writer 在引入旧nhân vật时能保持口吻/定位一致
-	// không召回所有条目（长篇会膨胀），只给最近hoạt độngtrước N 个，按 LastSeenChapter 倒序
+	// 配角名册:召回最近hoạt độngthứ yếunhân vật，让 Writer 在引入旧nhân vật时能保持口吻/定位nhất quán
+	// không召回所有条目(长篇会phồng)，只给最近hoạt độngtrước N 个，按 LastSeenChapter 倒序
 	if recentCast, err := t.store.Cast.RecentActive(15); err == nil && len(recentCast) > 0 {
 		simplified := make([]map[string]any, 0, len(recentCast))
 		for _, e := range recentCast {
 			item := map[string]any{
-				"name":             e.Name,
-				"first_seen":       e.FirstSeenChapter,
-				"last_seen":        e.LastSeenChapter,
+				"name": e.Name,
+				"first_seen": e.FirstSeenChapter,
+				"last_seen": e.LastSeenChapter,
 				"appearance_count": e.AppearanceCount,
 			}
 			if e.BriefRole != "" {
@@ -505,7 +505,7 @@ func (t *ContextTool) buildChapterEpisodicMemory(envelope *chapterContextEnvelop
 	if state.profile.Layered && state.progress != nil {
 		pos := map[string]any{
 			"volume": state.progress.CurrentVolume,
-			"arc":    state.progress.CurrentArc,
+			"arc": state.progress.CurrentArc,
 		}
 		if volumes, err := t.store.Outline.LoadLayeredOutline(); err == nil {
 			globalCh := 1
@@ -556,7 +556,7 @@ func (t *ContextTool) buildChapterReferencePack(envelope *chapterContextEnvelope
 				if len(samples) > 0 {
 					voiceSamples = append(voiceSamples, map[string]any{
 						"character": c.Name,
-						"samples":   samples,
+						"samples": samples,
 					})
 				}
 				if len(voiceSamples) >= 5 {
@@ -597,10 +597,10 @@ func (t *ContextTool) buildArchitectPlanning(envelope *architectContextEnvelope,
 			for _, a := range v.Arcs {
 				if !a.IsExpanded() {
 					skeletonArcs = append(skeletonArcs, map[string]any{
-						"volume":             v.Index,
-						"arc":                a.Index,
-						"title":              a.Title,
-						"goal":               a.Goal,
+						"volume": v.Index,
+						"arc": a.Index,
+						"title": a.Title,
+						"goal": a.Goal,
 						"estimated_chapters": a.EstimatedChapters,
 					})
 				}
@@ -626,8 +626,8 @@ func (t *ContextTool) buildArchitectPlanning(envelope *architectContextEnvelope,
 		warn("volume_summaries", err)
 	}
 
-	// completion_signals 把"全书是否该结尾"关键事实集trong呈现，
-	// 让架构师在裁定 complete_book / append_volume 时一眼看到对照面.
+	// completion_signals 把"全书是否该结尾"th then chốt事实集trong呈现，
+	// 让kiến trúc师在裁定 complete_book / append_volume 时一眼看到đối chiếu面.
 	// 散落在 progress / compass / foreshadow / layered_outline 里靠 LLM 脑算容易漏.
 	envelope.Planning["completion_signals"] = t.completionSignals(layered, compass)
 }

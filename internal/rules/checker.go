@@ -6,17 +6,17 @@ import (
 	"unicode/utf8"
 )
 
-// Check 对chương正文按cấu trúc化规则进行机械kiểm tra，trả về违规事实列表.
+// Check kiểm tra văn bản chương theo quy tắc cấu trúc hóa, trả về danh sách vi phạm.
 //
-// 设计契约:
-//   - 仅返事实，không下指令（铁律一）
-//   - không阻断任何调用方流程
-//   - severity 按规则kiểu固定ánh xạ（参见 types.go 注释表）
+// Thiết kế hợp đồng:
+//   - Chỉ trả về sự thật, không ra lệnh (luật sắt 1)
+//   - Không chặn bất kỳ luồng gọi nào
+//   - severity ánh xạ cố định theo kiểu quy tắc (xem bảng ghi chú types.go)
 //
 // tham số:
-//   - text:chương正文（终稿或草稿都可）
-//   - wordCount:chương字数（rune 计数）.<0 时由 checker 自行计算，避免调用方lặp lại O(n) 扫描.
-//   - s:合并saucấu trúc化规则;IsEmpty 时直接trả về nil.
+//   - text: nội dung chương (bản cuối hoặc bản nháp đều được)
+//   - wordCount: số chữ chương (rune). <0 thì checker tự tính, tránh bên gọi lặp lại quét O(n).
+//   - s: hợp nhất sau cấu trúc hóa quy tắc; IsEmpty thì trực tiếp trả về nil.
 func Check(text string, wordCount int, s Structured) []Violation {
 	if s.IsEmpty() {
 		return nil
@@ -33,8 +33,8 @@ func Check(text string, wordCount int, s Structured) []Violation {
 	return violations
 }
 
-// forbidden_chars:出现 ≥1 次即 error.
-// 同一条规则只产生一条 violation，actual 是出现次数.
+// forbidden_chars: xuất hiện >= 1 lần thì error.
+// Cùng một quy tắc chỉ tạo một violation, actual là số lần xuất hiện.
 func appendForbiddenChars(vs []Violation, text string, list []string) []Violation {
 	for _, ch := range list {
 		if ch == "" {
@@ -54,7 +54,7 @@ func appendForbiddenChars(vs []Violation, text string, list []string) []Violatio
 	return vs
 }
 
-// forbidden_phrases:出现 ≥1 次即 error;行为với forbidden_chars 一致，仅 rule 名区分.
+// forbidden_phrases: xuất hiện >= 1 lần thì error; hành vi với forbidden_chars nhất quán, chỉ khác tên quy tắc.
 func appendForbiddenPhrases(vs []Violation, text string, list []string) []Violation {
 	for _, ph := range list {
 		if ph == "" {
@@ -74,8 +74,8 @@ func appendForbiddenPhrases(vs []Violation, text string, list []string) []Violat
 	return vs
 }
 
-// fatigue_words:本章出现次数超过阈值才违规，warning 级.
-// không跨章累计——跨章问题tiếp theo交诊断.
+// fatigue_words: chương này xuất hiện vượt ngưỡng mới vi phạm, cấp warning.
+// không cộng dồn xuyên chương - vấn đề xuyên chương giao chẩn đoán tiếp theo.
 func appendFatigueWords(vs []Violation, text string, m map[string]int) []Violation {
 	for word, limit := range m {
 		if word == "" || limit <= 0 {
@@ -96,9 +96,9 @@ func appendFatigueWords(vs []Violation, text string, m map[string]int) []Violati
 	return vs
 }
 
-// chapter_words:字数偏差.
-// 偏差 < 20%:warning;偏差 ≥ 20%:error.
-// 偏差公式:低于 min 用 (min-actual)/min;高于 max 用 (actual-max)/max.
+// chapter_words: độ lệch số chữ.
+// lệch < 20%: warning; lệch >= 20%: error.
+// công thức lệch: dưới min dùng (min-actual)/min; trên max dùng (actual-max)/max.
 func appendChapterWords(vs []Violation, wordCount int, rng *WordRange) []Violation {
 	if rng == nil {
 		return vs
@@ -116,7 +116,7 @@ func appendChapterWords(vs []Violation, wordCount int, rng *WordRange) []Violati
 		}
 		deviation = float64(wordCount-rng.Max) / float64(rng.Max)
 	default:
-		return vs // 在范围内
+		return vs // trong phạm vi
 	}
 
 	severity := SeverityWarning

@@ -9,15 +9,15 @@ import (
 )
 
 type slashCommandSpec struct {
-	Name        string
-	Aliases     []string
-	Group       string
-	Usage       string
+	Name string
+	Aliases []string
+	Group string
+	Usage string
 	Description string
 	AutoExecute bool
-	Hidden      bool
-	NeedsIdle   bool
-	Run         func(m Model, args []string) (tea.Model, tea.Cmd)
+	Hidden bool
+	NeedsIdle bool
+	Run func(m Model, args []string) (tea.Model, tea.Cmd)
 }
 
 type slashCommand struct {
@@ -52,10 +52,10 @@ func (s slashCommandSpec) matches(name string) bool {
 func commandRegistryInstance() commandRegistry {
 	return newCommandRegistry([]slashCommandSpec{
 		{
-			Name:        "help",
-			Group:       "system",
-			Usage:       "/help",
-			Description: "查看命令列表",
+			Name: "help",
+			Group: "system",
+			Usage: "/help",
+			Description: "Xem danh sách lệnh",
 			AutoExecute: true,
 			Run: func(m Model, _ []string) (tea.Model, tea.Cmd) {
 				m.help = newHelpState(m.width, m.height)
@@ -64,10 +64,10 @@ func commandRegistryInstance() commandRegistry {
 			},
 		},
 		{
-			Name:        "model",
-			Group:       "system",
-			Usage:       "/model [role]",
-			Description: "切换mặc định或nhân vậtmodel",
+			Name: "model",
+			Group: "system",
+			Usage: "/model [role]",
+			Description: "Chuyển đổi model mặc định hoặc nhân vật",
 			AutoExecute: true,
 			Run: func(m Model, args []string) (tea.Model, tea.Cmd) {
 				roleHint := ""
@@ -75,7 +75,7 @@ func commandRegistryInstance() commandRegistry {
 					roleHint = args[0]
 					if normalizeRoleKey(roleHint) == "" {
 						m.applyEvent(host.Event{
-							Time: time.Now(), Category: "ERROR", Summary: "chưa知nhân vật:" + roleHint, Level: "error",
+							Time: time.Now(), Category: "ERROR", Summary: "Chưa biết nhân vật: " + roleHint, Level: "error",
 						})
 						m.refreshEventViewport()
 						return m, nil
@@ -87,10 +87,10 @@ func commandRegistryInstance() commandRegistry {
 			},
 		},
 		{
-			Name:        "diag",
-			Group:       "analysis",
-			Usage:       "/diag",
-			Description: "诊断小说创作健康度",
+			Name: "diag",
+			Group: "analysis",
+			Usage: "/diag",
+			Description: "Chuẩn đoán sức khỏe sáng tác tiểu thuyết",
 			AutoExecute: true,
 			Run: func(m Model, _ []string) (tea.Model, tea.Cmd) {
 				m.reportSeq++
@@ -100,17 +100,17 @@ func commandRegistryInstance() commandRegistry {
 			},
 		},
 		{
-			Name:        "import",
-			Group:       "writing",
-			Usage:       "/import <path> [from=N]",
-			Description: "反推bên ngoài小说续写",
-			NeedsIdle:   true,
+			Name: "import",
+			Group: "writing",
+			Usage: "/import <path> [from=N]",
+			Description: "Suy ngược từ bên ngoài để tiếp tục tiểu thuyết",
+			NeedsIdle: true,
 			Run: func(m Model, args []string) (tea.Model, tea.Cmd) {
 				m.importSeq++
 				state, listenCmd, err := startImport(m.runtime, m.importSeq, args, m.width, m.height)
 				if err != nil {
 					m.applyEvent(host.Event{
-						Time: time.Now(), Category: "ERROR", Summary: "导入khởi động失败:" + err.Error(), Level: "error",
+						Time: time.Now(), Category: "ERROR", Summary: "Nhập khởi động thất bại: " + err.Error(), Level: "error",
 					})
 					m.refreshEventViewport()
 					return m, nil
@@ -121,23 +121,23 @@ func commandRegistryInstance() commandRegistry {
 			},
 		},
 		{
-			Name:        "cocreate",
-			Aliases:     []string{"plan"},
-			Group:       "writing",
-			Usage:       "/cocreate",
-			Description: "tạm dừng创作，共创规划tiếp theo阶段走向",
+			Name: "cocreate",
+			Aliases: []string{"plan"},
+			Group: "writing",
+			Usage: "/cocreate",
+			Description: "Tạm dừng sáng tác, cùng sáng tạo quy hoạch hướng đi giai đoạn tiếp theo",
 			AutoExecute: true,
 			Run: func(m Model, _ []string) (tea.Model, tea.Cmd) {
 				if m.mode != modeRunning {
 					m.applyEvent(host.Event{
-						Time: time.Now(), Category: "ERROR", Summary: "阶段共创仅在创作trong可用", Level: "error",
+						Time: time.Now(), Category: "ERROR", Summary: "Cùng sáng tạo giai đoạn chỉ khả dụng trong chế độ sáng tác", Level: "error",
 					})
 					m.refreshEventViewport()
 					return m, nil
 				}
 				if !m.runtime.PauseForCoCreate() {
 					m.applyEvent(host.Event{
-						Time: time.Now(), Category: "ERROR", Summary: "không có法进入阶段共创:全书đãhoàn thành或đã在共创trong", Level: "error",
+						Time: time.Now(), Category: "ERROR", Summary: "Không thể vào cùng sáng tạo giai đoạn: toàn bộ sách đã hoàn thành hoặc đã trong cùng sáng tạo", Level: "error",
 					})
 					m.refreshEventViewport()
 					return m, nil
@@ -149,17 +149,17 @@ func commandRegistryInstance() commandRegistry {
 			},
 		},
 		{
-			Name:        "simulate",
-			Group:       "writing",
-			Usage:       "/simulate",
-			Description: "đọc ./simulate 生成或增量cập nhật仿写画像",
-			NeedsIdle:   true,
+			Name: "simulate",
+			Group: "writing",
+			Usage: "/simulate",
+			Description: "Đọc ./simulate để tạo hoặc cập nhật tăng dần chân dung mô phỏng",
+			NeedsIdle: true,
 			Run: func(m Model, args []string) (tea.Model, tea.Cmd) {
 				m.simSeq++
 				state, listenCmd, err := startSimulate(m.runtime, m.simSeq, args, m.width, m.height)
 				if err != nil {
 					m.applyEvent(host.Event{
-						Time: time.Now(), Category: "ERROR", Summary: "仿写画像khởi động失败:" + err.Error(), Level: "error",
+						Time: time.Now(), Category: "ERROR", Summary: "Khởi động chân dung mô phỏng thất bại: " + err.Error(), Level: "error",
 					})
 					m.refreshEventViewport()
 					return m, nil
@@ -170,17 +170,17 @@ func commandRegistryInstance() commandRegistry {
 			},
 		},
 		{
-			Name:        "importsim",
-			Group:       "writing",
-			Usage:       "/importsim <profile.json>",
-			Description: "导入đã有仿写画像并按语料指纹合并",
-			NeedsIdle:   true,
+			Name: "importsim",
+			Group: "writing",
+			Usage: "/importsim <profile.json>",
+			Description: "Nhập chân dung mô phỏng đã có và hợp nhất theo dấu vân ngữ liệu",
+			NeedsIdle: true,
 			Run: func(m Model, args []string) (tea.Model, tea.Cmd) {
 				m.simSeq++
 				state, listenCmd, err := startImportSimulation(m.runtime, m.simSeq, args, m.width, m.height)
 				if err != nil {
 					m.applyEvent(host.Event{
-						Time: time.Now(), Category: "ERROR", Summary: "导入仿写画像失败:" + err.Error(), Level: "error",
+						Time: time.Now(), Category: "ERROR", Summary: "nhập vào仿写画像thất bại:" + err.Error(), Level: "error",
 					})
 					m.refreshEventViewport()
 					return m, nil
@@ -191,22 +191,22 @@ func commandRegistryInstance() commandRegistry {
 			},
 		},
 		{
-			Name:        "export",
-			Group:       "writing",
-			Usage:       "/export [path] [from=N] [to=M] [--overwrite]",
-			Description: "导出đãhoàn thànhchương为 TXT/EPUB",
+			Name: "export",
+			Group: "writing",
+			Usage: "/export [path] [from=N] [to=M] [--overwrite]",
+			Description: "xuấtđãhoàn thànhchương为 TXT/EPUB",
 			AutoExecute: true,
 			Run: func(m Model, args []string) (tea.Model, tea.Cmd) {
 				cmd, err := startExport(m.runtime, args)
 				if err != nil {
 					m.applyEvent(host.Event{
-						Time: time.Now(), Category: "ERROR", Summary: "导出khởi động失败:" + err.Error(), Level: "error",
+						Time: time.Now(), Category: "ERROR", Summary: "xuấtkhởi độngthất bại:" + err.Error(), Level: "error",
 					})
 					m.refreshEventViewport()
 					return m, nil
 				}
 				m.applyEvent(host.Event{
-					Time: time.Now(), Category: "SYSTEM", Summary: "正在导出...", Level: "info",
+					Time: time.Now(), Category: "SYSTEM", Summary: "正在xuất...", Level: "info",
 				})
 				m.refreshEventViewport()
 				return m, cmd
@@ -223,14 +223,14 @@ func (m Model) handleSlashCommand(cmd slashCommand) (tea.Model, tea.Cmd) {
 	spec, ok := commandRegistryInstance().Find(cmd.name)
 	if !ok {
 		m.applyEvent(host.Event{
-			Time: time.Now(), Category: "ERROR", Summary: "chưa知命令:/" + cmd.name, Level: "error",
+			Time: time.Now(), Category: "ERROR", Summary: "chưa知lệnh:/" + cmd.name, Level: "error",
 		})
 		m.refreshEventViewport()
 		return m, nil
 	}
 	if spec.NeedsIdle && m.snapshot.IsRunning {
 		m.applyEvent(host.Event{
-			Time: time.Now(), Category: "ERROR", Summary: "命令仅可在空闲trạng tháithực thi:/" + spec.Name, Level: "error",
+			Time: time.Now(), Category: "ERROR", Summary: "lệnh仅可在rảnhtrạng tháithực thi:/" + spec.Name, Level: "error",
 		})
 		m.refreshEventViewport()
 		return m, nil

@@ -17,12 +17,12 @@ import (
 
 const runtimeQueuePath = "meta/runtime/queue.jsonl"
 
-// RuntimeStore 管理统一运行时hàng đợi和每任务nhật ký.
+// RuntimeStore quản lýthống nhấtđang chạy时hàng đợi和每nhiệm vụnhật ký.
 type RuntimeStore struct {
 	io *IO
 
-	mu         sync.Mutex
-	seqLoaded  bool
+	mu sync.Mutex
+	seqLoaded bool
 	nextSeqNum int64
 }
 
@@ -30,7 +30,7 @@ func NewRuntimeStore(io *IO) *RuntimeStore {
 	return &RuntimeStore{io: io}
 }
 
-// AppendQueue 追加一条运行时hàng đợighi chép，并自动分配递增序号.
+// AppendQueue thêm vào一条đang chạy时hàng đợighi chép，并tự độngphân bổtăng dần序号.
 func (s *RuntimeStore) AppendQueue(item domain.RuntimeQueueItem) (domain.RuntimeQueueItem, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -49,7 +49,7 @@ func (s *RuntimeStore) AppendQueue(item domain.RuntimeQueueItem) (domain.Runtime
 	return item, nil
 }
 
-// LoadQueue đọchiện tại持久化全部运行时hàng đợi项.
+// LoadQueue đọchiện tạibền化toàn bộđang chạy时hàng đợi项.
 func (s *RuntimeStore) LoadQueue() ([]domain.RuntimeQueueItem, error) {
 	return loadJSONLines[domain.RuntimeQueueItem](s.io, runtimeQueuePath)
 }
@@ -69,7 +69,7 @@ func (s *RuntimeStore) LoadQueueAfter(afterSeq int64) ([]domain.RuntimeQueueItem
 	return append([]domain.RuntimeQueueItem(nil), filtered...), nil
 }
 
-// AppendTaskLog 追加某个任务运行nhật ký.
+// AppendTaskLog thêm vào某个nhiệm vụđang chạynhật ký.
 func (s *RuntimeStore) AppendTaskLog(taskID string, entry domain.RuntimeTaskLogEntry) error {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
@@ -84,7 +84,7 @@ func (s *RuntimeStore) AppendTaskLog(taskID string, entry domain.RuntimeTaskLogE
 	return s.appendJSONLine(taskLogPath(taskID), entry)
 }
 
-// LoadTaskLog đọc某个任务全部运行nhật ký.
+// LoadTaskLog đọc某个nhiệm vụtoàn bộđang chạynhật ký.
 func (s *RuntimeStore) LoadTaskLog(taskID string) ([]domain.RuntimeTaskLogEntry, error) {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
@@ -97,7 +97,7 @@ func taskLogPath(taskID string) string {
 	return filepath.Join("meta", "runtime", "tasks", taskID+".log")
 }
 
-// Reset 清空运行时hàng đợi和任务nhật ký.
+// Reset xóa sạchđang chạy时hàng đợi和nhiệm vụnhật ký.
 func (s *RuntimeStore) Reset() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

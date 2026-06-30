@@ -11,23 +11,23 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// FoundationResult 是 Foundation 反推cấu trúc化产物.
+// FoundationResult là sản phẩm cấu trúc hóa do Foundation suy ngược lại.
 type FoundationResult struct {
-	Premise    string                 // Markdown 字符串
-	Characters []domain.Character     // nhân vật档案
-	WorldRules []domain.WorldRule     // 世界规则
-	Volumes    []domain.VolumeOutline // 分层đại cương:导入正文作为第一卷（可续写,可扩展）
-	Compass    *domain.StoryCompass   // 续写方向锚点（ending_direction / open_threads / estimated_scale）
+	Premise    string                 // Chuỗi Markdown
+	Characters []domain.Character     // Hồ sơ nhân vật
+	WorldRules []domain.WorldRule     // Quy tắc thế giới
+	Volumes    []domain.VolumeOutline // Đại cương phân tầng: nhập nội dung làm tập 1 (có thể tiếp viết, mở rộng)
+	Compass    *domain.StoryCompass   // Neo hướng tiếp viết (ending_direction / open_threads / estimated_scale)
 }
 
-// LLMChat 是 imp 包对 ChatModel 最小依赖:仅cần一次普通văn bản生成.
-// 抽出独立接口便于单测注入 mock，避免直接耦合 agentcore 客户端.
+// LLMChat là phụ thuộc tối thiểu của imp package đối với ChatModel: chỉ cần một lần sinh văn bản thường.
+// Tách ra interface độc lập để dễ inject mock trong đơn test, tránh ghép chat directly với agentcore client.
 type LLMChat interface {
 	Generate(ctx context.Context, messages []agentcore.Message, tools []agentcore.ToolSpec, opts ...agentcore.CallOption) (*agentcore.LLMResponse, error)
 }
 
-// ReverseFoundation 用一次 LLM 调用，từđã切分chương正文反推 foundation.
-// không调用 save_foundation，纯hàm;持久化由调用方决定.
+// ReverseFoundation dùng một lần gọi LLM, từ các chương đã cắt sinh văn bản chính suy ngược lại foundation.
+// Không gọi save_foundation, là hàm thuần; dữ liệu hóa bởi caller quyết định.
 func ReverseFoundation(ctx context.Context, llm LLMChat, systemPrompt string, chapters []Chapter) (*FoundationResult, error) {
 	if len(chapters) == 0 {
 		return nil, fmt.Errorf("no chapters to analyze")
@@ -53,21 +53,21 @@ func ReverseFoundation(ctx context.Context, llm LLMChat, systemPrompt string, ch
 	return parseFoundationOutput(resp.Message.TextContent(), len(chapters))
 }
 
-// buildFoundationUserPrompt 拼装用户gợi ý:所有chương顺序nối，附章号锚点便于 LLM 引用.
+// buildFoundationUserPrompt ghép gợi ý người dùng: tất cả chương nối theo thứ tự, kèm số chương để LLM dễ tham chiếu.
 func buildFoundationUserPrompt(chapters []Chapter) string {
 	var sb strings.Builder
-	sb.WriteString("以下是đãhoàn thành ")
+	sb.WriteString("Dưới đây là các chương đã hoàn thành ")
 	fmt.Fprintf(&sb, "%d", len(chapters))
-	sb.WriteString(" 章正文.请严格按系统gợi ý反推 foundation，xuất五个 === TAG === 段.\n\n")
+	sb.WriteString(" chương chính. Vui lòng nghiêm ngọc theo hệ thống gợi ý suy ngược foundation, xuất ra năm đoạn === TAG === .\n\n")
 	for i, ch := range chapters {
-		fmt.Fprintf(&sb, "## 第 %d 章:%s\n\n", i+1, ch.Title)
+		fmt.Fprintf(&sb, "## Chương %d: %s\n\n", i+1, ch.Title)
 		sb.WriteString(ch.Content)
 		sb.WriteString("\n\n---\n\n")
 	}
 	return sb.String()
 }
 
-// parseFoundationOutput 解析 LLM xuất envelope 并校验关键约束.
+// parseFoundationOutput phân tích LLM xuất envelope và kiểm chứng ràng buộc quan trọng.
 func parseFoundationOutput(text string, expectChapters int) (*FoundationResult, error) {
 	env := parseTaggedEnvelope(text)
 	if env == nil {
@@ -79,7 +79,7 @@ func parseFoundationOutput(text string, expectChapters int) (*FoundationResult, 
 
 	premise := stripFences(env["PREMISE"])
 	if !strings.HasPrefix(strings.TrimLeft(premise, " \t\n"), "#") {
-		return nil, fmt.Errorf("premise must start with a Markdown heading line (# 书名)")
+		return nil, fmt.Errorf("premise must start with a Markdown heading line (# tên sách)")
 	}
 
 	var characters []domain.Character
@@ -99,8 +99,8 @@ func parseFoundationOutput(text string, expectChapters int) (*FoundationResult, 
 	if err := decodeJSON("layered_outline", env["LAYERED_OUTLINE"], &volumes); err != nil {
 		return nil, err
 	}
-	// 导入đại cươngphải把全部 N 章实展开（FlattenOutline 只数真实chương，骨架弧không计），
-	// 否则逐章 commit 时会有chương落在đại cương范围外,được越界守卫拒绝.
+	// Nhập đại cương phải triển khai toàn bộ N chương thực (FlattenOutline chỉ đếm chương thực, khung chuỗi không tính),
+	// ngược lại khi commit từng chương sẽ có chương nằm ngoài phạm vi đại cương, bị từ chối bởi cái bảo vệ biên giới.
 	if got := len(domain.FlattenOutline(volumes)); got != expectChapters {
 		return nil, fmt.Errorf("layered outline chapter count mismatch: got %d, want %d", got, expectChapters)
 	}
@@ -119,12 +119,12 @@ func parseFoundationOutput(text string, expectChapters int) (*FoundationResult, 
 	}, nil
 }
 
-// PersistFoundation 把反推kết quảghi Store，顺序với Architect 长篇 prompt 一致:
-// premise → characters → world_rules → layered_outline → compass.导入正文作为第一卷
-// 落成分层đại cương，使导入书可được续写,可扩展.每步都kích hoạt save_foundation 同款ghi xuốnglogic.
+// PersistFoundation ghi kết quả suy ngược vào Store, thứ tự nhất trí với Architect prompt truyền dài:
+// premise -> characters -> world_rules -> layered_outline -> compass. Nhập nội dung làm tập 1
+// tạo thành đại cương phân tầng, khi đó sách nhập vào có thể tiếp write, có thể mở rộng. Mỗi bước đều kích hoạt cùng logic ghi xuống với save_foundation.
 //
-// không直接调 SaveFoundationTool 是因为这里是确定性回放，không có需走 LLM công cụ调度.
-// 但保持với SaveFoundationTool 相同副作用:phase 推进,checkpoint 追加.
+// Không gọi trực tiếp SaveFoundationTool vì đây là phát lại xác định, không cần đi qua LLM công cụ điều phối.
+// Nhưng giữ cùng tác dụng phụ với SaveFoundationTool: phase tiến tới, checkpoint bổ sung thêm.
 func PersistFoundation(ctx context.Context, st *store.Store, scale domain.PlanningTier, fr *FoundationResult) error {
 	if fr == nil {
 		return fmt.Errorf("nil foundation result")
@@ -161,7 +161,7 @@ func PersistFoundation(ctx context.Context, st *store.Store, scale domain.Planni
 		return fmt.Errorf("checkpoint world_rules: %w", err)
 	}
 
-	// 4. layered outline（导入正文作为第一卷 → 分层模式，可续写,可扩展）
+	// 4. layered outline (nhập nội dung làm tập 1 -> chế độ phân tầng, có thể tiếp write, có thể mở rộng)
 	if err := st.Outline.SaveLayeredOutline(fr.Volumes); err != nil {
 		return fmt.Errorf("save layered outline: %w", err)
 	}
@@ -178,8 +178,8 @@ func PersistFoundation(ctx context.Context, st *store.Store, scale domain.Planni
 		return fmt.Errorf("checkpoint layered outline: %w", err)
 	}
 
-	// 5. compass（续写方向锚点）:让 layeredBookComplete 据 open_threads 判定，
-	//    避免导入即được判完结;也给续写时方向/篇幅一个基准.
+	// 5. compass (neo hướng tiếp write): để layeredBookComplete xét định theo open_threads,
+	//    tránh trường hợp nhập vào đã bị xét là hoàn thành; cũng đưa ra cơ sở cho hướng/số trường khi tiếp write.
 	if err := st.Outline.SaveCompass(*fr.Compass); err != nil {
 		return fmt.Errorf("save compass: %w", err)
 	}
@@ -187,7 +187,7 @@ func PersistFoundation(ctx context.Context, st *store.Store, scale domain.Planni
 		return fmt.Errorf("checkpoint compass: %w", err)
 	}
 
-	// 6. foundation 完整 → 推进到 writing 阶段（với save_foundation 末尾logic一致）
+	// 6. foundation đầy đủ -> tiến tới giai đoạn writing (nhất trí với logic cuối save_foundation)
 	if len(st.FoundationMissing()) == 0 {
 		if p, _ := st.Progress.Load(); p != nil &&
 			p.Phase != domain.PhaseWriting && p.Phase != domain.PhaseComplete {
@@ -197,7 +197,7 @@ func PersistFoundation(ctx context.Context, st *store.Store, scale domain.Planni
 	return nil
 }
 
-// decodeJSON 解析 JSON（数组或对象）并附上标签，便于调试.
+// decodeJSON phân tích JSON (mảng hoặc đối tượng) và kèm nhãn để dễ debug.
 func decodeJSON(label, body string, out any) error {
 	body = stripFences(body)
 	if body == "" {
@@ -209,7 +209,7 @@ func decodeJSON(label, body string, out any) error {
 	return nil
 }
 
-// stripFences 去掉首尾 ``` 代码围栏（含语言标签），LLM 偶尔会自作主张包一层.
+// stripFences loại bỏ ``` code fence ở đầu và cuối (kèm nhãn ngôn ngữ), LLM thỉnh thoảng tự động bọc một lớp.
 func stripFences(s string) string {
 	s = strings.TrimSpace(s)
 	if !strings.HasPrefix(s, "```") {

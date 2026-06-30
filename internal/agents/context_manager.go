@@ -7,7 +7,7 @@ import (
 	corecontext "github.com/voocel/agentcore/context"
 )
 
-// contextManagerConfig 聚合 ContextManager 全部cấu hìnhtham số.
+// contextManagerConfig tổng hợp ContextManager toàn bộ cấu hình tham số.
 type contextManagerConfig struct {
 	Model            agentcore.ChatModel
 	ContextWindow    int
@@ -55,8 +55,8 @@ func newContextManager(cfg contextManagerConfig) *corecontext.ContextEngine {
 	return engine
 }
 
-// contextRewriteCallback tạo上下文重写nhật ký回调.
-// 新架构简化为只写 slog,không再写 runtime queue 和 UIEvent.
+// contextRewriteCallback tạo ngữ cảnh ghi đè nhật ký callback.
+// Kiến trúc mới đơn giản hóa thành chỉ ghi slog, không ghi thêm runtime queue và UIEvent.
 func contextRewriteCallback(agent string) func(corecontext.RewriteEvent) {
 	return func(ev corecontext.RewriteEvent) {
 		attrs := []any{
@@ -77,6 +77,6 @@ func contextRewriteCallback(agent string) func(corecontext.RewriteEvent) {
 				"duration_ms", info.Duration.Milliseconds(),
 			)
 		}
-		slog.Warn("上下文重写", attrs...)
+		slog.Warn("ghi đè ngữ cảnh", attrs...)
 	}
 }

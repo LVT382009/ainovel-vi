@@ -30,6 +30,6 @@ func EnsureChapterExpanded(st *store.Store, chapter int) error {
 		return nil
 	}
 	return fmt.Errorf(
-		"第 %d 章không在分层đại cương范围内:写作phải先 expand_arc 扩展弧或 append_volume 追加卷;若全书đã完结请调 save_foundation type=complete_book: %w",
+		"Chương %d không nằm trong phạm vi đại cương phân tầng: viết phải trước tiên expand_arc mở rộng chuỗi hoặc append_volume thêm tập; nếu toàn sách đã hoàn thành hãy gọi save_foundation type=complete_book: %w",
 		chapter, errs.ErrToolPrecondition)
 }

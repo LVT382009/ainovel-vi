@@ -10,7 +10,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/errs"
 )
 
-// ProgressStore 管理创作进度trạng thái.
+// ProgressStore quản lýsáng táctiến độtrạng thái.
 type ProgressStore struct{ io *IO }
 
 func NewProgressStore(io *IO) *ProgressStore { return &ProgressStore{io: io} }
@@ -33,7 +33,7 @@ func (s *ProgressStore) loadUnlocked() (*domain.Progress, error) {
 	return &p, nil
 }
 
-// Save lưu进度.
+// Save lưutiến độ.
 func (s *ProgressStore) Save(p *domain.Progress) error {
 	s.io.mu.Lock()
 	defer s.io.mu.Unlock()
@@ -44,11 +44,11 @@ func (s *ProgressStore) saveUnlocked(p *domain.Progress) error {
 	return s.io.WriteJSONUnlocked("meta/progress.json", p)
 }
 
-// Init tạo初始进度.
+// Init tạoban đầutiến độ.
 func (s *ProgressStore) Init(novelName string, totalChapters int) error {
 	return s.Save(&domain.Progress{
-		NovelName:     novelName,
-		Phase:         domain.PhaseInit,
+		NovelName: novelName,
+		Phase: domain.PhaseInit,
 		TotalChapters: totalChapters,
 	})
 }
@@ -68,7 +68,7 @@ func (s *ProgressStore) SetTotalChapters(n int) error {
 	})
 }
 
-// SetNovelName 设置作品书名，空值会được忽略.
+// SetNovelName cài đặttác phẩm书名，空值会đượcphớt lờ.
 func (s *ProgressStore) SetNovelName(name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -87,7 +87,7 @@ func (s *ProgressStore) SetNovelName(name string) error {
 	})
 }
 
-// UpdatePhase cập nhật创作阶段.
+// UpdatePhase cập nhậtsáng tácphễu.
 func (s *ProgressStore) UpdatePhase(phase domain.Phase) error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -105,7 +105,7 @@ func (s *ProgressStore) UpdatePhase(phase domain.Phase) error {
 	})
 }
 
-// StartChapter 标记某章进入写作trongtrạng thái.纯 IO，không做trạng tháixác minh.
+// StartChapter đánh dấu某章vào写作trongtrạng thái.纯 IO，không做trạng tháixác minh.
 func (s *ProgressStore) StartChapter(chapter int) error {
 	if chapter <= 0 {
 		return fmt.Errorf("chapter must be > 0")
@@ -140,7 +140,7 @@ func (s *ProgressStore) IsChapterCompleted(chapter int) bool {
 	return slices.Contains(p.CompletedChapters, chapter)
 }
 
-// MarkChapterComplete 标记chươnghoàn thành，nguyên tử性cập nhật进度.
+// MarkChapterComplete đánh dấuchươnghoàn thành，nguyên tử性cập nhậttiến độ.
 func (s *ProgressStore) MarkChapterComplete(chapter, wordCount int, hookType, dominantStrand string) error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -196,7 +196,7 @@ func (s *ProgressStore) MarkChapterComplete(chapter, wordCount int, hookType, do
 	})
 }
 
-// MarkComplete 标记全书创作hoàn thành，并清除重开返工标记（完结即không再处于返工态）.
+// MarkComplete đánh dấu全书sáng táchoàn thành，并清除重开返工đánh dấu(完结即không再处于返工态).
 func (s *ProgressStore) MarkComplete() error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -215,10 +215,10 @@ func (s *ProgressStore) MarkComplete() error {
 	})
 }
 
-// Reopen 把đã完结书重新mở进入返工态:phase complete→writing + 目标章入队 + flow=rewriting，
-// 在一次写锁内nguyên tửhoàn thành.这是 phaseOrder“只trước进”约束唯一豁免出口——nên意không走
-// ValidatePhaseTransition;quay lại合法性收敛在本phương thức,且受 phase=complete tiên quyết守卫保护，
-// 避免误用导致trạng thái机失控.改完hàng đợisau commit_chapter 会自动重新收尾完结.
+// Reopen 把đã完结书重新mởvào返工态:phase complete→writing + mục tiêu章入队 + flow=rewriting，
+// 在一次写锁内nguyên tửhoàn thành.这是 phaseOrder“只trước进”ràng buộc唯一豁免出口 — — nên意không走
+// ValidatePhaseTransition;quay lạihợp pháp性收敛在本phương thức,且受 phase=complete tiên quyết守卫保护，
+// 避免误用导致trạng thái机失控.改完hàng đợisau commit_chapter 会tự động重新收尾完结.
 func (s *ProgressStore) Reopen(chapters []int, reason string) error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -226,25 +226,25 @@ func (s *ProgressStore) Reopen(chapters []int, reason string) error {
 			return err
 		}
 		if p == nil {
-			return fmt.Errorf("progress chưa初始化: %w", errs.ErrToolPrecondition)
+			return fmt.Errorf("progress chưakhởi tạo: %w", errs.ErrToolPrecondition)
 		}
 		if p.Phase != domain.PhaseComplete {
-			return fmt.Errorf("reopen 仅适用于đã完结书（hiện tại phase=%s）: %w", p.Phase, errs.ErrToolPrecondition)
+			return fmt.Errorf("reopen 仅适用于đã完结书(hiện tại phase=%s): %w", p.Phase, errs.ErrToolPrecondition)
 		}
 		normalized, err := normalizePendingRewrites(chapters, p.CompletedChapters)
 		if err != nil {
 			return err
 		}
-		p.Phase = domain.PhaseWriting // 唯一合法quay lại，受上面 complete tiên quyết约束保护
+		p.Phase = domain.PhaseWriting // 唯一hợp phápquay lại，受上面 complete tiên quyếtràng buộc保护
 		p.PendingRewrites = normalized
 		p.RewriteReason = reason
 		p.Flow = domain.FlowRewriting
-		p.ReopenedFromComplete = true // 排空sau按cấu trúc完整重新完结，见 commit_chapter drain 块
+		p.ReopenedFromComplete = true // 排空sau按cấu trúcđầy đủ重新完结，见 commit_chapter drain 块
 		return s.saveUnlocked(p)
 	})
 }
 
-// ClearInProgress 清除进度trong间trạng thái.
+// ClearInProgress 清除tiến độtrong间trạng thái.
 func (s *ProgressStore) ClearInProgress() error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -260,7 +260,7 @@ func (s *ProgressStore) ClearInProgress() error {
 	})
 }
 
-// UpdateVolumeArc cập nhậthiện tại卷弧位置.
+// UpdateVolumeArc cập nhậthiện tạitậpchuỗivị trí.
 func (s *ProgressStore) UpdateVolumeArc(volume, arc int) error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -276,7 +276,7 @@ func (s *ProgressStore) UpdateVolumeArc(volume, arc int) error {
 	})
 }
 
-// SetLayered 设置分层模式标志.
+// SetLayered cài đặt分层mô hìnhdấu.
 func (s *ProgressStore) SetLayered(layered bool) error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -291,7 +291,7 @@ func (s *ProgressStore) SetLayered(layered bool) error {
 	})
 }
 
-// SetFlow cập nhậthiện tại流程trạng thái.
+// SetFlow cập nhậthiện tạiquy trìnhtrạng thái.
 func (s *ProgressStore) SetFlow(flow domain.FlowState) error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -309,8 +309,8 @@ func (s *ProgressStore) SetFlow(flow domain.FlowState) error {
 	})
 }
 
-// SetPendingRewrites 设置待重写chươnghàng đợi和原因.
-// PendingRewrites 只允许chứađãhoàn thànhchương;chưahoàn thànhchương还没有终稿，không能进入重写/打磨hàng đợi.
+// SetPendingRewrites cài đặt待重写chươnghàng đợi和nguyên nhân.
+// PendingRewrites 只cho phépchứađãhoàn thànhchương;chưahoàn thànhchương还没有bản cuối，không能vào重写/打磨hàng đợi.
 func (s *ProgressStore) SetPendingRewrites(chapters []int, reason string) error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -330,7 +330,7 @@ func (s *ProgressStore) SetPendingRewrites(chapters []int, reason string) error 
 	})
 }
 
-// ValidatePendingRewrites 校验chương列表是否可进入返工hàng đợi，không修改trạng thái.
+// ValidatePendingRewrites kiểm chứngchương列表是否可vào返工hàng đợi，khôngsửatrạng thái.
 func (s *ProgressStore) ValidatePendingRewrites(chapters []int) error {
 	s.io.mu.RLock()
 	defer s.io.mu.RUnlock()
@@ -375,7 +375,7 @@ func (s *ProgressStore) CompleteRewrite(chapter int) error {
 	})
 }
 
-// ClearPendingRewrites 强制清空重写hàng đợi.
+// ClearPendingRewrites cưỡng bứcxóa sạch重写hàng đợi.
 func (s *ProgressStore) ClearPendingRewrites() error {
 	return s.io.WithWriteLock(func() error {
 		p, err := s.loadUnlocked()
@@ -395,8 +395,8 @@ func (s *ProgressStore) ClearPendingRewrites() error {
 	})
 }
 
-// ValidateChapterWork 校验hiện tạichương是否允许được规划或nộp.
-// 打磨/重写流程下，只允许xử lý PendingRewrites trongchương.
+// ValidateChapterWork kiểm chứnghiện tạichương是否cho phépđược规划或nộp.
+// 打磨/重写quy trình下，只cho phépxử lý PendingRewrites trongchương.
 func (s *ProgressStore) ValidateChapterWork(chapter int) error {
 	p, err := s.Load()
 	if err != nil {
@@ -450,7 +450,7 @@ func normalizePendingRewrites(chapters, completed []int) ([]int, error) {
 		normalized = append(normalized, ch)
 	}
 	if len(invalid) > 0 {
-		return nil, fmt.Errorf("pending_rewrites 只能chứađãhoàn thànhchương，非法chương:%v，completed_chapters=%v: %w", invalid, completed, errs.ErrToolPrecondition)
+		return nil, fmt.Errorf("pending_rewrites 只能chứađãhoàn thànhchương，bất hợp phápchương:%v，completed_chapters=%v: %w", invalid, completed, errs.ErrToolPrecondition)
 	}
 	return normalized, nil
 }

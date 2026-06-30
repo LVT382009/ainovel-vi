@@ -13,7 +13,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// SaveArcSummaryTool lưu弧级tóm tắt和nhân vật快照，Editor 在弧kết thúc时调用.
+// SaveArcSummaryTool lưuchuỗi级tóm tắt和nhân vậtảnh chụp nhanh，Editor 在chuỗikết thúc时调用.
 type SaveArcSummaryTool struct {
 	store *store.Store
 }
@@ -24,51 +24,51 @@ func NewSaveArcSummaryTool(store *store.Store) *SaveArcSummaryTool {
 
 func (t *SaveArcSummaryTool) Name() string { return "save_arc_summary" }
 func (t *SaveArcSummaryTool) Description() string {
-	return "lưu弧级tóm tắt和nhân vậttrạng thái快照（长篇模式，弧kết thúc时调用）"
+	return "lưuchuỗi级tóm tắt和nhân vậttrạng tháiảnh chụp nhanh(长篇mô hình，chuỗikết thúc时调用)"
 }
-func (t *SaveArcSummaryTool) Label() string { return "lưu弧tóm tắt" }
+func (t *SaveArcSummaryTool) Label() string { return "lưuchuỗitóm tắt" }
 
 // 写công cụ，禁止đồng thời.
-func (t *SaveArcSummaryTool) ReadOnly(_ json.RawMessage) bool        { return false }
+func (t *SaveArcSummaryTool) ReadOnly(_ json.RawMessage) bool { return false }
 func (t *SaveArcSummaryTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *SaveArcSummaryTool) Schema() map[string]any {
 	snapshotSchema := schema.Object(
 		schema.Property("name", schema.String("nhân vật名")).Required(),
-		schema.Property("status", schema.String("hiện tạitrạng thái（存活/受伤/失踪等）")).Required(),
-		schema.Property("power", schema.String("能力变化")),
+		schema.Property("status", schema.String("hiện tạitrạng thái(存活/受伤/失踪等)")).Required(),
+		schema.Property("power", schema.String("能力thay đổi")),
 		schema.Property("motivation", schema.String("hiện tại动机")).Required(),
-		schema.Property("relations", schema.String("关键quan hệ变化")),
+		schema.Property("relations", schema.String("th then chốtquan hệthay đổi")),
 	)
 	voiceSchema := schema.Object(
 		schema.Property("name", schema.String("nhân vật名")).Required(),
-		schema.Property("rules", schema.Array("2-3 条语言特征规则（每条 ≤30 字）", schema.String(""))).Required(),
+		schema.Property("rules", schema.Array("2-3 条ngôn ngữđặc trưngquy tắc(每条 ≤30 字)", schema.String(""))).Required(),
 	)
 	styleRulesSchema := schema.Object(
-		schema.Property("prose", schema.Array("3-5 条叙述风格规则（每条 ≤50 字，要具体可thực thi）", schema.String(""))).Required(),
-		schema.Property("dialogue", schema.Array("核心nhân vậthội thoại特征规则", voiceSchema)).Required(),
-		schema.Property("taboos", schema.Array("本小说需避免写法", schema.String(""))),
+		schema.Property("prose", schema.Array("3-5 条kể lại风格quy tắc(每条 ≤50 字，要cụ thể可thực thi)", schema.String(""))).Required(),
+		schema.Property("dialogue", schema.Array("lõinhân vậthội thoạiđặc trưngquy tắc", voiceSchema)).Required(),
+		schema.Property("taboos", schema.Array("本tiểu thuyết需避免写法", schema.String(""))),
 	)
 	return schema.Object(
-		schema.Property("volume", schema.Int("卷号")).Required(),
-		schema.Property("arc", schema.Int("弧号")).Required(),
-		schema.Property("title", schema.String("弧标题")).Required(),
-		schema.Property("summary", schema.String("弧tóm tắt（500字以内）")).Required(),
-		schema.Property("key_events", schema.Array("弧内关键sự kiện", schema.String(""))).Required(),
-		schema.Property("character_snapshots", schema.Array("nhân vậttrạng thái快照", snapshotSchema)).Required(),
+		schema.Property("volume", schema.Int("tập号")).Required(),
+		schema.Property("arc", schema.Int("chuỗi号")).Required(),
+		schema.Property("title", schema.String("chuỗi标题")).Required(),
+		schema.Property("summary", schema.String("chuỗitóm tắt(500字以内)")).Required(),
+		schema.Property("key_events", schema.Array("chuỗi内th then chốtsự kiện", schema.String(""))).Required(),
+		schema.Property("character_snapshots", schema.Array("nhân vậttrạng tháiảnh chụp nhanh", snapshotSchema)).Required(),
 		schema.Property("style_rules", styleRulesSchema),
 	)
 }
 
 func (t *SaveArcSummaryTool) Execute(_ context.Context, args json.RawMessage) (json.RawMessage, error) {
 	var a struct {
-		Volume             int                        `json:"volume"`
-		Arc                int                        `json:"arc"`
-		Title              string                     `json:"title"`
-		Summary            string                     `json:"summary"`
-		KeyEvents          []string                   `json:"key_events"`
+		Volume int `json:"volume"`
+		Arc int `json:"arc"`
+		Title string `json:"title"`
+		Summary string `json:"summary"`
+		KeyEvents []string `json:"key_events"`
 		CharacterSnapshots []domain.CharacterSnapshot `json:"character_snapshots"`
-		StyleRules         *arcSummaryStyleRules      `json:"style_rules"`
+		StyleRules *arcSummaryStyleRules `json:"style_rules"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		if strings.Contains(err.Error(), "style_rules.dialogue") {
@@ -84,10 +84,10 @@ func (t *SaveArcSummaryTool) Execute(_ context.Context, args json.RawMessage) (j
 	}
 
 	arcSummary := domain.ArcSummary{
-		Volume:    a.Volume,
-		Arc:       a.Arc,
-		Title:     a.Title,
-		Summary:   a.Summary,
+		Volume: a.Volume,
+		Arc: a.Arc,
+		Title: a.Title,
+		Summary: a.Summary,
 		KeyEvents: a.KeyEvents,
 	}
 	if err := t.store.Summaries.SaveArcSummary(arcSummary); err != nil {
@@ -107,11 +107,11 @@ func (t *SaveArcSummaryTool) Execute(_ context.Context, args json.RawMessage) (j
 	styleRulesSaved := false
 	if a.StyleRules != nil && len(a.StyleRules.Prose) > 0 {
 		rules := domain.WritingStyleRules{
-			Volume:    a.Volume,
-			Arc:       a.Arc,
-			Prose:     a.StyleRules.Prose,
-			Dialogue:  a.StyleRules.Dialogue,
-			Taboos:    a.StyleRules.Taboos,
+			Volume: a.Volume,
+			Arc: a.Arc,
+			Prose: a.StyleRules.Prose,
+			Dialogue: a.StyleRules.Dialogue,
+			Taboos: a.StyleRules.Taboos,
 			UpdatedAt: time.Now().Format(time.RFC3339),
 		}
 		if err := t.store.World.SaveStyleRules(rules); err != nil {
@@ -130,15 +130,15 @@ func (t *SaveArcSummaryTool) Execute(_ context.Context, args json.RawMessage) (j
 	return json.Marshal(map[string]any{
 		"saved": true, "type": "arc_summary",
 		"volume": a.Volume, "arc": a.Arc,
-		"snapshots":         len(a.CharacterSnapshots),
+		"snapshots": len(a.CharacterSnapshots),
 		"style_rules_saved": styleRulesSaved,
 	})
 }
 
 type arcSummaryStyleRules struct {
-	Prose    []string                `json:"prose"`
+	Prose []string `json:"prose"`
 	Dialogue []domain.CharacterVoice `json:"dialogue"`
-	Taboos   []string                `json:"taboos"`
+	Taboos []string `json:"taboos"`
 }
 
 func validateArcSummaryStyleRules(rules *arcSummaryStyleRules) error {

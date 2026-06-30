@@ -10,17 +10,17 @@ import (
 	"time"
 )
 
-// renderEPUB 把chương集合打包成 EPUB 3 字节流.
+// renderEPUB đóng gói tập hợp chương thành EPUB 3 byte stream.
 //
-// 包cấu trúc（OEBPS 是 OPS package 容器）:
+// Cấu trúc gói (OEBPS là container OPS package):
 //
-//	mimetype                    （phải zip 第一项 + Method=Store không压缩）
-//	META-INF/container.xml      （指向 OEBPS/content.opf）
-//	OEBPS/content.opf           （metadata + manifest + spine）
-//	OEBPS/nav.xhtml             （EPUB 3 navigation）
-//	OEBPS/style.css             （极简排版）
-//	OEBPS/cover.xhtml           （书名，可选）
-//	OEBPS/chapterNNN.xhtml      （每章一tệp）
+//	mimetype (phải là mục zip đầu tiên + Method=Store không nén)
+//	META-INF/container.xml (trỏ tới OEBPS/content.opf)
+//	OEBPS/content.opf (metadata + manifest + spine)
+//	OEBPS/nav.xhtml (EPUB 3 navigation)
+//	OEBPS/style.css (định dạng tối giản)
+//	OEBPS/cover.xhtml (tên sách, tùy chọn)
+//	OEBPS/chapterNNN.xhtml (mỗi chương một tệp)
 func renderEPUB(
 	novelName string,
 	chapters []int,
@@ -31,9 +31,9 @@ func renderEPUB(
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 
-	// 1. mimetype phải是 zip 第一项 + Store（không压缩）+ 内容精确không có BOM
+	// 1. mimetype phải là mục zip đầu tiên + Store (không nén) + nội dung chính xác không có BOM
 	mt, err := zw.CreateHeader(&zip.FileHeader{
-		Name:   "mimetype",
+		Name: "mimetype",
 		Method: zip.Store,
 	})
 	if err != nil {
@@ -81,7 +81,7 @@ func renderEPUB(
 	return buf.Bytes(), nil
 }
 
-// zipDeflate ghi一个普通（压缩）条目.
+// zipDeflate ghi một mục thông thường (nén).
 func zipDeflate(zw *zip.Writer, name, content string) error {
 	w, err := zw.Create(name)
 	if err != nil {
@@ -95,18 +95,18 @@ func chapterFileName(ch int) string {
 	return fmt.Sprintf("chapter%03d.xhtml", ch)
 }
 
-// chapterID 是 manifest item  id;vớitệp名一一对应.
+// chapterID là manifest item id; tương ứng 1-1 với tên tệp.
 func chapterID(ch int) string {
 	return fmt.Sprintf("ch%03d", ch)
 }
 
-// 固定模板 ────────────────────────────────────────────────
+// Mẫu cố định ────────────────────────────────────────────────
 
 const containerXML = `<?xml version="1.0" encoding="utf-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-  <rootfiles>
-    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
-  </rootfiles>
+ <rootfiles>
+ <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+ </rootfiles>
 </container>
 `
 
@@ -121,36 +121,36 @@ p { text-indent: 2em; margin: 0.5em 0; }
 
 func renderChapterXHTML(ch int, title string, loc chapterLocation, hasLoc bool, body string) string {
 	var b strings.Builder
-	displayTitle := fmt.Sprintf("第 %d 章", ch)
+	displayTitle := fmt.Sprintf("Chương %d", ch)
 	if title != "" {
-		displayTitle = fmt.Sprintf("第 %d 章 %s", ch, title)
+		displayTitle = fmt.Sprintf("Chương %d %s", ch, title)
 	}
 
 	fmt.Fprintf(&b, `<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN">
 <head>
-  <title>%s</title>
-  <link rel="stylesheet" type="text/css" href="style.css"/>
+ <title>%s</title>
+ <link rel="stylesheet" type="text/css" href="style.css"/>
 </head>
 <body>
 `, html.EscapeString(displayTitle))
 
 	if hasLoc && loc.IsFirstOfVolume {
-		fmt.Fprintf(&b, "  <div class=\"volume-divider\">第 %d 卷 %s</div>\n",
+		fmt.Fprintf(&b, " <div class=\"volume-divider\">Tập %d %s</div>\n",
 			loc.VolumeIdx, html.EscapeString(strings.TrimSpace(loc.VolumeTitle)))
 	}
 
-	fmt.Fprintf(&b, "  <h1 class=\"chapter-title\">%s</h1>\n", html.EscapeString(displayTitle))
+	fmt.Fprintf(&b, " <h1 class=\"chapter-title\">%s</h1>\n", html.EscapeString(displayTitle))
 	for _, para := range splitParagraphs(body) {
-		fmt.Fprintf(&b, "  <p>%s</p>\n", html.EscapeString(para))
+		fmt.Fprintf(&b, " <p>%s</p>\n", html.EscapeString(para))
 	}
 	b.WriteString("</body>\n</html>\n")
 	return b.String()
 }
 
-// splitParagraphs 按空行切段;连续多空行视为一个分段.trả về段落都đã TrimSpace 且非空.
-// 段内换行（单个 \n）保留为段内空格——XHTML  <p> không保留换行，浏览器自动 wrap.
+// splitParagraphs cắt đoạn theo dòng trống; nhiều dòng trống liên tiếp được xem là một phân đoạn. Các đoạn trả về đều đã TrimSpace và không rỗng.
+// Xuống dòng trong đoạn (một \n) được giữ lại thành khoảng trắng trong đoạn — XHTML <p> không giữ xuống dòng, trình duyệt tự động wrap.
 func splitParagraphs(body string) []string {
 	body = strings.ReplaceAll(body, "\r\n", "\n")
 	parts := strings.Split(body, "\n\n")
@@ -160,14 +160,14 @@ func splitParagraphs(body string) []string {
 		if p == "" {
 			continue
 		}
-		// 段内换行变空格，避免 XHTML 渲染时丢内容
+		// Xuống dòng trong đoạn thành khoảng trắng, tránh mất nội dung khi render XHTML
 		p = strings.ReplaceAll(p, "\n", " ")
 		out = append(out, p)
 	}
 	return out
 }
 
-// 封面 ────────────────────────────────────────────────
+// Bìa ────────────────────────────────────────────────
 
 func renderCoverXHTML(novelName string) string {
 	var b strings.Builder
@@ -175,19 +175,19 @@ func renderCoverXHTML(novelName string) string {
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN">
 <head>
-  <title>封面</title>
-  <link rel="stylesheet" type="text/css" href="style.css"/>
+ <title>bìa</title>
+ <link rel="stylesheet" type="text/css" href="style.css"/>
 </head>
 <body>
 `)
 	if name := strings.TrimSpace(novelName); name != "" {
-		fmt.Fprintf(&b, "  <h1 class=\"book-title\">%s</h1>\n", html.EscapeString(name))
+		fmt.Fprintf(&b, " <h1 class=\"book-title\">%s</h1>\n", html.EscapeString(name))
 	}
 	b.WriteString("</body>\n</html>\n")
 	return b.String()
 }
 
-// nav.xhtml（EPUB 3 navigation）────────────────────────────────────────────────
+// nav.xhtml(EPUB 3 navigation)────────────────────────────────────────────────
 
 func renderNavXHTML(hasCover bool, chapters []int, titleIdx chapterTitleIndex) string {
 	var b strings.Builder
@@ -195,32 +195,32 @@ func renderNavXHTML(hasCover bool, chapters []int, titleIdx chapterTitleIndex) s
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="zh-CN">
 <head>
-  <title>目录</title>
-  <link rel="stylesheet" type="text/css" href="style.css"/>
+ <title>mục lục</title>
+ <link rel="stylesheet" type="text/css" href="style.css"/>
 </head>
 <body>
-  <nav epub:type="toc">
-    <h1>目录</h1>
-    <ol>
+ <nav epub:type="toc">
+ <h1>mục lục</h1>
+ <ol>
 `)
 	if hasCover {
-		b.WriteString("      <li><a href=\"cover.xhtml\">封面</a></li>\n")
+		b.WriteString(" <li><a href=\"cover.xhtml\">bìa</a></li>\n")
 	}
 
-	// 平铺chương列表.卷/弧分组在阅读器里反而không如单层thư mục清爽（阅读器自己会折叠），
-	// 而且 EPUB 3 nav 嵌套 ol 在某些阅读器上渲染怪.保持简单.
+	// 平铺chương列表.tập/chuỗinhóm在阅读器里反而không如单层thư mục清爽(阅读器自己会gấp)，
+	// 而且 EPUB 3 nav lồng nhau ol 在某些阅读器上渲染怪.保持đơn giản.
 	for _, ch := range chapters {
 		title := strings.TrimSpace(titleIdx[ch])
 		display := fmt.Sprintf("第 %d 章", ch)
 		if title != "" {
 			display = fmt.Sprintf("第 %d 章 %s", ch, title)
 		}
-		fmt.Fprintf(&b, "      <li><a href=\"%s\">%s</a></li>\n",
+		fmt.Fprintf(&b, " <li><a href=\"%s\">%s</a></li>\n",
 			chapterFileName(ch), html.EscapeString(display))
 	}
 
-	b.WriteString(`    </ol>
-  </nav>
+	b.WriteString(` </ol>
+ </nav>
 </body>
 </html>
 `)
@@ -241,49 +241,49 @@ func renderOPF(novelName string, hasCover bool, chapters []int) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="zh-CN">
-  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="bookid">%s</dc:identifier>
-    <dc:title>%s</dc:title>
-    <dc:language>zh-CN</dc:language>
-    <dc:creator>ainovel-cli</dc:creator>
-    <meta property="dcterms:modified">%s</meta>
-  </metadata>
-  <manifest>
-    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-    <item id="css" href="style.css" media-type="text/css"/>
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+ <dc:identifier id="bookid">%s</dc:identifier>
+ <dc:title>%s</dc:title>
+ <dc:language>zh-CN</dc:language>
+ <dc:creator>ainovel-cli</dc:creator>
+ <meta property="dcterms:modified">%s</meta>
+ </metadata>
+ <manifest>
+ <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+ <item id="css" href="style.css" media-type="text/css"/>
 `, html.EscapeString(bookID), html.EscapeString(title), modified)
 
 	if hasCover {
-		b.WriteString(`    <item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>` + "\n")
+		b.WriteString(` <item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>` + "\n")
 	}
 	for _, ch := range chapters {
-		fmt.Fprintf(&b, `    <item id="%s" href="%s" media-type="application/xhtml+xml"/>`+"\n",
+		fmt.Fprintf(&b, ` <item id="%s" href="%s" media-type="application/xhtml+xml"/>`+"\n",
 			chapterID(ch), chapterFileName(ch))
 	}
 
-	b.WriteString("  </manifest>\n  <spine>\n")
+	b.WriteString(" </manifest>\n <spine>\n")
 	if hasCover {
-		b.WriteString(`    <itemref idref="cover"/>` + "\n")
+		b.WriteString(` <itemref idref="cover"/>` + "\n")
 	}
-	b.WriteString(`    <itemref idref="nav"/>` + "\n")
+	b.WriteString(` <itemref idref="nav"/>` + "\n")
 	for _, ch := range chapters {
-		fmt.Fprintf(&b, `    <itemref idref="%s"/>`+"\n", chapterID(ch))
+		fmt.Fprintf(&b, ` <itemref idref="%s"/>`+"\n", chapterID(ch))
 	}
-	b.WriteString("  </spine>\n</package>\n")
+	b.WriteString(" </spine>\n</package>\n")
 	return b.String()
 }
 
-// bookIdentifier 由小说名派生稳定 UUID 字符串.
+// bookIdentifier 由tiểu thuyết名派生ổn định UUID chuỗi ký tự.
 //
-// **只用 novelName，không掺chương列表**:作品身份应跟"是哪本书"绑定，không跟"导出范围"
-// 或"导出时刻đã写到第几章"绑定.重导出同一本书 ID không变，阅读器据此识别为同一作品
-// cập nhật版本（cập nhậtvới否由 dcterms:modified 时间戳承担）.空 novelName 共享 ID 是
-// đã知边角 case:用户给两本书都không起名时责任自负.
+// **只用 novelName，không掺chương列表**:tác phẩm身份应跟"是哪本书"ràng buộc，không跟"xuấtphạm vi"
+// 或"xuất时刻đã写到第几章"ràng buộc.重xuất同一本书 ID không变，阅读器据此识别为同一tác phẩm
+// cập nhậtphiên bản(cập nhậtvới否由 dcterms:modified dấu thời gian承担).空 novelName 共享 ID 是
+// đã知边角 case:用户给两本书都không起名时trách nhiệm自负.
 func bookIdentifier(novelName string) string {
 	h := sha1.New()
 	h.Write([]byte(novelName))
 	sum := h.Sum(nil)
-	// 格式化为 UUID 风格（8-4-4-4-12），không要求严格 RFC 4122 — EPUB 只要求字符串唯一稳定.
+	// định dạng为 UUID 风格(8-4-4-4-12)，không要求nghiêm ngặt RFC 4122 — EPUB 只要求chuỗi ký tự唯一ổn định.
 	return fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x",
 		sum[0:4], sum[4:6], sum[6:8], sum[8:10], sum[10:16])
 }

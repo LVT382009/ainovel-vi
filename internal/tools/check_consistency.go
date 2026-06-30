@@ -11,7 +11,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// CheckConsistencyTool trả vềchương内容和全部trạng tháidữ liệu，供 Agent 自行对照判断.
+// CheckConsistencyTool trả vềchương内容和toàn bộtrạng tháidữ liệu，供 Agent 自行đối chiếu判断.
 // 纯 IO công cụ:只负责tảidữ liệu，không注入指令.
 type CheckConsistencyTool struct {
 	store *store.Store
@@ -23,12 +23,12 @@ func NewCheckConsistencyTool(store *store.Store) *CheckConsistencyTool {
 
 func (t *CheckConsistencyTool) Name() string { return "check_consistency" }
 func (t *CheckConsistencyTool) Description() string {
-	return "tảiđã写草稿和对照dữ liệu（世界规则,tiềm ẩn,quan hệ,别名,最近tóm tắt），供你kiểm tra一致性.phải在 draft_chapter 之sau调用"
+	return "tảiđã写nháp和đối chiếudữ liệu(世界quy tắc,tiềm ẩn,quan hệ,tên khác,最近tóm tắt)，供你kiểm tranhất quán.phải在 draft_chapter 之sau调用"
 }
-func (t *CheckConsistencyTool) Label() string { return "一致性kiểm tra" }
+func (t *CheckConsistencyTool) Label() string { return "nhất quánkiểm tra" }
 
-// 只读công cụ（仅追加 checkpoint sự kiện，không改trạng thái），可đượcđồng thời调度.
-func (t *CheckConsistencyTool) ReadOnly(_ json.RawMessage) bool        { return true }
+// 只读công cụ(仅thêm vào checkpoint sự kiện，không改trạng thái)，可đượcđồng thờilập lịch.
+func (t *CheckConsistencyTool) ReadOnly(_ json.RawMessage) bool { return true }
 func (t *CheckConsistencyTool) ConcurrencySafe(_ json.RawMessage) bool { return true }
 
 func (t *CheckConsistencyTool) Schema() map[string]any {
@@ -61,7 +61,7 @@ func (t *CheckConsistencyTool) Execute(_ context.Context, args json.RawMessage) 
 	result["content"] = content
 	result["word_count"] = wordCount
 
-	// 对照dữ liệu:保留全局性一致性kiểm tradữ liệu，避免lặp lạitải novel_context đã有窗口dữ liệu
+	// đối chiếudữ liệu:保留toàn cục性nhất quánkiểm tradữ liệu，避免lặp lạitải novel_context đã有窗口dữ liệu
 	if rules, _ := t.store.World.LoadWorldRules(); len(rules) > 0 {
 		result["world_rules"] = rules
 	}

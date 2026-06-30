@@ -13,24 +13,24 @@ import (
 	"github.com/voocel/ainovel-cli/internal/host/exp"
 )
 
-// exportDoneMsg 是 /export 命令最终kết quả.
+// exportDoneMsg 是 /export lệnhcuối cùngkết quả.
 //
-// không像 /import 走sự kiện流:导出是đồng bộ本地 IO，没有trong间进度可言;
+// không像 /import 走sự kiện流:xuất是đồng bộcục bộ IO，没有trong间tiến độ可言;
 // 在 goroutine 里跑完sau一次性回投这条消息.
 type exportDoneMsg struct {
 	result *exp.Result
-	err    error
+	err error
 }
 
-// startExport 解析tham số并trả về tea.Cmd.
-// 真正导出在 tea.Cmd 里跑（避免chặn UI），hoàn thànhsau投递 exportDoneMsg.
+// startExport phân tíchtham số并trả về tea.Cmd.
+// 真正xuất在 tea.Cmd 里跑(避免chặn UI)，hoàn thànhsau投递 exportDoneMsg.
 func startExport(rt *host.Host, args []string) (tea.Cmd, error) {
 	opts, err := parseExportArgs(args)
 	if err != nil {
 		return nil, err
 	}
 	return func() tea.Msg {
-		// 30s 足够本地写一本trong长篇小说;hết giờ只是phòng hờ防卡死.
+		// 30s 足够cục bộ写一本trong长篇tiểu thuyết;hết giờ只是phòng hờ防卡死.
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		res, err := rt.Export(ctx, opts)
@@ -38,9 +38,9 @@ func startExport(rt *host.Host, args []string) (tea.Cmd, error) {
 	}, nil
 }
 
-// parseExportArgs 解析 `/export [path] [from=N] [to=M] [--overwrite]`.
+// parseExportArgs phân tích `/export [path] [from=N] [to=M] [--overwrite]`.
 //
-// 位置tham số:最多一个，作为xuấtđường dẫn;缺省由 exp.Run 决定（{novelDir}/{NovelName}.txt）.
+// vị trítham số:最多一个，作为xuấtđường dẫn;缺省由 exp.Run 决定({novelDir}/{NovelName}.txt).
 func parseExportArgs(args []string) (exp.Options, error) {
 	var opts exp.Options
 	for _, a := range args {
@@ -63,7 +63,7 @@ func parseExportArgs(args []string) (exp.Options, error) {
 				}
 				opts.To = n
 			default:
-				return exp.Options{}, fmt.Errorf("chưa知tham số %q（支持:from / to）", k)
+				return exp.Options{}, fmt.Errorf("chưa知tham số %q(ủng hộ:from / to)", k)
 			}
 			continue
 		}
@@ -71,7 +71,7 @@ func parseExportArgs(args []string) (exp.Options, error) {
 			return exp.Options{}, fmt.Errorf("chưa知 flag %q", a)
 		}
 		if opts.OutPath != "" {
-			return exp.Options{}, fmt.Errorf("仅支持一个đường dẫntham số:%q", a)
+			return exp.Options{}, fmt.Errorf("仅ủng hộ一个đường dẫntham số:%q", a)
 		}
 		opts.OutPath = a
 	}
@@ -81,9 +81,9 @@ func parseExportArgs(args []string) (exp.Options, error) {
 // formatExportSuccess 把 Result 渲染成sự kiện Summary.
 func formatExportSuccess(res *exp.Result) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "✓ đã导出 %d 章 / %s 到 %s", res.Chapters, humanBytes(res.Bytes), res.Path)
+	fmt.Fprintf(&b, "✓ đãxuất %d 章 / %s 到 %s", res.Chapters, humanBytes(res.Bytes), res.Path)
 	if n := len(res.Skipped); n > 0 {
-		fmt.Fprintf(&b, "（跳过 %d 章chưahoàn thành:%s）", n, briefIntList(res.Skipped, 5))
+		fmt.Fprintf(&b, "(bỏ qua %d 章chưahoàn thành:%s)", n, briefIntList(res.Skipped, 5))
 	}
 	return b.String()
 }

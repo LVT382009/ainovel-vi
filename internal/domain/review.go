@@ -1,26 +1,26 @@
 package domain
 
-// TimelineEvent 时间线sự kiện.
+// TimelineEvent dòng thời giansự kiện.
 type TimelineEvent struct {
-	Chapter    int      `json:"chapter"`
-	Time       string   `json:"time"`
-	Event      string   `json:"event"`
+	Chapter int `json:"chapter"`
+	Time string `json:"time"`
+	Event string `json:"event"`
 	Characters []string `json:"characters,omitempty"`
 }
 
 // ForeshadowEntry tiềm ẩn条目.
 type ForeshadowEntry struct {
-	ID          string `json:"id"`
+	ID string `json:"id"`
 	Description string `json:"description"`
-	PlantedAt   int    `json:"planted_at"`
-	Status      string `json:"status"` // planted / advanced / resolved
-	ResolvedAt  int    `json:"resolved_at,omitempty"`
+	PlantedAt int `json:"planted_at"`
+	Status string `json:"status"` // planted / advanced / resolved
+	ResolvedAt int `json:"resolved_at,omitempty"`
 }
 
-// ForeshadowUpdate tiềm ẩn增量操作.
+// ForeshadowUpdate tiềm ẩntăng操作.
 type ForeshadowUpdate struct {
-	ID          string `json:"id"`
-	Action      string `json:"action"` // plant / advance / resolve
+	ID string `json:"id"`
+	Action string `json:"action"` // plant / advance / resolve
 	Description string `json:"description,omitempty"`
 }
 
@@ -28,42 +28,42 @@ type ForeshadowUpdate struct {
 type RelationshipEntry struct {
 	CharacterA string `json:"character_a"`
 	CharacterB string `json:"character_b"`
-	Relation   string `json:"relation"`
-	Chapter    int    `json:"chapter"`
+	Relation string `json:"relation"`
+	Chapter int `json:"chapter"`
 }
 
-// ConsistencyIssue 一致性问题.
+// ConsistencyIssue nhất quán问题.
 type ConsistencyIssue struct {
-	Type        string `json:"type"`     // consistency / character / pacing / continuity / foreshadow / hook / aesthetic
-	Severity    string `json:"severity"` // critical / error / warning
+	Type string `json:"type"` // consistency / character / pacing / continuity / foreshadow / hook / aesthetic
+	Severity string `json:"severity"` // critical / error / warning
 	Description string `json:"description"`
-	Evidence    string `json:"evidence,omitempty"` // 证据:原文片段,具体情节或trạng tháidữ liệu
-	Suggestion  string `json:"suggestion,omitempty"`
+	Evidence string `json:"evidence,omitempty"` // 证据:原文片đoạn,cụ thểcốt truyện或trạng tháidữ liệu
+	Suggestion string `json:"suggestion,omitempty"`
 }
 
-// DimensionScore 单维度评审评分.
+// DimensionScore 单维度评审chấm điểm.
 type DimensionScore struct {
-	Dimension string `json:"dimension"`         // consistency / character / pacing / continuity / foreshadow / hook / aesthetic
-	Score     int    `json:"score"`             // 0-100
-	Verdict   string `json:"verdict"`           // pass / warning / fail
-	Comment   string `json:"comment,omitempty"` // 该维度简要结论
+	Dimension string `json:"dimension"` // consistency / character / pacing / continuity / foreshadow / hook / aesthetic
+	Score int `json:"score"` // 0-100
+	Verdict string `json:"verdict"` // pass / warning / fail
+	Comment string `json:"comment,omitempty"` // 该维度简要结论
 }
 
 // ReviewEntry Editor xem xét条目.
 type ReviewEntry struct {
-	Chapter          int                `json:"chapter"`
-	Scope            string             `json:"scope"` // chapter / global / arc
-	Issues           []ConsistencyIssue `json:"issues"`
-	Dimensions       []DimensionScore   `json:"dimensions,omitempty"`      // 分维度评分
-	ContractStatus   string             `json:"contract_status,omitempty"` // met / partial / missed
-	ContractMisses   []string           `json:"contract_misses,omitempty"` // chưa达成 contract 条目
-	ContractNotes    string             `json:"contract_notes,omitempty"`  // 对 contract 履行情况简述
-	Verdict          string             `json:"verdict"`                   // accept / polish / rewrite
-	Summary          string             `json:"summary"`
-	AffectedChapters []int              `json:"affected_chapters,omitempty"` // cần重写/打磨chương号
+	Chapter int `json:"chapter"`
+	Scope string `json:"scope"` // chapter / global / arc
+	Issues []ConsistencyIssue `json:"issues"`
+	Dimensions []DimensionScore `json:"dimensions,omitempty"` // 分维度chấm điểm
+	ContractStatus string `json:"contract_status,omitempty"` // met / partial / missed
+	ContractMisses []string `json:"contract_misses,omitempty"` // chưa达成 contract 条目
+	ContractNotes string `json:"contract_notes,omitempty"` // 对 contract 履行情况简述
+	Verdict string `json:"verdict"` // accept / polish / rewrite
+	Summary string `json:"summary"`
+	AffectedChapters []int `json:"affected_chapters,omitempty"` // cần重写/打磨chương号
 }
 
-// CriticalCount trả về critical 级别问题数量.
+// CriticalCount trả về critical cấp问题số lượng.
 func (r *ReviewEntry) CriticalCount() int {
 	n := 0
 	for _, issue := range r.Issues {
@@ -74,7 +74,7 @@ func (r *ReviewEntry) CriticalCount() int {
 	return n
 }
 
-// ErrorCount trả về error 级别问题数量.
+// ErrorCount trả về error cấp问题số lượng.
 func (r *ReviewEntry) ErrorCount() int {
 	n := 0
 	for _, issue := range r.Issues {
@@ -85,7 +85,7 @@ func (r *ReviewEntry) ErrorCount() int {
 	return n
 }
 
-// Dimension trả về指定维度评分;không存在则trả về nil.
+// Dimension trả về指定维度chấm điểm;không存在则trả về nil.
 func (r *ReviewEntry) Dimension(name string) *DimensionScore {
 	if r == nil {
 		return nil

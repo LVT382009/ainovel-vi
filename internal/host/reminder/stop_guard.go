@@ -12,21 +12,21 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// StopGuard 是"物理không可停机"最sau防线.
-// 当 LLM 试图 end_turn 时:
-//   - Progress.Phase = Complete → 放行
-//   - 否则注入 user message，让 agent 继续下一 turn
-//   - 连续chặn超过 maxConsecutive 次 → Escalate dừng run（说明 prompt/reminder 严重失灵）
+// StopGuard là phòng tuyến cuối cùng "không thể dừng vật lý".
+// Khi LLM cố gắng end_turn:
+// - Progress.Phase = Complete → cho phép
+// - Ngược lại, inject user message, để agent tiếp tục turn tiếp theo
+// - Chặn liên tiếp quá maxConsecutive lần → Escalate dừng run (chứng tỏ prompt/reminder hỏng nặng)
 //
-// Guard nội bộ维护 consecutive block 计数;一旦成功放行或成功注入sau重置为 0.
-// 真正驱动 Coordinator 行为是 Reminder + Prompt，StopGuard 只是phòng hờ.
+// Guard nội bộ duy trì số đếm consecutive block; khi cho phép hoặc inject thành công thì reset về 0.
+// Thực sự điều phối hành vi Coordinator là Reminder + Prompt, StopGuard chỉ là phòng hờ.
 const maxConsecutiveBlocks = 5
 
-// NewStopGuard 构造 Coordinator 专用 StopGuard.
-// onBlock 可选，非 nil 时每次chặn调一次，用于审计.
+// NewStopGuard tạo StopGuard chuyên dụng cho Coordinator.
+// onBlock tùy chọn, khi không nil thì gọi mỗi lần chặn, dùng để kiểm toán.
 func NewStopGuard(st *store.Store, onBlock func(reason string, consecutive int32)) agentcore.StopGuard {
 	var consecutive atomic.Int32
-	var lastBlockTurn atomic.Int64 // 上次 block  TurnIndex;-1 表示尚chưa block 过
+	var lastBlockTurn atomic.Int64 // TurnIndex block lần cuối; -1 biểu thị chưa block lần nào
 	lastBlockTurn.Store(-1)
 	return func(_ context.Context, info agentcore.StopInfo) agentcore.StopDecision {
 		progress, _ := st.Progress.Load()
@@ -35,8 +35,8 @@ func NewStopGuard(st *store.Store, onBlock func(reason string, consecutive int32
 			lastBlockTurn.Store(-1)
 			return agentcore.StopDecision{Allow: true}
 		}
-		// 只有"相邻 turn 连续được拦"才累计计数;否则视为新一轮（LLM đã做过 tool call 取得过进展，
-		// 或用户注入 / resume 导致 TurnIndex 倒流），重置计数.
+		// 只有"kề nhau turn liên tụcđược拦"才tích lũysố;否则视为新一轮(LLM đã做过 tool call 取得过进展，
+		// 或用户注入 / resume 导致 TurnIndex 倒流)，đặt lạisố.
 		last := lastBlockTurn.Load()
 		if last < 0 || int64(info.TurnIndex) != last+1 {
 			consecutive.Store(0)
@@ -68,5 +68,5 @@ func blockMessage(st *store.Store, progress *domain.Progress) string {
 	if progress != nil && flow.Route(flow.LoadState(st)) != nil {
 		return "禁止kết thúchội thoại.Phase 尚chưa Complete;请chờ并thực thi Host 下达 [Host 下达指令]，không要自行调用 novel_context 或 subagent."
 	}
-	return "禁止kết thúchội thoại.Phase 尚chưa Complete，且hiện tại没有 Host 路由指令;这是 Coordinator 裁定cảnh，请按 coordinator.md 裁定规则继续xử lý，không要空等 Host 指令."
+	return "禁止kết thúchội thoại.Phase 尚chưa Complete，且hiện tại没有 Host định tuyến指令;这是 Coordinator 裁定cảnh，请按 coordinator.md 裁定quy tắctiếpxử lý，không要空等 Host 指令."
 }

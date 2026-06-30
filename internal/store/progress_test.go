@@ -134,7 +134,7 @@ func TestSetPendingRewritesRejectsUnfinishedChapters(t *testing.T) {
 	_ = store.Progress.Init("test", 10)
 	_ = store.Progress.MarkChapterComplete(3, 3000, "", "")
 
-	if err := store.Progress.SetPendingRewrites([]int{3, 5}, "测试"); err == nil {
+	if err := store.Progress.SetPendingRewrites([]int{3, 5}, "kiểm thử"); err == nil {
 		t.Fatal("expected unfinished chapter to be rejected")
 	}
 
@@ -171,7 +171,7 @@ func TestCompleteRewrite(t *testing.T) {
 	_ = store.Progress.MarkChapterComplete(3, 3000, "", "")
 	_ = store.Progress.MarkChapterComplete(5, 3000, "", "")
 	_ = store.Progress.MarkChapterComplete(7, 3000, "", "")
-	_ = store.Progress.SetPendingRewrites([]int{3, 5, 7}, "测试重写")
+	_ = store.Progress.SetPendingRewrites([]int{3, 5, 7}, "kiểm thử重写")
 	_ = store.Progress.SetFlow(domain.FlowRewriting)
 
 	// hoàn thành第 5 章
@@ -193,7 +193,7 @@ func TestCompleteRewrite(t *testing.T) {
 		t.Fatalf("expected 1 pending, got %d", len(p.PendingRewrites))
 	}
 
-	// hoàn thành最sau一章 → 自动重置 Flow
+	// hoàn thành最sau一章 → tự độngđặt lại Flow
 	_ = store.Progress.CompleteRewrite(7)
 	p, _ = store.Progress.Load()
 	if len(p.PendingRewrites) != 0 {
@@ -213,7 +213,7 @@ func TestCompleteRewrite_NotInQueue(t *testing.T) {
 	_ = store.Progress.Init("test", 10)
 	_ = store.Progress.MarkChapterComplete(3, 3000, "", "")
 	_ = store.Progress.MarkChapterComplete(5, 3000, "", "")
-	_ = store.Progress.SetPendingRewrites([]int{3, 5}, "测试")
+	_ = store.Progress.SetPendingRewrites([]int{3, 5}, "kiểm thử")
 
 	// hoàn thànhkhông在hàng đợitrongchươngkhông应报错
 	if err := store.Progress.CompleteRewrite(99); err != nil {
@@ -232,7 +232,7 @@ func TestClearPendingRewrites(t *testing.T) {
 	_ = store.Progress.MarkChapterComplete(1, 3000, "", "")
 	_ = store.Progress.MarkChapterComplete(2, 3000, "", "")
 	_ = store.Progress.MarkChapterComplete(3, 3000, "", "")
-	_ = store.Progress.SetPendingRewrites([]int{1, 2, 3}, "测试")
+	_ = store.Progress.SetPendingRewrites([]int{1, 2, 3}, "kiểm thử")
 	_ = store.Progress.SetFlow(domain.FlowRewriting)
 
 	if err := store.Progress.ClearPendingRewrites(); err != nil {

@@ -7,7 +7,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// StaleForeshadow 检测长期chưa推进tiềm ẩn.
+// StaleForeshadow phát hiện lâu dài chưa đẩy tiềm ẩn.
 func StaleForeshadow(snap *Snapshot) []Finding {
 	if snap.Progress == nil || len(snap.Foreshadow) == 0 {
 		return nil
@@ -22,7 +22,7 @@ func StaleForeshadow(snap *Snapshot) []Finding {
 		}
 		gap := latest - f.PlantedAt
 		if gap > threshold {
-			stale = append(stale, fmt.Sprintf("%s(ch%d埋下,đã过%d章)", f.ID, f.PlantedAt, gap))
+			stale = append(stale, fmt.Sprintf("%s(ch%d gieo, đã qua %d chương)", f.ID, f.PlantedAt, gap))
 		}
 	}
 	if len(stale) == 0 {
@@ -35,13 +35,13 @@ func StaleForeshadow(snap *Snapshot) []Finding {
 		Confidence: ConfMedium,
 		AutoLevel:  AutoNone,
 		Target:     "context.foreshadow",
-		Title:      fmt.Sprintf("tiềm ẩn停滞: %d 条超过 %d 章chưa推进", len(stale), threshold),
+		Title:      fmt.Sprintf("tiềm ẩn đình trệ: %d mục vượt %d chương chưa đẩy tới", len(stale), threshold),
 		Evidence:   strings.Join(stale, "; "),
-		Suggestion: "novel_context tiềm ẩn提醒tải可能chưa生效，或 Writer prompt thiếu推进tiềm ẩn指引.kiểm tra foreshadow_ledger với上下文注入logic.",
+		Suggestion: "novel_context tiềm ẩn nhắc nhở tải có thể chưa có hiệu lực, hoặc Writer prompt thiếu đẩy tới tiềm ẩn hướng dẫn.kiểm tra foreshadow_ledger với ngữ cảnh tiêm logic.",
 	}}
 }
 
-// CompassDrift 检测指南针长期chưacập nhật.
+// CompassDrift phát hiện la bàn lâu dài chưa cập nhật.
 func CompassDrift(snap *Snapshot) []Finding {
 	if snap.Progress == nil || !snap.Progress.Layered {
 		return nil
@@ -55,9 +55,9 @@ func CompassDrift(snap *Snapshot) []Finding {
 				Confidence: ConfMedium,
 				AutoLevel:  AutoNone,
 				Target:     "prompt.architect",
-				Title:      "长篇模式thiếu指南针",
+				Title:      "chế độ truyện dài thiếu la bàn",
 				Evidence:   fmt.Sprintf("layered=true, completed=%d, compass=nil", snap.CompletedCount()),
-				Suggestion: "Architect 应在初始规划时tạo compass.kiểm tra architect-long.md 是否chứa compass tạo指令.",
+				Suggestion: "Architect nên lúc lập kế hoạch ban đầu tạo compass.kiểm tra architect-long.md có chứa compass tạo chỉ thị.",
 			}}
 		}
 		return nil
@@ -74,13 +74,13 @@ func CompassDrift(snap *Snapshot) []Finding {
 		Confidence: ConfLow,
 		AutoLevel:  AutoNone,
 		Target:     "prompt.architect",
-		Title:      fmt.Sprintf("指南针đã %d 章chưacập nhật", gap),
+		Title:      fmt.Sprintf("la bàn đã %d chương chưa cập nhật", gap),
 		Evidence:   fmt.Sprintf("last_updated=ch%d, latest=ch%d, open_threads=%d", snap.Compass.LastUpdated, snap.LatestCompleted(), len(snap.Compass.OpenThreads)),
-		Suggestion: "Architect 应在弧/卷边界cập nhật compass.kiểm tra architect-long.md trong是否chứa compass cập nhật指令.",
+		Suggestion: "Architect nên lúc chuỗi/tập ranh giới cập nhật compass.kiểm tra architect-long.md trong có chứa compass cập nhật chỉ thị.",
 	}}
 }
 
-// OutlineExhausted 检测đại cương耗尽但小说chưa完结.
+// OutlineExhausted phát hiện đại cương cạn kiệt nhưng tiểu thuyết chưa hoàn kết.
 func OutlineExhausted(snap *Snapshot) []Finding {
 	if snap.Progress == nil {
 		return nil
@@ -114,13 +114,13 @@ func OutlineExhausted(snap *Snapshot) []Finding {
 		Confidence: ConfHigh,
 		AutoLevel:  AutoSafe,
 		Target:     "runtime.recovery",
-		Title:      fmt.Sprintf("đại cương耗尽: đãhoàn thành %d 章 >= đã规划 %d 章", completed, outlinedCount),
+		Title:      fmt.Sprintf("đại cương cạn kiệt: đã hoàn thành %d chương >= đã lập kế hoạch %d chương", completed, outlinedCount),
 		Evidence:   fmt.Sprintf("phase=%s, completed=%d, outlined=%d", p.Phase, completed, outlinedCount),
-		Suggestion: "展开/新卷tín hiệu可能chưakích hoạt.kiểm tra宿主侧nộp策略和khôi phụclogic，确认弧边界检测,expand_arc 或 append_volume 是否正常thực thi.",
+		Suggestion: "triển khai/tập mới tín hiệu có thể chưa kích hoạt.kiểm tra host bên nộp chiến lược và khôi phục logic, xác nhận chuỗi ranh giới phát hiện, expand_arc hoặc append_volume có bình thường thực thi hay không.",
 	}}
 }
 
-// MissingSummaries 检测đãhoàn thànhchươngthiếutóm tắt.
+// MissingSummaries phát hiện đã hoàn thành chương thiếu tóm tắt.
 func MissingSummaries(snap *Snapshot) []Finding {
 	if snap.Progress == nil || len(snap.Progress.CompletedChapters) == 0 {
 		return nil
@@ -142,8 +142,8 @@ func MissingSummaries(snap *Snapshot) []Finding {
 		Confidence: ConfHigh,
 		AutoLevel:  AutoNone,
 		Target:     "runtime.flow",
-		Title:      fmt.Sprintf("thiếutóm tắt: %d 章không cótóm tắt", len(missing)),
+		Title:      fmt.Sprintf("thiếutóm tắt: %d chương không cótóm tắt", len(missing)),
 		Evidence:   fmt.Sprintf("missing=[%s]", intsToStr(missing)),
-		Suggestion: "tóm tắt是上下文连续性关键.kiểm tra commit_chapter tóm tắtghilogic是否正常工作.",
+		Suggestion: "tóm tắt là then chốt cho tính liên tục ngữ cảnh.kiểm tra commit_chapter tóm tắt ghi logic có hoạt động bình thường hay không.",
 	}}
 }

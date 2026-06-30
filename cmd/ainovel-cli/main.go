@@ -16,11 +16,11 @@ import (
 
 var (
 	version = "dev"
-	commit  = "unknown"
-	date    = "unknown"
+	commit = "unknown"
+	date = "unknown"
 )
 
-// headlessMode ghi chép本次是否 headless khởi động，供 die 决定lỗi退出时是否tạm dừng.
+// headlessMode ghi chép本次是否 headless khởi động，供 die 决定lỗithoát时是否tạm dừng.
 var headlessMode bool
 
 func main() {
@@ -44,13 +44,13 @@ func main() {
 	// 首次引导
 	if bootstrap.NeedsSetup(opts.ConfigPath) {
 		if opts.Headless {
-			die("error: headless 模式không支持首次引导，请先运行一次 TUI hoàn thànhcấu hình")
+			die("error: headless mô hìnhkhôngủng hộ首次引导，请先đang chạy一次 TUI hoàn thànhcấu hình")
 		}
 		setupCfg, err := bootstrap.RunSetup()
 		if err != nil {
 			die("setup: %v", err)
 		}
-		// 引导hoàn thànhsau使用生成cấu hình继续
+		// 引导hoàn thànhsau使用tạocấu hìnhtiếp
 		runWithConfig(setupCfg, opts, args)
 		return
 	}
@@ -64,24 +64,24 @@ func main() {
 	runWithConfig(cfg, opts, args)
 }
 
-// die 统一xử lý致命lỗi退出:打印到 stderr,ghi xuống到 ~/.ainovel/last-error.log，
-// 并在交互式终端（非 headless）下tạm dừngchờ回车——双击khởi động时控制台会随进程退出
+// die thống nhấtxử lý致命lỗithoát:in到 stderr,ghi xuống到 ~/.ainovel/last-error.log，
+// 并在chức năng式终端(非 headless)下tạm dừngchờ回车 — — nhấp đôikhởi động时控制台会随tiến trìnhthoát
 // 立即đóng，khôngtạm dừng话lỗi一闪而过，正是 issue #37 里用户không cótừ排查根因.
 func die(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	fmt.Fprintln(os.Stderr, msg)
 	if path := bootstrap.WriteStartupError(msg); path != "" {
-		fmt.Fprintf(os.Stderr, "（详细lỗiđãghi chép到 %s）\n", path)
+		fmt.Fprintf(os.Stderr, "(chi tiếtlỗiđãghi chép到 %s)\n", path)
 	}
 	if !headlessMode && stdinIsTerminal() {
-		fmt.Fprint(os.Stderr, "\n按回车键退出...")
+		fmt.Fprint(os.Stderr, "\n按回车键thoát...")
 		fmt.Fscanln(os.Stdin)
 	}
 	os.Exit(1)
 }
 
-// stdinIsTerminal 判断标准nhập是否连接到终端（字符设备）.双击khởi động / 交互式终端
-// 为 true;管道,重定向,CI 为 false.零依赖近似，足够区分要không要tạm dừng.
+// stdinIsTerminal 判断chuẩn mựcnhập是否kết nối到终端(ký tự设备).nhấp đôikhởi động / chức năng式终端
+// 为 true;管道,重定向,CI 为 false.零phụ thuộc近似，足够区分要không要tạm dừng.
 func stdinIsTerminal() bool {
 	fi, err := os.Stdin.Stat()
 	if err != nil {
@@ -94,7 +94,7 @@ func runWithConfig(cfg bootstrap.Config, opts cliOptions, args []string) {
 	rules.EnsureHomeRulesDir()
 
 	if len(args) > 0 {
-		die("error: không再支持命令行直接传入小说需求，请khởi độngsau在 TUI nhập框trongnhập")
+		die("error: không再ủng hộlệnh行trực tiếp传入tiểu thuyếtnhu cầu，请khởi độngsau在 TUI nhập框trongnhập")
 	}
 
 	bundle := assets.Load(cfg.Style)
@@ -109,7 +109,7 @@ func runWithConfig(cfg bootstrap.Config, opts cliOptions, args []string) {
 		return
 	}
 	if opts.Prompt != "" || opts.PromptFile != "" {
-		die("error: --prompt/--prompt-file 仅能在 --headless 模式下使用")
+		die("error: --prompt/--prompt-file 仅能在 --headless mô hình下使用")
 	}
 	if err := tui.Run(cfg, bundle, versionInfo().Version); err != nil {
 		die("error: %v", err)
@@ -117,16 +117,16 @@ func runWithConfig(cfg bootstrap.Config, opts cliOptions, args []string) {
 }
 
 type cliOptions struct {
-	ConfigPath    string
-	Headless      bool
-	Prompt        string
-	PromptFile    string
-	Version       bool
-	Update        bool
+	ConfigPath string
+	Headless bool
+	Prompt string
+	PromptFile string
+	Version bool
+	Update bool
 	UpdateVersion string
 }
 
-// parseCLIOptions 提取 CLI flag，trả về选项和剩余tham số.
+// parseCLIOptions trích xuất CLI flag，trả vềtùy chọn和còn lạitham số.
 func parseCLIOptions(argv []string) (cliOptions, []string, error) {
 	var opts cliOptions
 	var args []string
@@ -146,13 +146,13 @@ func parseCLIOptions(argv []string) (cliOptions, []string, error) {
 			opts.Update = true
 			if i+1 < len(argv) {
 				if strings.HasPrefix(argv[i+1], "-") {
-					return opts, nil, fmt.Errorf("update 只接受一个可选版本tham số")
+					return opts, nil, fmt.Errorf("update 只接受一个tùy chọnphiên bảntham số")
 				}
 				opts.UpdateVersion = argv[i+1]
 				i++
 			}
 			if i+1 < len(argv) {
-				return opts, nil, fmt.Errorf("update 只接受一个可选版本tham số")
+				return opts, nil, fmt.Errorf("update 只接受一个tùy chọnphiên bảntham số")
 			}
 		case "--config":
 			if i+1 >= len(argv) {
@@ -182,10 +182,10 @@ func parseCLIOptions(argv []string) (cliOptions, []string, error) {
 		return opts, nil, fmt.Errorf("--prompt 和 --prompt-file không能同时使用")
 	}
 	if opts.Version && (opts.Update || opts.ConfigPath != "" || opts.Headless || opts.Prompt != "" || opts.PromptFile != "" || len(args) > 0) {
-		return opts, nil, fmt.Errorf("version không能với其他khởi độngtham số混用")
+		return opts, nil, fmt.Errorf("version không能với其他khởi độngtham sốhỗn dụng")
 	}
 	if opts.Update && (opts.ConfigPath != "" || opts.Headless || opts.Prompt != "" || opts.PromptFile != "" || len(args) > 0) {
-		return opts, nil, fmt.Errorf("update không能với其他khởi độngtham số混用")
+		return opts, nil, fmt.Errorf("update không能với其他khởi độngtham sốhỗn dụng")
 	}
 	return opts, args, nil
 }
@@ -193,28 +193,28 @@ func parseCLIOptions(argv []string) (cliOptions, []string, error) {
 func versionInfo() buildversion.Info {
 	return buildversion.Resolve(buildversion.Info{
 		Version: version,
-		Commit:  commit,
-		Date:    date,
+		Commit: commit,
+		Date: date,
 	})
 }
 
 func runSelfUpdate(target string) error {
 	info := versionInfo()
 	result, err := buildversion.Update(context.Background(), buildversion.UpdateOptions{
-		Repo:           "voocel/ainovel-cli",
-		BinaryName:     "ainovel-cli",
-		TargetVersion:  target,
+		Repo: "voocel/ainovel-cli",
+		BinaryName: "ainovel-cli",
+		TargetVersion: target,
 		CurrentVersion: info.Version,
 	})
 	if err != nil {
 		return err
 	}
 	if !result.Updated {
-		fmt.Printf("ainovel-cli đã是最新版本 %s\n", result.Version)
+		fmt.Printf("ainovel-cli đã是mới nhấtphiên bản %s\n", result.Version)
 		return nil
 	}
 	fmt.Printf("ainovel-cli đãcập nhật到 %s\n", result.Version)
-	fmt.Printf("安装位置:%s\n", result.Path)
+	fmt.Printf("càivị trí:%s\n", result.Path)
 	return nil
 }
 
@@ -231,7 +231,7 @@ func loadPrompt(opts cliOptions) (string, error) {
 		data, err = os.ReadFile(opts.PromptFile)
 	}
 	if err != nil {
-		return "", fmt.Errorf("đọc prompt 失败: %w", err)
+		return "", fmt.Errorf("đọc prompt thất bại: %w", err)
 	}
 	return strings.TrimSpace(string(data)), nil
 }

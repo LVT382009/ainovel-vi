@@ -11,27 +11,27 @@ import (
 	"github.com/voocel/ainovel-cli/internal/tools"
 )
 
-// Deps 把 runner cần可插拔依赖一次性传入，方便测试 mock.
+// Deps truyền tất cả phụ thuộc có thể cắm của runner vào một lần, thuận tiện cho mock kiểm tra.
 type Deps struct {
-	Store      *store.Store
+	Store *store.Store
 	CommitTool *tools.CommitChapterTool
-	LLM        LLMChat // 同一model即可，foundation/analyzer 都是cấu trúc化反推
-	Prompts    Prompts
+	LLM LLMChat // Chỉ cần cùng model, foundation/analyzer đều là cấu trúc suy diễn ngược
+	Prompts Prompts
 }
 
-// Prompts 是 imp 流程使用两段gợi ý词.
+// Prompts là hai đoạn gợi ý mà quy trình imp sử dụng.
 type Prompts struct {
-	Foundation string // 反推 foundation
-	Analyzer   string // 反推单章
+	Foundation string // Suy diễn ngược foundation
+	Analyzer string // Suy diễn ngược chương đơn
 }
 
-// Run thực thi完整 import 流程:split → foundation → chapter loop.
-// 在自己 goroutine trong跑;Events 通道由本hàmđóng.
+// Run thực thi toàn bộ quy trình import: split -> foundation -> vòng lặp chương.
+// Chạy trong goroutine riêng; kênh Events do hàm này đóng.
 //
-// 设计取舍:
-//   - 完整流程是chặnthực thi（CLI 长任务），调用方负责开 goroutine 监听通道;
-//   - 任意一步失败都直接kết thúc，发 StageError sự kiện;
-//   - chapter 阶段对đãhoàn thànhchương静默跳过（commit_chapter 幂等是phòng hờ，但跳过 LLM 更省 token）.
+// Đánh đổi thiết kế:
+// - Toàn bộ quy trình là thực thi chặn (tác vụ dài CLI), bên gọi chịu trách mở goroutine nghe kênh;
+// - Bất kỳ bước nào thất bại đều kết thúc ngay, gửi sự kiện StageError;
+// - Giai đoạn chương bỏ qua silently các chương đã hoàn thành (commit_chapter lũy đẳng là phòng hờ, nhưng bỏ qua LLM tiết kiệm token hơn).
 func Run(ctx context.Context, deps Deps, opts Options) (<-chan Event, error) {
 	if deps.Store == nil || deps.CommitTool == nil || deps.LLM == nil {
 		return nil, fmt.Errorf("deps incomplete")
@@ -52,46 +52,46 @@ func Run(ctx context.Context, deps Deps, opts Options) (<-chan Event, error) {
 			}
 		}
 
-		// ── 1. 切分 ──
-		emit(StageSplitting, 0, 0, "切分chương...", nil)
+		// ── 1. Cắt phân ──
+		emit(StageSplitting, 0, 0, "Đang cắt phân chương...", nil)
 		chapters, err := SplitFile(opts.SourcePath)
 		if err != nil {
-			emit(StageError, 0, 0, "切分失败", err)
+			emit(StageError, 0, 0, "Cắt phân thất bại", err)
 			return
 		}
 		total := len(chapters)
 		if total == 0 {
 			emit(StageError, 0, 0,
-				"chưa识别到任何chương:支持「第N章/回/话/卷/节/幕」「卷N」「序章/楔子/尾声/番外/外传」"+
-					"「Chapter N / Prologue」等标题，兼容 Markdown #,全角空格,【】包裹với GBK 编码."+
-					"请确认tệp确为分章小说văn bản.",
+				"chưa nhận diện được chương nào: hỗ trợ \"Chương N/Hồi N/Phần N/Tập N/Tiết/Màn\" \"Tập N\" \"Tự chương/Khư từ/Vĩ thanh/Phi ngoại/Ngoại truyện\" "+
+					"\"Chapter N / Prologue\" v.v., tương thích Markdown #, khoảng cách toàn giác, [] bao bọc với mã hóa GBK."+
+					"Xin xác nhận tệp đúng là văn bản tiểu thuyết phân chương.",
 				fmt.Errorf("no chapters matched"))
 			return
 		}
-		emit(StageSplitting, 0, total, fmt.Sprintf("切分hoàn thành:%d 章", total), nil)
+		emit(StageSplitting, 0, total, fmt.Sprintf("Cắt phân hoàn thành: %d chương", total), nil)
 
-		// ── 2. Foundation 反推（đã完整时跳过）──
+		// ── 2. Suy diễn ngược Foundation (bỏ qua khi đã đầy đủ) ──
 		if needsFoundation(deps.Store, opts) {
-			emit(StageFoundation, 0, total, "反推 Foundation trong（一次 LLM 调用）...", nil)
+			emit(StageFoundation, 0, total, "Đang suy diễn ngược Foundation (1 lần gọi LLM)...", nil)
 			fr, err := ReverseFoundation(ctx, deps.LLM, deps.Prompts.Foundation, chapters)
 			if err != nil {
-				emit(StageError, 0, total, "Foundation 反推失败", err)
+				emit(StageError, 0, total, "Suy diễn ngược Foundation thất bại", err)
 				return
 			}
 			scale := pickScale(total)
 			if err := PersistFoundation(ctx, deps.Store, scale, fr); err != nil {
-				emit(StageError, 0, total, "Foundation ghi xuống失败", err)
+				emit(StageError, 0, total, "Ghi Foundation xuống thất bại", err)
 				return
 			}
 			emit(StageFoundation, 0, total,
-				fmt.Sprintf("Foundation 就绪:%d nhân vật / %d 规则 / %d 章đại cương（第一卷）",
+				fmt.Sprintf("Foundation đã sẵn sàng: %d nhân vật / %d quy tắc / %d chương đại cương (tập đầu)",
 					len(fr.Characters), len(fr.WorldRules), len(domain.FlattenOutline(fr.Volumes))),
 				nil)
 		} else {
-			emit(StageFoundation, 0, total, "Foundation đã存在，跳过反推", nil)
+			emit(StageFoundation, 0, total, "Foundation đã tồn tại, bỏ qua suy diễn ngược", nil)
 		}
 
-		// ── 3. chươngvòng lặp ──
+		// ── 3. Vòng lặp chương ──
 		premise, _ := deps.Store.Outline.LoadPremise()
 		charactersBlock := loadCharactersBlock(deps.Store)
 
@@ -101,43 +101,43 @@ func Run(ctx context.Context, deps Deps, opts Options) (<-chan Event, error) {
 		}
 		for i := startIdx; i < total; i++ {
 			if err := ctx.Err(); err != nil {
-				emit(StageError, i+1, total, "用户取消", err)
+				emit(StageError, i+1, total, "Người dùng hủy bỏ", err)
 				return
 			}
 			chNum := i + 1
 			ch := chapters[i]
 
-			// đãhoàn thành → 跳过 LLM
+			// đã hoàn thành -> bỏ qua LLM
 			if deps.Store.Progress.IsChapterCompleted(chNum) {
-				emit(StageChapter, chNum, total, fmt.Sprintf("第 %d 章đãhoàn thành，跳过", chNum), nil)
+				emit(StageChapter, chNum, total, fmt.Sprintf("Chương %d đã hoàn thành, bỏ qua", chNum), nil)
 				continue
 			}
 
-			emit(StageChapter, chNum, total, fmt.Sprintf("分析第 %d/%d 章:%s", chNum, total, ch.Title), nil)
+			emit(StageChapter, chNum, total, fmt.Sprintf("Phân tích chương %d/%d: %s", chNum, total, ch.Title), nil)
 
 			activeHooks, _ := deps.Store.World.LoadActiveForeshadow()
 			analysis, err := AnalyzeChapter(ctx, deps.LLM, deps.Prompts.Analyzer,
 				chNum, ch.Title, ch.Content, premise, charactersBlock, activeHooks)
 			if err != nil {
-				emit(StageError, chNum, total, fmt.Sprintf("第 %d 章分析失败", chNum), err)
+				emit(StageError, chNum, total, fmt.Sprintf("第 %d 章phân tíchthất bại", chNum), err)
 				return
 			}
 
 			if err := PersistChapter(ctx, deps.Store, deps.CommitTool, chNum, ch.Title, ch.Content, analysis); err != nil {
-				emit(StageError, chNum, total, fmt.Sprintf("第 %d 章ghi xuống失败", chNum), err)
+				emit(StageError, chNum, total, fmt.Sprintf("第 %d 章ghi xuốngthất bại", chNum), err)
 				return
 			}
-			emit(StageChapter, chNum, total, fmt.Sprintf("第 %d 章导入hoàn thành", chNum), nil)
+			emit(StageChapter, chNum, total, fmt.Sprintf("第 %d 章nhập vàohoàn thành", chNum), nil)
 		}
 
-		emit(StageDone, total, total, fmt.Sprintf("导入hoàn thành:%d 章", total), nil)
+		emit(StageDone, total, total, fmt.Sprintf("nhập vàohoàn thành:%d 章", total), nil)
 	}()
 
 	return events, nil
 }
 
 // needsFoundation 判断是否cần重新反推 foundation.
-// 用户显式 ResumeFrom > 1 视为"接着导入"，跳过反推;否则按 Store trạng thái判断.
+// 用户rõ ResumeFrom > 1 视为"接着nhập vào"，bỏ qua反推;否则按 Store trạng thái判断.
 func needsFoundation(st *store.Store, opts Options) bool {
 	if opts.ResumeFrom > 1 {
 		return false
@@ -145,8 +145,8 @@ func needsFoundation(st *store.Store, opts Options) bool {
 	return len(st.FoundationMissing()) > 0
 }
 
-// pickScale 根据章数给规划级别一个合理初值;short ≤25, mid ≤80, 否则 long.
-// không影响 import 本身，只影响tiếp theo续写时 Coordinator 选择 architect gợi ý词.
+// pickScale 根据章数给规划cấp一个合理初值;short ≤25, mid ≤80, 否则 long.
+// khôngtác động import 本身，只tác độngtiếp theotiếp viết时 Coordinator chọn lọc architect gợi ý词.
 func pickScale(total int) domain.PlanningTier {
 	switch {
 	case total <= 25:
@@ -158,8 +158,8 @@ func pickScale(total int) domain.PlanningTier {
 	}
 }
 
-// loadCharactersBlock 把nhân vật档案渲染成简短văn bản块（name/role + 一句mô tả），
-// 仅供 LLM 上下文参考，khôngcần严格cấu trúc.
+// loadCharactersBlock 把nhân vật档案渲染成简短văn bản块(name/role + 一句mô tả)，
+// 仅供 LLM ngữ cảnhtham khảo，khôngcầnnghiêm ngặtcấu trúc.
 func loadCharactersBlock(st *store.Store) string {
 	chars, err := st.Characters.Load()
 	if err != nil || len(chars) == 0 {
@@ -167,7 +167,7 @@ func loadCharactersBlock(st *store.Store) string {
 	}
 	var sb strings.Builder
 	for _, c := range chars {
-		fmt.Fprintf(&sb, "- **%s**（%s）:%s\n", c.Name, c.Role, oneLine(c.Description))
+		fmt.Fprintf(&sb, "- **%s**(%s):%s\n", c.Name, c.Role, oneLine(c.Description))
 	}
 	return sb.String()
 }

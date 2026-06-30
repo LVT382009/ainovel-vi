@@ -14,27 +14,27 @@ import (
 func TestStoreSummaryCompactApplyUsesPersistentStoreData(t *testing.T) {
 	s := seededWriterStore(t)
 	strategy := NewStoreSummaryCompact(StoreSummaryCompactConfig{
-		Store:              s,
-		KeepRecentTokens:   80,
+		Store: s,
+		KeepRecentTokens: 80,
 		SummaryTokenBudget: 2000,
 	})
 
 	msgs := []agentcore.AgentMessage{
-		agentcore.UserMsg(strings.Repeat("旧上下文", 80)),
+		agentcore.UserMsg(strings.Repeat("旧ngữ cảnh", 80)),
 		agentcore.Message{
-			Role:    agentcore.RoleAssistant,
+			Role: agentcore.RoleAssistant,
 			Content: []agentcore.ContentBlock{agentcore.TextBlock(strings.Repeat("旧回复", 80))},
 		},
-		agentcore.UserMsg("继续写第三章，注意承接第二章结尾."),
+		agentcore.UserMsg("继tiếp viết第三章，注意承接第二章结尾."),
 		agentcore.Message{
-			Role:    agentcore.RoleAssistant,
+			Role: agentcore.RoleAssistant,
 			Content: []agentcore.ContentBlock{agentcore.TextBlock("收到，我先梳理hiện tạicảnh.")},
 		},
 	}
 
 	out, result, err := strategy.Apply(context.Background(), msgs, msgs, corecontext.Budget{
-		Tokens:    corecontext.EstimateTotal(msgs),
-		Window:    128,
+		Tokens: corecontext.EstimateTotal(msgs),
+		Window: 128,
 		Threshold: 32,
 	})
 	if err != nil {
@@ -56,7 +56,7 @@ func TestStoreSummaryCompactApplyUsesPersistentStoreData(t *testing.T) {
 	if !strings.Contains(summary.Summary, "最近chươngtóm tắt") {
 		t.Fatalf("expected persistent summaries in checkpoint, got %q", summary.Summary)
 	}
-	if !strings.Contains(summary.Summary, "hiện tạichương计划") {
+	if !strings.Contains(summary.Summary, "hiện tạichươngkế hoạch") {
 		t.Fatalf("expected chapter plan in checkpoint, got %q", summary.Summary)
 	}
 	if !strings.Contains(summary.Summary, "hoạt độngtiềm ẩn") {
@@ -80,9 +80,9 @@ func TestStoreSummaryCompactApplyFallsBackWhenStoreDataInsufficient(t *testing.T
 		t.Fatalf("Init: %v", err)
 	}
 	if err := s.Progress.Save(&domain.Progress{
-		Phase:             domain.PhaseWriting,
-		CurrentChapter:    1,
-		TotalChapters:     3,
+		Phase: domain.PhaseWriting,
+		CurrentChapter: 1,
+		TotalChapters: 3,
 		CompletedChapters: nil,
 	}); err != nil {
 		t.Fatalf("Save progress: %v", err)
@@ -90,16 +90,16 @@ func TestStoreSummaryCompactApplyFallsBackWhenStoreDataInsufficient(t *testing.T
 
 	strategy := NewStoreSummaryCompact(StoreSummaryCompactConfig{Store: s, KeepRecentTokens: 20})
 	msgs := []agentcore.AgentMessage{
-		agentcore.UserMsg(strings.Repeat("旧上下文", 40)),
+		agentcore.UserMsg(strings.Repeat("旧ngữ cảnh", 40)),
 		agentcore.Message{
-			Role:    agentcore.RoleAssistant,
+			Role: agentcore.RoleAssistant,
 			Content: []agentcore.ContentBlock{agentcore.TextBlock(strings.Repeat("旧回复", 40))},
 		},
 	}
 
 	out, result, err := strategy.Apply(context.Background(), msgs, msgs, corecontext.Budget{
-		Tokens:    corecontext.EstimateTotal(msgs),
-		Window:    64,
+		Tokens: corecontext.EstimateTotal(msgs),
+		Window: 64,
 		Threshold: 16,
 	})
 	if err != nil {
@@ -129,7 +129,7 @@ func TestWriterRestorePackRefreshReusesStoreBuilder(t *testing.T) {
 	if !strings.Contains(text, "待修审稿问题") {
 		t.Fatalf("expected pending review section, got %q", text)
 	}
-	if !strings.Contains(text, "hiện tạichương计划") {
+	if !strings.Contains(text, "hiện tạichươngkế hoạch") {
 		t.Fatalf("expected chapter plan section, got %q", text)
 	}
 }
@@ -142,44 +142,44 @@ func seededWriterStore(t *testing.T) *storepkg.Store {
 		t.Fatalf("Init: %v", err)
 	}
 	if err := s.Progress.Save(&domain.Progress{
-		Phase:             domain.PhaseWriting,
-		CurrentChapter:    3,
-		TotalChapters:     6,
+		Phase: domain.PhaseWriting,
+		CurrentChapter: 3,
+		TotalChapters: 6,
 		CompletedChapters: []int{1, 2},
-		Flow:              domain.FlowWriting,
+		Flow: domain.FlowWriting,
 	}); err != nil {
 		t.Fatalf("Save progress: %v", err)
 	}
 	if err := s.Outline.SaveOutline([]domain.OutlineEntry{
 		{Chapter: 1, Title: "第一章", CoreEvent: "开场"},
-		{Chapter: 2, Title: "第二章", CoreEvent: "冲突nâng cấp"},
-		{Chapter: 3, Title: "第三章", CoreEvent: "追查线索", Scenes: []string{"主角追查失踪案", "发现旧仓库线索"}},
+		{Chapter: 2, Title: "第二章", CoreEvent: "xung độtnâng cấp"},
+		{Chapter: 3, Title: "第三章", CoreEvent: "追查线索", Scenes: []string{"主角追查失踪案", "khám phá旧仓库线索"}},
 	}); err != nil {
 		t.Fatalf("SaveOutline: %v", err)
 	}
 	if err := s.Drafts.SaveChapterPlan(domain.ChapterPlan{
-		Chapter:    3,
-		Title:      "第三章",
-		Goal:       "推进失踪案调查",
-		Conflict:   "主角với搭档对调查方向分歧",
-		Hook:       "仓库trong发现可疑录音",
+		Chapter: 3,
+		Title: "第三章",
+		Goal: "推进失踪案调查",
+		Conflict: "主角với搭档对调查方向分歧",
+		Hook: "仓库trongkhám phá可疑录音",
 		EmotionArc: "怀疑到紧张",
 	}); err != nil {
 		t.Fatalf("SaveChapterPlan: %v", err)
 	}
 	if err := s.Summaries.SaveSummary(domain.ChapterSummary{
-		Chapter:    1,
-		Summary:    "主角接下委托，发现失踪案并không简单.",
+		Chapter: 1,
+		Summary: "主角接下ủy thác，khám phá失踪案并khôngđơn giản.",
 		Characters: []string{"林岚", "周策"},
-		KeyEvents:  []string{"委托成立"},
+		KeyEvents: []string{"ủy thác成立"},
 	}); err != nil {
 		t.Fatalf("SaveSummary 1: %v", err)
 	}
 	if err := s.Summaries.SaveSummary(domain.ChapterSummary{
-		Chapter:    2,
-		Summary:    "两人追查旧码头，线索指向废弃仓库.",
+		Chapter: 2,
+		Summary: "两人追查旧码头，线索指向废弃仓库.",
 		Characters: []string{"林岚", "周策", "沈叔"},
-		KeyEvents:  []string{"旧码头冲突", "仓库线索出现"},
+		KeyEvents: []string{"旧码头xung đột", "仓库线索出现"},
 	}); err != nil {
 		t.Fatalf("SaveSummary 2: %v", err)
 	}
@@ -194,33 +194,33 @@ func seededWriterStore(t *testing.T) *storepkg.Store {
 		t.Fatalf("SaveTimeline: %v", err)
 	}
 	if err := s.World.SaveStyleRules(domain.WritingStyleRules{
-		Prose:  []string{"句子偏短，保持压迫感"},
+		Prose: []string{"句子偏短，保持压迫感"},
 		Taboos: []string{"避免直白解释谜团"},
 	}); err != nil {
 		t.Fatalf("SaveStyleRules: %v", err)
 	}
 	if err := s.World.SaveReview(domain.ReviewEntry{
 		Chapter: 2,
-		Scope:   "chapter",
+		Scope: "chapter",
 		Verdict: "polish",
-		Summary: "第二章结尾铺垫偏急，cần补一拍仓库trước压迫感.",
+		Summary: "第二章结尾tiền đề偏急，cần补一拍仓库trước压迫感.",
 		Issues: []domain.ConsistencyIssue{
 			{
-				Type:        "pacing",
-				Severity:    "warning",
+				Type: "pacing",
+				Severity: "warning",
 				Description: "仓库线索出现过快，悬疑蓄压không够.",
-				Suggestion:  "在进入仓库trước增加一段迟疑với环境压迫描写.",
+				Suggestion: "在vào仓库trướcthêm一đoạn迟疑vớimôi trường压迫miêu tả.",
 			},
 		},
-		ContractMisses: []string{"章末钩子không够强"},
+		ContractMisses: []string{"章末móc nốikhông够强"},
 	}); err != nil {
 		t.Fatalf("Save chapter review: %v", err)
 	}
 	if err := s.World.SaveReview(domain.ReviewEntry{
 		Chapter: 2,
-		Scope:   "global",
+		Scope: "global",
 		Verdict: "polish",
-		Summary: "第二章尾声节奏偏快，仓库线索cần再蓄压一拍.",
+		Summary: "第二章hồi kết节奏偏快，仓库线索cần再蓄压一拍.",
 	}); err != nil {
 		t.Fatalf("SaveReview: %v", err)
 	}

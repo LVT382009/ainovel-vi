@@ -10,7 +10,7 @@ import (
 )
 
 // renderInputBox 渲染底部nhập区.
-// nhập框单独负责nhậpvớigợi ý，không承载khởi động模式栏.
+// nhập框độc lập负责nhậpvớigợi ý，không承载khởi độngmô hình栏.
 func renderInputBox(inputView, hints string, snap host.UISnapshot, outputDir string, width int) string {
 	innerW := width - 4 // border + padding
 	if innerW < 12 {
@@ -21,11 +21,11 @@ func renderInputBox(inputView, hints string, snap host.UISnapshot, outputDir str
 	prompt := lipgloss.NewStyle().Foreground(colorAccent).Bold(true).Render("❯ ")
 	inputLine := prompt + inputView
 
-	// gợi ý行:左快捷键，右进度
+	// gợi ý行:左快捷键，右tiến độ
 	info := buildRightInfo(snap, outputDir)
 	line2 := joinInlineSides(hints, info, innerW)
 
-	// nhập区（单一盒子，避免视觉上出现双nhập框）
+	// nhập区(单一盒子，避免视觉上出现双nhập框)
 	inputStyle := lipgloss.NewStyle().
 		Width(width).
 		Border(baseBorder, true, false, true, false).
@@ -33,7 +33,7 @@ func renderInputBox(inputView, hints string, snap host.UISnapshot, outputDir str
 		Padding(0, 1)
 	inputBlock := inputStyle.Render(inputLine)
 
-	// gợi ý行（không có边框，紧贴下横线下方）
+	// gợi ý行(không cóviền，紧贴下横线下方)
 	hintStyle := lipgloss.NewStyle().
 		Width(width).
 		Padding(0, 2)
@@ -43,7 +43,7 @@ func renderInputBox(inputView, hints string, snap host.UISnapshot, outputDir str
 }
 
 // buildRightInfo 构建右侧信息:provider · model(window) · 花费 · thư mục.
-// chương/字数等进度信息由左侧"概览"面板承载，这里không再lặp lại.
+// chương/字数等tiến độ信息由左侧"概览"面板承载，这里không再lặp lại.
 func buildRightInfo(snap host.UISnapshot, outputDir string) string {
 	var parts []string
 

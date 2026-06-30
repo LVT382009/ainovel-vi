@@ -14,27 +14,27 @@ import (
 
 // 消息kiểu
 type (
-	eventMsg       host.Event
-	snapshotMsg    host.UISnapshot
-	doneMsg        struct{ complete bool } // complete=true 全书hoàn thành，false 出错dừng
+	eventMsg host.Event
+	snapshotMsg host.UISnapshot
+	doneMsg struct{ complete bool } // complete=true 全书hoàn thành，false 出错dừng
 	abortResultMsg struct{ stopped bool }
-	bootstrapMsg   struct {
-		replay  []domain.RuntimeQueueItem
+	bootstrapMsg struct {
+		replay []domain.RuntimeQueueItem
 		resumed bool
-		err     error
+		err error
 	}
 	reportLoadedMsg struct {
-		reqID      int
-		report     diag.Report
-		exportPath string // 脱敏诊断tệp绝对đường dẫn;空 = 导出失败
+		reqID int
+		report diag.Report
+		exportPath string // giảm nhạy诊断tệp绝对đường dẫn;空 = xuấtthất bại
 		finishedAt time.Time
 	}
-	askUserMsg       askUserRequest
-	startResultMsg   struct{ err error }
+	askUserMsg askUserRequest
+	startResultMsg struct{ err error }
 	cocreateDeltaMsg struct {
 		reqID int
-		kind  string // host.CoCreateProgressThinking | host.CoCreateProgressReply
-		text  string
+		kind string // host.CoCreateProgressThinking | host.CoCreateProgressReply
+		text string
 	}
 	// cocreateStreamItem 是 deltaCh nội bộ载荷，把流式 kind với累积văn bản一起送达 TUI.
 	cocreateStreamItem struct {
@@ -44,17 +44,17 @@ type (
 	cocreateDoneMsg struct {
 		reqID int
 		reply host.CoCreateReply
-		err   error
+		err error
 	}
-	steerResultMsg     struct{}
-	continueResultMsg  struct{ err error }
-	spinnerTickMsg     time.Time
-	toolSpinnerTickMsg time.Time // sự kiện流công cụ spinner 独立 tick（更快,独立于顶栏/星星）
-	cursorTickMsg      time.Time // 流式光标独立 tick
-	streamDeltaMsg     string    // 流式 token 增量
-	streamClearMsg     struct{}  // 清空流式缓冲（新消息bắt đầu）
-	streamFlushTickMsg struct{}  // 60fps 节流刷新流式面板（合并 token 级 delta）
-	quitResetMsg       struct{}  // 双次 Ctrl+C hết giờ重置
+	steerResultMsg struct{}
+	continueResultMsg struct{ err error }
+	spinnerTickMsg time.Time
+	toolSpinnerTickMsg time.Time // sự kiện流công cụ spinner độc lập tick(更快,độc lập于顶栏/星星)
+	cursorTickMsg time.Time // 流式光标độc lập tick
+	streamDeltaMsg string // 流式 token tăng
+	streamClearMsg struct{} // xóa sạch流式缓冲(新消息bắt đầu)
+	streamFlushTickMsg struct{} // 60fps 节流làm mới流式面板(hợp nhất token 级 delta)
+	quitResetMsg struct{} // 双次 Ctrl+C hết giờđặt lại
 )
 
 // --- Cmd hàm ---
@@ -122,7 +122,7 @@ func runCoCreate(rt *host.Host, state *cocreateState) tea.Cmd {
 	state.cancel = cancel
 	state.deltaCh = make(chan cocreateStreamItem, 64)
 	state.doneCh = make(chan cocreateDoneMsg, 1)
-	// 阶段共创带nên事trạng tháitóm tắt,产出"tiếp theo方向 brief";冷khởi độngtừ零澄清需求.两者签名一致.
+	// phễu共创带nên事trạng tháitóm tắt,sản phẩm"tiếp theo方向 brief";冷khởi độngtừ零澄清nhu cầu.两者kýnhất quán.
 	stream := rt.CoCreateStream
 	if state.stage {
 		stream = rt.StageCoCreateStream
@@ -148,8 +148,8 @@ func listenCoCreateDelta(state *cocreateState) tea.Cmd {
 	if state == nil || state.deltaCh == nil {
 		return nil
 	}
-	// 抓取 channel 局部引用:避免tiếp theo state.deltaCh được reassign 时
-	// 旧 listen 闭包错读新 channel（虽然hiện tại流程khôngkích hoạt，留作维护陷阱khôngnên）.
+	// 抓取 channel cục bộtham chiếu:避免tiếp theo state.deltaCh được reassign 时
+	// 旧 listen 闭包错读新 channel(虽然hiện tạiquy trìnhkhôngkích hoạt，留作duy trì陷阱khôngnên).
 	reqID := state.reqID
 	ch := state.deltaCh
 	return func() tea.Msg {
@@ -191,8 +191,8 @@ func continueRuntime(rt *host.Host, text string) tea.Cmd {
 	}
 }
 
-// resumeFromCoCreate 把阶段共创产出tiếp theo方向 brief 注入并khôi phục创作.
-// 复用 continueResultMsg:成功即接 listenDone 续跑，失败回显lỗi.
+// resumeFromCoCreate 把phễu共创sản phẩmtiếp theo方向 brief 注入并khôi phụcsáng tác.
+// 复用 continueResultMsg:thành công即接 listenDone 续跑，thất bại回显lỗi.
 func resumeFromCoCreate(rt *host.Host, draft string) tea.Cmd {
 	return func() tea.Msg {
 		err := rt.ResumeFromCoCreate(draft)
@@ -200,7 +200,7 @@ func resumeFromCoCreate(rt *host.Host, draft string) tea.Cmd {
 	}
 }
 
-// cancelCoCreate 放弃阶段共创:清占用标记,保持tạm dừng.sự kiện经 events 通道回流，không có需trả về消息.
+// cancelCoCreate từ bỏphễu共创:清chiếmđánh dấu,保持tạm dừng.sự kiện经 events 通道回流，không có需trả về消息.
 func cancelCoCreate(rt *host.Host) tea.Cmd {
 	return func() tea.Msg {
 		rt.CancelCoCreate()
@@ -217,13 +217,13 @@ func abortRuntime(rt *host.Host) tea.Cmd {
 func loadReport(dir string, reqID int) tea.Cmd {
 	return func() tea.Msg {
 		s := store.NewStore(dir)
-		// Diagnose = 创作诊断 + 运行时检测，运行时 Finding 也进屏上报告.
+		// Diagnose = sáng tác诊断 + đang chạy时phát hiện，đang chạy时 Finding 也进屏上báo cáo.
 		rep, rc := diag.Diagnose(s)
-		// 复用 rep+rc 写出脱敏诊断tệp（导出失败không影响屏上报告）.
+		// 复用 rep+rc 写出giảm nhạy诊断tệp(xuấtthất bạikhôngtác động屏上báo cáo).
 		exportPath, _ := diag.WriteExport(s, rep, rc)
 		return reportLoadedMsg{
-			reqID:      reqID,
-			report:     rep,
+			reqID: reqID,
+			report: rep,
 			exportPath: exportPath,
 			finishedAt: time.Now(),
 		}
@@ -236,7 +236,7 @@ func tickSpinner() tea.Cmd {
 	})
 }
 
-// tickToolSpinner 驱动sự kiện流"进行trong"行 spinner.独立于 tickSpinner，节奏更快（150ms）.
+// tickToolSpinner 驱动sự kiện流"进行trong"行 spinner.độc lập于 tickSpinner，节奏更快(150ms).
 func tickToolSpinner() tea.Cmd {
 	return tea.Tick(150*time.Millisecond, func(t time.Time) tea.Msg {
 		return toolSpinnerTickMsg(t)
@@ -249,9 +249,9 @@ func tickCursor() tea.Cmd {
 	})
 }
 
-// tickStreamFlush 驱动流式面板节流刷新.streamDelta không再每个 token 立即重渲，
-// 而是 mark dirty;本 tick 每 16ms（~60fps）kiểm tra并合并刷新一次，把 LLM 高速流式
-// 期"每秒数十次全量重渲"压回 60 次上限.
+// tickStreamFlush 驱动流式面板节流làm mới.streamDelta không再每个 token 立即重渲，
+// 而是 mark dirty;本 tick 每 16ms(~60fps)kiểm tra并hợp nhấtlàm mới一次，把 LLM 高速流式
+// 期"每秒数十次toàn bộ重渲"压回 60 次giới hạn trên.
 func tickStreamFlush() tea.Cmd {
 	return tea.Tick(16*time.Millisecond, func(t time.Time) tea.Msg {
 		return streamFlushTickMsg{}
@@ -264,9 +264,9 @@ func listenStream(rt *host.Host) tea.Cmd {
 		if !ok {
 			return nil
 		}
-		// sentinel 派发为 streamClearMsg，保证với正常 delta 在同一通道里按 emit
-		// 顺序到达 TUI.双通道时 clearCh với streamCh 之间không có序，✻ header 经常được
-		// 错塞到上一段 thinking 末尾.
+		// sentinel 派发为 streamClearMsg，bảo đảmvới正常 delta 在同一通道里按 emit
+		// thứ tựđến TUI.双通道时 clearCh với streamCh 之间không có序，✻ header 经常được
+		// 错塞到上一đoạn thinking 末尾.
 		if delta == host.StreamClearSentinel {
 			return streamClearMsg{}
 		}

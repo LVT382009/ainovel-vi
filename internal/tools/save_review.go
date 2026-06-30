@@ -11,7 +11,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// SaveReviewTool lưu Editor xem xétkết quả.
+// SaveReviewTool lưu kết quả xem xét của Editor.
 type SaveReviewTool struct {
 	store *store.Store
 }
@@ -22,41 +22,41 @@ func NewSaveReviewTool(store *store.Store) *SaveReviewTool {
 
 func (t *SaveReviewTool) Name() string { return "save_review" }
 func (t *SaveReviewTool) Description() string {
-	return "lưuxem xétkết quả并cập nhật流程trạng thái.verdict 为 accept/polish/rewrite 之一." +
-		"công cụnội bộthực thi评分卡门禁（可能nâng cấp verdict），直接cập nhật Progress  flow 和 pending_rewrites." +
-		"trả vềcấu trúc化事实:final_verdict / affected_chapters / escalation_reason / next_flow / next_chapter"
+	return "lưu kết quả xem xét và cập nhật trạng thái quy trình. verdict là một trong accept/polish/rewrite." +
+		"công cụ nội bộ thực thi cổng kiểm phiếu điểm (có thể nâng cấp verdict), trực tiếp cập nhật Progress flow và pending_rewrites." +
+		"trả về cấu trúc sự kiện: final_verdict / affected_chapters / escalation_reason / next_flow / next_chapter"
 }
-func (t *SaveReviewTool) Label() string { return "lưuxem xét" }
+func (t *SaveReviewTool) Label() string { return "lưu xem xét" }
 
-// 写công cụ（同时cập nhật reviews/ với Progress  PendingRewrites/Flow），禁止đồng thời.
+// công cụ ghi (đồng thời cập nhật reviews/ và Progress PendingRewrites/Flow), cấm đồng thời.
 func (t *SaveReviewTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *SaveReviewTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *SaveReviewTool) Schema() map[string]any {
 	issueSchema := schema.Object(
-		schema.Property("type", schema.Enum("问题维度", "consistency", "character", "pacing", "continuity", "foreshadow", "hook", "aesthetic")).Required(),
-		schema.Property("severity", schema.Enum("严重程度", "critical", "error", "warning")).Required(),
-		schema.Property("description", schema.String("问题mô tả")).Required(),
-		schema.Property("evidence", schema.String("证据:原文片段,具体情节或trạng tháidữ liệu")).Required(),
-		schema.Property("suggestion", schema.String("修改建议")),
+		schema.Property("type", schema.Enum("chiều vấn đề", "consistency", "character", "pacing", "continuity", "foreshadow", "hook", "aesthetic")).Required(),
+		schema.Property("severity", schema.Enum("mức độ nghiêm trọng", "critical", "error", "warning")).Required(),
+		schema.Property("description", schema.String("mô tả vấn đề")).Required(),
+		schema.Property("evidence", schema.String("bằng chứng: đoạn văn gốc, tình tiết cụ thể hoặc trạng thái dữ liệu")).Required(),
+		schema.Property("suggestion", schema.String("đề xuất chỉnh sửa")),
 	)
 	dimensionSchema := schema.Object(
-		schema.Property("dimension", schema.Enum("维度", "consistency", "character", "pacing", "continuity", "foreshadow", "hook", "aesthetic")).Required(),
-		schema.Property("score", schema.Int("评分（0-100）")).Required(),
-		schema.Property("verdict", schema.Enum("维度结论（可省略:系统按 score 自动推导，≥80 pass / ≥60 warning / <60 fail）", "pass", "warning", "fail")),
-		schema.Property("comment", schema.String("该维度简要结论;每个维度必填，aesthetic phải引用原文或具体统计事实")).Required(),
+		schema.Property("dimension", schema.Enum("chiều", "consistency", "character", "pacing", "continuity", "foreshadow", "hook", "aesthetic")).Required(),
+		schema.Property("score", schema.Int("điểm (0-100)")).Required(),
+		schema.Property("verdict", schema.Enum("kết luận chiều (có thể lược bỏ: hệ thống tự suy luận theo score, >=80 pass / >=60 warning / <60 fail)", "pass", "warning", "fail")),
+		schema.Property("comment", schema.String("kết luận tóm tắt chiều này; mỗi chiều bắt buộc, aesthetic phải trích dẫn văn gốc hoặc số liệu thống kê cụ thể")).Required(),
 	)
 	return schema.Object(
-		schema.Property("chapter", schema.Int("xem xétchương号（全局xem xét填最新chương号）")).Required(),
-		schema.Property("scope", schema.Enum("xem xét范围", "chapter", "global", "arc")).Required(),
-		schema.Property("dimensions", schema.Array("分维度评分（七个维度各一条）", dimensionSchema)).Required(),
-		schema.Property("issues", schema.Array("发现问题", issueSchema)).Required(),
-		schema.Property("contract_status", schema.Enum("chương契约hoàn thành度", "met", "partial", "missed")),
-		schema.Property("contract_misses", schema.Array("chưahoàn thành或违背 contract 条目", schema.String(""))),
-		schema.Property("contract_notes", schema.String("对 contract 履行情况简要说明")),
-		schema.Property("verdict", schema.Enum("xem xét结论", "accept", "polish", "rewrite")).Required(),
-		schema.Property("summary", schema.String("xem xét总结")).Required(),
-		schema.Property("affected_chapters", schema.Array("cần重写或打磨chương号列表（verdict 为 polish/rewrite 时必填）", schema.Int(""))),
+		schema.Property("chapter", schema.Int("số chương xem xét (xem xét toàn cục thì điền số chương mới nhất)")).Required(),
+		schema.Property("scope", schema.Enum("phạm vi xem xét", "chapter", "global", "arc")).Required(),
+		schema.Property("dimensions", schema.Array("điểm theo chiều (mỗi trong bảy chiều một mục)", dimensionSchema)).Required(),
+		schema.Property("issues", schema.Array("phát hiện vấn đề", issueSchema)).Required(),
+		schema.Property("contract_status", schema.Enum("mức hoàn thành hợp đồng chương", "met", "partial", "missed")),
+		schema.Property("contract_misses", schema.Array("mục hợp đồng chưa hoàn thành hoặc vi phạm", schema.String(""))),
+		schema.Property("contract_notes", schema.String("mô tả tóm tắt tình hình thực hiện hợp đồng")),
+		schema.Property("verdict", schema.Enum("kết luận xem xét", "accept", "polish", "rewrite")).Required(),
+		schema.Property("summary", schema.String("tóm tắt xem xét")).Required(),
+		schema.Property("affected_chapters", schema.Array("danh sách số chương cần viết lại hoặc chỉnh sửa (bắt buộc khi verdict là polish/rewrite)", schema.Int(""))),
 	)
 }
 
@@ -68,8 +68,8 @@ func (t *SaveReviewTool) Execute(_ context.Context, args json.RawMessage) (json.
 	if r.Chapter <= 0 {
 		return nil, fmt.Errorf("chapter must be > 0")
 	}
-	// verdict 是 score 纯hàm（≥80 pass / ≥60 warning / <60 fail），由代码确定性推导——
-	// không让 LLM lặp lại提供再校验一致性.既消除冗余，也根除"score=85 却给 warning"这类自相矛盾tham số.
+	// verdict là hàm thuần của score (>=80 pass / >=60 warning / <60 fail), được suy luận xác định bởi code -
+	// không để LLM lặp lại cung cấp kiểm tra nhất quán lần nữa. Vừa loại bỏ dư thừa, vừa triệt tiêu tham số tự mâu thuẫn kiểu "score=85 lại cho warning".
 	for i := range r.Dimensions {
 		r.Dimensions[i].Verdict = expectedDimensionVerdict(r.Dimensions[i].Score)
 	}
@@ -77,20 +77,20 @@ func (t *SaveReviewTool) Execute(_ context.Context, args json.RawMessage) (json.
 		return nil, err
 	}
 
-	// 评分卡门禁 — 内联原 policy/review.go nâng cấplogic
+	// cổng kiểm phiếu điểm - nội tuyến logic nâng cấp từ policy/review.go gốc
 	finalVerdict := r.Verdict
 	var escalationReason string
 
 	if r.Verdict == "accept" {
-		// 合同trạng tháikiểm tra
+		// kiểm tra trạng thái hợp đồng
 		if r.ContractStatus == "missed" {
 			finalVerdict = "rewrite"
-			escalationReason = "合同履约trạng thái为 missed，nâng cấp为重写"
+			escalationReason = "trạng thái thực hiện hợp đồng là missed, nâng cấp lên viết lại"
 		} else if r.ContractStatus == "partial" {
 			finalVerdict = "polish"
-			escalationReason = "合同履约trạng thái为 partial，nâng cấp为打磨"
+			escalationReason = "trạng thái thực hiện hợp đồng là partial, nâng cấp lên chỉnh sửa"
 		}
-		// 评分卡门禁
+		// cổng kiểm phiếu điểm
 		if finalVerdict == "accept" {
 			if gate := evaluateScorecardGate(r.Dimensions); gate != "" {
 				if strings.Contains(gate, "rewrite") {
@@ -117,9 +117,9 @@ func (t *SaveReviewTool) Execute(_ context.Context, args json.RawMessage) (json.
 		return nil, fmt.Errorf("save review: %w", err)
 	}
 
-	// 根据最终 verdict cập nhật Progress.
-	// 写失败phải早trả về——tiếp theo会 append review checkpoint，若此处吞 err 会让 Coordinator
-	// 看到 saved:true 但 Store 仍处于旧 Flow / 缺失 PendingRewrites trong间态.
+	// theo verdict cuối cùng cập nhật Progress.
+	// ghi thất bại phải trả về sớm -- bước tiếp theo sẽ append review checkpoint,
+	// nếu nuốt err ở đây sẽ khiến Coordinator thấy saved:true nhưng Store vẫn ở trạng thái cũ Flow / thiếu PendingRewrites.
 	progress, _ := t.store.Progress.Load()
 	if finalVerdict == "rewrite" || finalVerdict == "polish" {
 		flow := domain.FlowRewriting
@@ -138,7 +138,7 @@ func (t *SaveReviewTool) Execute(_ context.Context, args json.RawMessage) (json.
 		}
 	}
 
-	// đọccập nhậtsau Progress 快照作为事实
+	// đọc cập nhật sau Progress snapshot làm sự thật
 	latest, _ := t.store.Progress.Load()
 	nextFlow := string(domain.FlowWriting)
 	nextChapter := 0
@@ -147,7 +147,7 @@ func (t *SaveReviewTool) Execute(_ context.Context, args json.RawMessage) (json.
 		nextChapter = latest.NextChapter()
 	}
 
-	// 追加 checkpoint
+	// nối thêm checkpoint
 	scope := domain.ChapterScope(r.Chapter)
 	if r.Scope == "arc" {
 		vol, arc := 0, 0
@@ -247,15 +247,15 @@ func expectedDimensionVerdict(score int) string {
 	}
 }
 
-// criticalDimensions 定义会kích hoạt verdict nâng cấp关键维度.
+// criticalDimensions định nghĩa kích hoạt verdict nâng cấp chiều trọng yếu.
 var criticalDimensions = map[string]struct{}{
 	"consistency": {},
 	"character":   {},
 	"continuity":  {},
 }
 
-// evaluateScorecardGate kiểm tra评分卡是否cầnnâng cấp verdict.
-// trả về空字符串表示khôngnâng cấp.
+// evaluateScorecardGate kiểm tra phiếu điểm có cần nâng cấp verdict hay không.
+// trả về chuỗi rỗng nghĩa là không cần nâng cấp.
 func evaluateScorecardGate(dimensions []domain.DimensionScore) string {
 	var criticalFails []string
 	var polishIssues []string
@@ -270,10 +270,10 @@ func evaluateScorecardGate(dimensions []domain.DimensionScore) string {
 	}
 
 	if len(criticalFails) > 0 {
-		return fmt.Sprintf("rewrite: 关键维度không合格 %v", criticalFails)
+		return fmt.Sprintf("rewrite: chiều trọng yếu không đạt chuẩn %v", criticalFails)
 	}
 	if len(polishIssues) > 0 {
-		return fmt.Sprintf("polish: 部分维度需打磨 %v", polishIssues)
+		return fmt.Sprintf("polish: một số chiều cần chỉnh sửa %v", polishIssues)
 	}
 	return ""
 }

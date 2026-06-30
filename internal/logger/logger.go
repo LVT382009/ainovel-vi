@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 )
 
-// Setup 初始化 slog mặc định logger.
-// w 为nhật kýxuất目标，level 为最低nhật ký级别.
+// Setup khởi tạo slog mặc định logger.
+// w 为nhật kýxuấtmục tiêu，level 为thấp nhấtnhật kýcấp.
 func Setup(w io.Writer, level slog.Level) {
 	h := slog.NewTextHandler(w, &slog.HandlerOptions{
 		Level: level,
@@ -23,7 +23,7 @@ func Setup(w io.Writer, level slog.Level) {
 	slog.SetDefault(slog.New(h))
 }
 
-// SetupFile 初始化nhật ký到tệp，trả về清理hàm.
+// SetupFile khởi tạonhật ký到tệp，trả vềdọn dẹphàm.
 // alsoStderr=true 时同时xuất到 stderr.
 func SetupFile(outputDir, filename string, alsoStderr bool) func() {
 	logPath := filepath.Join(outputDir, "logs", filename)

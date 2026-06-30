@@ -17,7 +17,7 @@ import (
 
 type scriptedLLM struct {
 	responses []string
-	calls     atomic.Int32
+	calls atomic.Int32
 }
 
 func (s *scriptedLLM) Generate(_ context.Context, _ []agentcore.Message, _ []agentcore.ToolSpec, _ ...agentcore.CallOption) (*agentcore.LLMResponse, error) {
@@ -27,8 +27,8 @@ func (s *scriptedLLM) Generate(_ context.Context, _ []agentcore.Message, _ []age
 	}
 	return &agentcore.LLMResponse{
 		Message: agentcore.Message{
-			Role:      agentcore.RoleAssistant,
-			Content:   []agentcore.ContentBlock{agentcore.TextBlock(s.responses[idx])},
+			Role: agentcore.RoleAssistant,
+			Content: []agentcore.ContentBlock{agentcore.TextBlock(s.responses[idx])},
 			Timestamp: time.Now(),
 		},
 	}, nil
@@ -61,8 +61,8 @@ func TestRunnerGeneratesProfileThenSkipsUnchanged(t *testing.T) {
 	}}
 
 	events, err := Run(context.Background(), Deps{
-		Store:   st,
-		LLM:     llm,
+		Store: st,
+		LLM: llm,
 		Prompts: Prompts{Source: "source prompt", Merge: "merge prompt"},
 	}, Options{SourceDir: sourceDir})
 	if err != nil {
@@ -91,8 +91,8 @@ func TestRunnerGeneratesProfileThenSkipsUnchanged(t *testing.T) {
 
 	llm2 := &scriptedLLM{}
 	events, err = Run(context.Background(), Deps{
-		Store:   st,
-		LLM:     llm2,
+		Store: st,
+		LLM: llm2,
 		Prompts: Prompts{Source: "source prompt", Merge: "merge prompt"},
 	}, Options{SourceDir: sourceDir})
 	if err != nil {
@@ -103,7 +103,7 @@ func TestRunnerGeneratesProfileThenSkipsUnchanged(t *testing.T) {
 		if ev.Err != nil {
 			t.Fatalf("rerun errored: %v", ev.Err)
 		}
-		if strings.Contains(ev.Message, "画像đã是最新") {
+		if strings.Contains(ev.Message, "画像đã是mới nhất") {
 			upToDate = true
 		}
 	}
@@ -179,8 +179,8 @@ func TestRunnerIncrementallyAnalyzesNewAndChangedSources(t *testing.T) {
 func drainRun(t *testing.T, st *store.Store, llm *scriptedLLM, sourceDir string) {
 	t.Helper()
 	events, err := Run(context.Background(), Deps{
-		Store:   st,
-		LLM:     llm,
+		Store: st,
+		LLM: llm,
 		Prompts: Prompts{Source: "source prompt", Merge: "merge prompt"},
 	}, Options{SourceDir: sourceDir})
 	if err != nil {
@@ -206,63 +206,63 @@ func sourceHashForPath(t *testing.T, profile *domain.SimulationProfile, rel stri
 
 func validSourceReportJSON(summary string) string {
 	return fmt.Sprintf(`{
-  "summary": %q,
-  "style_observations": ["close perspective", "sensory verbs"],
-  "common_words": ["door", "shadow"],
-  "plot_patterns": ["scene goal turns into a sharper dilemma"],
-  "hook_patterns": ["end with an unanswered choice"],
-  "pacing_notes": ["short setup, fast complication"],
-  "reader_appeal": ["curiosity gap", "clear stakes"],
-  "reusable_techniques": ["plant a concrete object before the reveal"]
+ "summary": %q,
+ "style_observations": ["close perspective", "sensory verbs"],
+ "common_words": ["door", "shadow"],
+ "plot_patterns": ["scene goal turns into a sharper dilemma"],
+ "hook_patterns": ["end with an unanswered choice"],
+ "pacing_notes": ["short setup, fast complication"],
+ "reader_appeal": ["curiosity gap", "clear stakes"],
+ "reusable_techniques": ["plant a concrete object before the reveal"]
 }`, summary)
 }
 
 func validSynthesisJSON(note string) string {
 	return fmt.Sprintf(`{
-  "style": {
-    "narrative_voice": ["limited close narration"],
-    "sentence_rhythm": ["mix short impact lines with medium action lines"],
-    "prose_texture": [%q],
-    "perspective": ["stay near the protagonist"],
-    "mood": ["tense, urgent"],
-    "do_not_copy": ["do not reuse original names or sentences"]
-  },
-  "lexicon": {
-    "common_words": ["door", "shadow"],
-    "emotion_words": ["hesitation"],
-    "scene_words": ["corridor"],
-    "transition_words": ["meanwhile"],
-    "signature_phrases": ["not yet"]
-  },
-  "plot_design": {
-    "opening_patterns": ["start inside an unresolved pressure"],
-    "escalation_patterns": ["make the cost visible after each answer"],
-    "turning_point_patterns": ["reframe the clue"],
-    "payoff_patterns": ["pay off the object before adding the next question"]
-  },
-  "hook_design": {
-    "hook_types": ["mystery", "choice"],
-    "placement": ["open and close scenes with changed stakes"],
-    "cliffhanger_patterns": ["choice before consequence"],
-    "payoff_rules": ["answer one question while opening another"]
-  },
-  "pacing_density": {
-    "scene_density": ["one scene should carry goal, obstacle, turn"],
-    "information_release": ["delay explanation until after action"],
-    "dialogue_action_ratio": ["dialogue must change leverage"],
-    "compression_rules": ["summarize transit, dramatize decisions"]
-  },
-  "reader_engagement": {
-    "methods": ["curiosity gap", "stakes"],
-    "emotional_drivers": ["fear of loss"],
-    "progression_rewards": ["visible clue gain"],
-    "anti_patterns": ["flat exposition"]
-  },
-  "role_guidance": {
-    "coordinator": ["keep later tasks aligned with the simulation profile"],
-    "architect": ["design arcs with repeated cost escalation"],
-    "writer": ["borrow techniques, never copy text"],
-    "editor": ["check imitation stays structural rather than plagiaristic"]
-  }
+ "style": {
+ "narrative_voice": ["limited close narration"],
+ "sentence_rhythm": ["mix short impact lines with medium action lines"],
+ "prose_texture": [%q],
+ "perspective": ["stay near the protagonist"],
+ "mood": ["tense, urgent"],
+ "do_not_copy": ["do not reuse original names or sentences"]
+ },
+ "lexicon": {
+ "common_words": ["door", "shadow"],
+ "emotion_words": ["hesitation"],
+ "scene_words": ["corridor"],
+ "transition_words": ["meanwhile"],
+ "signature_phrases": ["not yet"]
+ },
+ "plot_design": {
+ "opening_patterns": ["start inside an unresolved pressure"],
+ "escalation_patterns": ["make the cost visible after each answer"],
+ "turning_point_patterns": ["reframe the clue"],
+ "payoff_patterns": ["pay off the object before adding the next question"]
+ },
+ "hook_design": {
+ "hook_types": ["mystery", "choice"],
+ "placement": ["open and close scenes with changed stakes"],
+ "cliffhanger_patterns": ["choice before consequence"],
+ "payoff_rules": ["answer one question while opening another"]
+ },
+ "pacing_density": {
+ "scene_density": ["one scene should carry goal, obstacle, turn"],
+ "information_release": ["delay explanation until after action"],
+ "dialogue_action_ratio": ["dialogue must change leverage"],
+ "compression_rules": ["summarize transit, dramatize decisions"]
+ },
+ "reader_engagement": {
+ "methods": ["curiosity gap", "stakes"],
+ "emotional_drivers": ["fear of loss"],
+ "progression_rewards": ["visible clue gain"],
+ "anti_patterns": ["flat exposition"]
+ },
+ "role_guidance": {
+ "coordinator": ["keep later tasks aligned with the simulation profile"],
+ "architect": ["design arcs with repeated cost escalation"],
+ "writer": ["borrow techniques, never copy text"],
+ "editor": ["check imitation stays structural rather than plagiaristic"]
+ }
 }`, note)
 }

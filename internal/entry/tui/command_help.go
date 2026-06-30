@@ -30,7 +30,7 @@ func renderHelpText(width int) string {
 	hintStyle := lipgloss.NewStyle().Foreground(colorDim)
 
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("命令帮助"))
+	b.WriteString(titleStyle.Render("lệnhtrợ giúp"))
 	b.WriteString("\n\n")
 
 	for i, spec := range commandSpecs() {
@@ -39,7 +39,7 @@ func renderHelpText(width int) string {
 		}
 		b.WriteString(nameStyle.Render("/" + spec.Name))
 		if len(spec.Aliases) > 0 {
-			b.WriteString(usageStyle.Render("  alias: /" + strings.Join(spec.Aliases, " /")))
+			b.WriteString(usageStyle.Render(" alias: /" + strings.Join(spec.Aliases, " /")))
 		}
 		b.WriteString("\n")
 		b.WriteString(usageStyle.Render("Usage: " + spec.Usage))
@@ -52,11 +52,11 @@ func renderHelpText(width int) string {
 	b.WriteString(titleStyle.Render("快捷键"))
 	b.WriteString("\n\n")
 	for _, line := range []string{
-		"nhập / tìm kiếm命令",
-		"↑↓ 选择命令候选",
+		"nhập / tìm kiếmlệnh",
+		"↑↓ chọn lọclệnh候选",
 		"Tab/Enter 接受bổ sung",
-		"Esc đónghiện tại命令面板",
-		"Ctrl+R 切换选trong复制模式（đóng鼠标上报sau可拖拽选trong复制，再按一次khôi phục）",
+		"Esc đónghiện tạilệnh面板",
+		"Ctrl+R chuyển选trong复制mô hình(đóng鼠标上报sau可kéo thả选trong复制，再按一次khôi phục)",
 	} {
 		b.WriteString(hintStyle.Render(line))
 		b.WriteString("\n")
@@ -82,8 +82,8 @@ func renderHelpModal(width, height int, state *helpState) string {
 	modal := renderPaddedModalFrame(
 		boxW,
 		boxH,
-		"命令帮助",
-		"  ↑↓ 滚动 · Esc đóng",
+		"lệnhtrợ giúp",
+		" ↑↓ cuộn · Esc đóng",
 		strings.Split(state.viewport.View(), "\n"),
 	)
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, modal)

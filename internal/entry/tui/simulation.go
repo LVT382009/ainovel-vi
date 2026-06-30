@@ -15,34 +15,34 @@ import (
 )
 
 type simulationState struct {
-	reqID      int
-	title      string
-	source     string
-	stage      sim.Stage
-	current    int
-	total      int
-	startedAt  time.Time
+	reqID int
+	title string
+	source string
+	stage sim.Stage
+	current int
+	total int
+	startedAt time.Time
 	finishedAt time.Time
-	history    []simulationLine
-	err        error
-	done       bool
-	cancel     context.CancelFunc
-	viewport   viewport.Model
+	history []simulationLine
+	err error
+	done bool
+	cancel context.CancelFunc
+	viewport viewport.Model
 }
 
 type simulationLine struct {
-	at      time.Time
-	stage   sim.Stage
+	at time.Time
+	stage sim.Stage
 	current int
-	total   int
+	total int
 	message string
-	err     error
+	err error
 }
 
 type simEventMsg struct {
 	reqID int
-	ev    sim.Event
-	ch    <-chan sim.Event
+	ev sim.Event
+	ch <-chan sim.Event
 }
 
 func (m simEventMsg) terminal() bool {
@@ -54,13 +54,13 @@ func newSimulationState(reqID int, title, source string, width, height int, canc
 	contentW := paddedModalContentWidth(boxW)
 	vp := viewport.New(contentW, boxH-4)
 	s := &simulationState{
-		reqID:     reqID,
-		title:     title,
-		source:    source,
-		stage:     sim.StageScan,
+		reqID: reqID,
+		title: title,
+		source: source,
+		stage: sim.StageScan,
 		startedAt: time.Now(),
-		cancel:    cancel,
-		viewport:  vp,
+		cancel: cancel,
+		viewport: vp,
 	}
 	s.refresh(contentW)
 	return s
@@ -103,20 +103,20 @@ func (s *simulationState) refresh(contentW int) {
 	b.WriteString(dimStyle.Render("bắt đầu "))
 	b.WriteString(formatReportTime(s.startedAt))
 	if !s.finishedAt.IsZero() {
-		b.WriteString(dimStyle.Render("  hoàn thành "))
+		b.WriteString(dimStyle.Render(" hoàn thành "))
 		b.WriteString(formatReportTime(s.finishedAt))
 	}
 	b.WriteString("\n\n")
 
-	b.WriteString(mutedStyle.Render("阶段 "))
+	b.WriteString(mutedStyle.Render("phễu "))
 	b.WriteString(stageStyle.Render(string(s.stage)))
 	if s.total > 0 {
-		b.WriteString(mutedStyle.Render("  进度 "))
+		b.WriteString(mutedStyle.Render(" tiến độ "))
 		b.WriteString(fmt.Sprintf("%d/%d", s.current, s.total))
 	}
 	b.WriteString("\n\n")
 
-	b.WriteString(titleStyle.Render("流程nhật ký"))
+	b.WriteString(titleStyle.Render("quy trìnhnhật ký"))
 	b.WriteString(" ")
 	b.WriteString(dimStyle.Render(fmt.Sprintf("(%d 条)", len(s.history))))
 	b.WriteString("\n")
@@ -139,13 +139,13 @@ func (s *simulationState) refresh(contentW int) {
 	b.WriteString("\n\n")
 	switch {
 	case !s.done:
-		b.WriteString(dimStyle.Render("Esc 取消"))
+		b.WriteString(dimStyle.Render("Esc bỏ"))
 	case s.err != nil:
-		b.WriteString(errStyle.Render("仿写画像xử lý失败"))
+		b.WriteString(errStyle.Render("仿写画像xử lýthất bại"))
 		b.WriteString("\n")
 		b.WriteString(dimStyle.Render("Esc đóng面板"))
 	default:
-		b.WriteString(okStyle.Render("仿写画像đã就绪，tiếp theo Agent 会từ novel_context đọc"))
+		b.WriteString(okStyle.Render("仿写画像đãsẵn sàng，tiếp theo Agent 会từ novel_context đọc"))
 		b.WriteString("\n")
 		b.WriteString(dimStyle.Render("Esc đóng面板"))
 	}
@@ -169,7 +169,7 @@ func renderSimulationModal(width, height int, s *simulationState) string {
 	if s.viewport.Height != boxH-4 {
 		s.viewport.Height = boxH - 4
 	}
-	hint := "  ↑↓ 滚动 · Esc 取消/đóng"
+	hint := " ↑↓ cuộn · Esc bỏ/đóng"
 	modal := renderPaddedModalFrame(boxW, boxH, "仿写画像", hint, strings.Split(s.viewport.View(), "\n"))
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, modal)
 }
@@ -208,7 +208,7 @@ func startSimulate(rt *host.Host, reqID int, args []string, width, height int) (
 		cancel()
 		return nil, nil, err
 	}
-	state := newSimulationState(reqID, "生成仿写画像", "./simulate", width, height, cancel)
+	state := newSimulationState(reqID, "tạo仿写画像", "./simulate", width, height, cancel)
 	return state, listenSimulationEvent(reqID, ch), nil
 }
 
@@ -222,7 +222,7 @@ func startImportSimulation(rt *host.Host, reqID int, args []string, width, heigh
 		cancel()
 		return nil, nil, err
 	}
-	state := newSimulationState(reqID, "导入仿写画像", args[0], width, height, cancel)
+	state := newSimulationState(reqID, "nhập vào仿写画像", args[0], width, height, cancel)
 	return state, listenSimulationEvent(reqID, ch), nil
 }
 

@@ -5,29 +5,29 @@ import (
 	"unicode/utf8"
 )
 
-// ReviewInterval 全局xem xét间隔（每 N 章kích hoạt一次）.
+// ReviewInterval toàn cục xem xét khoảng (mỗi N chương kích hoạt một lần).
 const ReviewInterval = 5
 
-// ShouldReview 根据đãhoàn thànhchương数判断是否cần全局xem xét（短篇/trong篇模式）.
+// ShouldReview dựa theo số chương đã hoàn thành xem xét có cần toàn cục xem xét hay không (chế độ ngắn/trung).
 func ShouldReview(completedCount int) (bool, string) {
 	if completedCount > 0 && completedCount%ReviewInterval == 0 {
-		return true, fmt.Sprintf("đãhoàn thành %d 章，kích hoạt全局xem xét", completedCount)
+		return true, fmt.Sprintf("đã hoàn thành %d chương, kích hoạt toàn cục xem xét", completedCount)
 	}
 	return false, ""
 }
 
-// ShouldArcReview 长篇模式下判断是否cần弧级/卷级评审.
+// ShouldArcReview chế độ trường thiên xem xét có cần xem xét cấp chuỗi/tập hay không.
 func ShouldArcReview(isArcEnd, isVolumeEnd bool, volume, arc int) (bool, string) {
 	if isVolumeEnd {
-		return true, fmt.Sprintf("第 %d 卷第 %d 弧kết thúc（卷kết thúc），kích hoạt弧级+卷级评审", volume, arc)
+		return true, fmt.Sprintf("tập %d chuỗi %d kết thúc (tập kết thúc), kích hoạt xem xét cấp chuỗi + cấp tập", volume, arc)
 	}
 	if isArcEnd {
-		return true, fmt.Sprintf("第 %d 卷第 %d 弧kết thúc，kích hoạt弧级评审", volume, arc)
+		return true, fmt.Sprintf("tập %d chuỗi %d kết thúc, kích hoạt xem xét cấp chuỗi", volume, arc)
 	}
 	return false, ""
 }
 
-// WordCount 按 rune 计算字数.
+// WordCount theo rune tính số từ.
 func WordCount(content string) int {
 	return utf8.RuneCountInString(content)
 }

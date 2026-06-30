@@ -7,23 +7,23 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// ── 诊断阈值 ─────────────────────────────────────────────
+// ── 诊断ngưỡng ─────────────────────────────────────────────
 
 const (
-	ThresholdDimScoreLow      = 70  // ChronicLowDimension: 维度均分低于此值告警
-	ThresholdContractMissRate = 0.3 // ContractMissPattern: 合同chưa达成率上限
-	ThresholdRewriteRate      = 0.5 // ExcessiveRewrites: 改写率上限
-	ThresholdWordShortRatio   = 0.4 // WordCountAnomaly: 字数低于均值此比例视为异常
-	ThresholdWordLongRatio    = 2.5 // WordCountAnomaly: 字数高于均值此比例视为异常
-	ThresholdHookWeakScore    = 75  // HookWeakChain: hook 低于此分视为偏弱
-	ThresholdHookWeakChain    = 3   // HookWeakChain: 连续偏弱章数阈值
-	ThresholdPayoffMissRate   = 0.4 // PayoffMissPattern: payoff chưa兑现率上限
-	ThresholdCompassDrift     = 15  // CompassDrift: 指南针chưacập nhật章数上限
-	ThresholdTimelineGapRate  = 0.3 // TimelineGaps: 缺失率容忍上限
-	ThresholdForeshadowMin    = 8   // StaleForeshadow: tiềm ẩn停滞最小章数
+	ThresholdDimScoreLow = 70 // ChronicLowDimension: 维度均分低于此值cảnh báo
+	ThresholdContractMissRate = 0.3 // ContractMissPattern: hợp đồngchưa达成率giới hạn trên
+	ThresholdRewriteRate = 0.5 // ExcessiveRewrites: viết lại率giới hạn trên
+	ThresholdWordShortRatio = 0.4 // WordCountAnomaly: 字数低于均值此tỷ lệ视为bất thường
+	ThresholdWordLongRatio = 2.5 // WordCountAnomaly: 字数高于均值此tỷ lệ视为bất thường
+	ThresholdHookWeakScore = 75 // HookWeakChain: hook 低于此分视为偏弱
+	ThresholdHookWeakChain = 3 // HookWeakChain: liên tục偏弱章数ngưỡng
+	ThresholdPayoffMissRate = 0.4 // PayoffMissPattern: payoff chưa兑现率giới hạn trên
+	ThresholdCompassDrift = 15 // CompassDrift: hướng dẫn针chưacập nhật章数giới hạn trên
+	ThresholdTimelineGapRate = 0.3 // TimelineGaps: mất率容忍giới hạn trên
+	ThresholdForeshadowMin = 8 // StaleForeshadow: tiềm ẩn停滞最小章数
 )
 
-// allRules 按 flow → quality → planning → context 排列.
+// allRules 按 flow → quality → planning → context sắp xếp.
 var allRules = []RuleFunc{
 	// Flow
 	InvalidPendingRewrites,
@@ -56,14 +56,14 @@ func Analyze(s *store.Store) Report {
 	var findings []Finding
 	for _, e := range snap.LoadErrors {
 		findings = append(findings, Finding{
-			Rule:       "LoadError",
-			Category:   CatFlow,
-			Severity:   SevWarning,
+			Rule: "LoadError",
+			Category: CatFlow,
+			Severity: SevWarning,
 			Confidence: ConfHigh,
-			AutoLevel:  AutoNone,
-			Target:     "runtime.flow",
-			Title:      fmt.Sprintf("工件tải失败: %s", e),
-			Suggestion: "tệp可能损坏或quyềnkhông足，相关诊断规则kết quả可能không完整.",
+			AutoLevel: AutoNone,
+			Target: "runtime.flow",
+			Title: fmt.Sprintf("工件tảithất bại: %s", e),
+			Suggestion: "tệp可能损坏或quyềnkhông足，相关诊断quy tắckết quả可能khôngđầy đủ.",
 		})
 	}
 	for _, rule := range allRules {
@@ -72,9 +72,9 @@ func Analyze(s *store.Store) Report {
 	sortFindings(findings)
 
 	return Report{
-		Stats:    buildStats(&snap),
+		Stats: buildStats(&snap),
 		Findings: findings,
-		Actions:  PlanActions(findings),
+		Actions: PlanActions(findings),
 	}
 }
 
@@ -98,7 +98,7 @@ func buildStats(snap *Snapshot) Stats {
 		st.PlanningTier = string(snap.RunMeta.PlanningTier)
 	}
 
-	// 评审统计
+	// 评审đếm
 	st.ReviewCount = len(snap.Reviews)
 	var totalScore float64
 	var dimCount int
@@ -115,7 +115,7 @@ func buildStats(snap *Snapshot) Stats {
 		st.AvgReviewScore = totalScore / float64(dimCount)
 	}
 
-	// tiềm ẩn统计
+	// tiềm ẩnđếm
 	latest := snap.LatestCompleted()
 	for _, f := range snap.Foreshadow {
 		if f.Status == "planted" || f.Status == "advanced" {
@@ -136,7 +136,7 @@ func sortFindings(findings []Finding) {
 	})
 }
 
-// staleForeshadowThreshold 根据总chương数计算tiềm ẩn停滞阈值.
+// staleForeshadowThreshold 根据总chương数计算tiềm ẩn停滞ngưỡng.
 func staleForeshadowThreshold(completedChapters int) int {
 	t := completedChapters / 3
 	if t < ThresholdForeshadowMin {

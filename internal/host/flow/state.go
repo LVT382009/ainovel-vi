@@ -4,9 +4,9 @@ import (
 	storepkg "github.com/voocel/ainovel-cli/internal/store"
 )
 
-// LoadState từ Store đọc Route 所需全部事实.
-// 这是路由"IO 边界":所有đọc集trong在这里，Route 保持纯.
-// đọc失败按保守mặc định填充（has*=false, boundary=nil），让 Router 倾向重派而非跳过.
+// LoadState từ Store đọc tất cả sự kiện mà Route cần.
+// Đây là ranh giới IO của route: tất cả đọc tập trung ở đây, Route giữ thuần.
+// đọc thất bại điền theo mặc định bảo thủ (has*=false, boundary=nil), để Router thiên về phân lại thay vì bỏ qua.
 func LoadState(store *storepkg.Store) State {
 	s := State{
 		FoundationMissing: store.FoundationMissing(),
@@ -21,7 +21,7 @@ func LoadState(store *storepkg.Store) State {
 		s.LastCompleted = progress.CompletedChapters[n-1]
 	}
 
-	// 弧边界仅在分层模式且有đãhoàn thànhchương时才计算
+	// Ranh giới chuỗi chỉ tính trong chế độ phân lớp và khi đã hoàn thành chương
 	if progress.Layered && s.LastCompleted > 0 {
 		if boundary, berr := store.Outline.CheckArcBoundary(s.LastCompleted); berr == nil && boundary != nil {
 			s.ArcBoundary = boundary

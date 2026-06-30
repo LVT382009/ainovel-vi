@@ -21,11 +21,11 @@ func TestDirectivesLoadEmpty(t *testing.T) {
 func TestDirectivesAddAndLoad(t *testing.T) {
 	store := NewStore(t.TempDir())
 
-	list, err := store.Directives.Add(domain.UserDirective{Text: "hội thoại占比提高", Chapter: 3, CreatedAt: "2026-06-11T10:00:00+08:00"})
+	list, err := store.Directives.Add(domain.UserDirective{Text: "hội thoạichiếm提高", Chapter: 3, CreatedAt: "2026-06-11T10:00:00+08:00"})
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if len(list) != 1 || list[0].Text != "hội thoại占比提高" {
+	if len(list) != 1 || list[0].Text != "hội thoạichiếm提高" {
 		t.Fatalf("unexpected list after add: %+v", list)
 	}
 

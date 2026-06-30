@@ -1,8 +1,8 @@
-// Package stylestat 对đã写正文做全书级风格统计，产出纯事实.
+// Package stylestat 对đã写nội dung chính做全书级风格đếm，sản phẩm纯事实.
 //
-// 动机:弧内评审窗口（~10 章）对全书级模式固化天然失明——句式 tic 章均几十次,
-// 章末形态同构,跨章复读，单章看每处都"正常"，只有全书统计能暴露.统计归代码
-//（确定性,零幻觉），裁定归 LLM（editor 按数字判维度分，writer 据此自避免）.
+// 动机:chuỗi内评审窗口(~10 章)对全书级mô hình固化天然失明 — — 句式 tic 章均几十次,
+// 章末形态同构,跨章复读，单章看每处都"正常"，只有全书đếm能暴露.đếm归代码
+//(确定性,零幻觉)，裁定归 LLM(editor 按数字判维度分，writer 据此自避免).
 package stylestat
 
 import (
@@ -11,77 +11,77 @@ import (
 	"strings"
 )
 
-// minChapters 少于此章数không出统计——样本太小，频率没有意义.
+// minChapters 少于此章数không出đếm — — 样本太小，tần số没有ý nghĩa.
 const minChapters = 5
 
-// phraseWindow 动态短语挖掘只看最近 N 章:writer cần避免是"现在口头禅".
+// phraseWindow động短语挖掘只看最近 N 章:writer cần避免是"现在口头禅".
 const phraseWindow = 20
 
-// Input 统计nhập.Chapters 按章号升序;Stopwords 为nhân vật名等专有名词，
-// 动态短语挖掘时跳过（xuất hiện人名天然高频，không是文风问题）.
+// Input đếmnhập.Chapters 按章号升序;Stopwords 为nhân vật名等专有名词，
+// động短语挖掘时bỏ qua(xuất hiện人名天然高频，không是文风问题).
 type Input struct {
-	Chapters  []string
-	Titles    []string
+	Chapters []string
+	Titles []string
 	Stopwords []string
 }
 
-// Stats 全书风格统计kết quả.所有字段都是事实计数，không含任何裁定或指令.
+// Stats 全书风格đếmkết quả.所有trường都是事实số，không含任何裁定或指令.
 type Stats struct {
-	Chapters          int            `json:"chapters"`
-	Patterns          []PatternStat  `json:"patterns,omitempty"`
-	TopPhrases        []PhraseStat   `json:"top_phrases,omitempty"`
+	Chapters int `json:"chapters"`
+	Patterns []PatternStat `json:"patterns,omitempty"`
+	TopPhrases []PhraseStat `json:"top_phrases,omitempty"`
 	RepeatedSentences []SentenceStat `json:"repeated_sentences,omitempty"`
-	Ending            EndingStat     `json:"ending"`
-	OpeningTimeRate   float64        `json:"opening_time_rate"`
-	TitleFormats      *TitleStat     `json:"title_formats,omitempty"`
+	Ending EndingStat `json:"ending"`
+	OpeningTimeRate float64 `json:"opening_time_rate"`
+	TitleFormats *TitleStat `json:"title_formats,omitempty"`
 }
 
-// PatternStat 固定句式模式类全书计数（通用 AI 文风 tic）.
+// PatternStat 固定句式mô hình类全书số(thông dụng AI 文风 tic).
 type PatternStat struct {
-	Name       string  `json:"name"`
-	Total      int     `json:"total"`
+	Name string `json:"name"`
+	Total int `json:"total"`
 	PerChapter float64 `json:"per_chapter"`
 }
 
 // PhraseStat 最近 phraseWindow 章内挖掘出高频短语.
 type PhraseStat struct {
-	Text  string `json:"text"`
-	Count int    `json:"count"`
+	Text string `json:"text"`
+	Count int `json:"count"`
 }
 
-// SentenceStat 跨章逐字lặp lại长句（复读交代直接证据）.
+// SentenceStat 跨章逐字lặp lại长句(复读交代trực tiếp证据).
 type SentenceStat struct {
-	Text     string `json:"text"`
-	Chapters int    `json:"chapters"`
-	Count    int    `json:"count"`
+	Text string `json:"text"`
+	Chapters int `json:"chapters"`
+	Count int `json:"count"`
 }
 
-// EndingStat 章末行形态分布.短结尾本身合法，全书同构才是问题.
+// EndingStat 章末行形态phân bố.短结尾本身hợp pháp，全书同构才是问题.
 type EndingStat struct {
-	ShortRatio  float64 `json:"short_ratio"`
-	MedianRunes int     `json:"median_runes"`
+	ShortRatio float64 `json:"short_ratio"`
+	MedianRunes int `json:"median_runes"`
 }
 
-// TitleStat chương标题「第N章」trước缀混用计数（混用=机制痕迹暴露在产物里）.
+// TitleStat chương标题「第N章」trước缀hỗn dụngsố(hỗn dụng=机制痕迹暴露在产物里).
 type TitleStat struct {
-	WithPrefix    int `json:"with_prefix"`
+	WithPrefix int `json:"with_prefix"`
 	WithoutPrefix int `json:"without_prefix"`
 }
 
-// patternDefs 通用 AI 文风句式模式.计数是近似（正则không做语法分析），
-// 用途是本书自身纵向基线对比，绝对精度không重要.
+// patternDefs thông dụng AI 文风句式mô hình.số是近似(正则không做语法phân tích)，
+// 用途是本书自身纵向基线so sánh，绝对精度khôngquan trọng.
 var patternDefs = []struct {
 	name string
-	re   *regexp.Regexp
+	re *regexp.Regexp
 }{
-	{"矫正句『không是…(而)是…』", regexp.MustCompile(`不是[^。！？\n]{1,24}?[，、]?(?:而)?是`)},
+	{"矫正句『không是…(而)是…』", regexp.MustCompile(`不是[^.!?\n]{1,24}?[，,]?(?:而)?是`)},
 	{"计时量词『X息/X瞬』", regexp.MustCompile(`[一两二三四五六七八九十几数半][息瞬]`)},
 	{"明喻『像一/仿佛/如同/宛如』", regexp.MustCompile(`像一|仿佛|如同|宛如`)},
 	{"沉默节拍『沉默了/没有说话/没有回头』", regexp.MustCompile(`沉默了|没有说话|没有回头`)},
 }
 
 var (
-	sentenceSplit = regexp.MustCompile(`[。！？\n]+`)
+	sentenceSplit = regexp.MustCompile(`[.!?\n]+`)
 	openingTimeRe = regexp.MustCompile(`夜|清晨|黎明|天亮|醒来|晨光|一整夜`)
 	titlePrefixRe = regexp.MustCompile(`^#{0,2}\s*第[零〇一二三四五六七八九十百千万\d]+章`)
 )
@@ -89,7 +89,7 @@ var (
 // shortEndingRunes 末行không超过此字数计为"短结尾".
 const shortEndingRunes = 30
 
-// Compute 计算全书风格统计;章数không足时trả về nil.
+// Compute 计算全书风格đếm;章数không足时trả về nil.
 func Compute(in Input) *Stats {
 	n := len(in.Chapters)
 	if n < minChapters {
@@ -104,8 +104,8 @@ func Compute(in Input) *Stats {
 			continue
 		}
 		s.Patterns = append(s.Patterns, PatternStat{
-			Name:       def.name,
-			Total:      total,
+			Name: def.name,
+			Total: total,
 			PerChapter: round1(float64(total) / float64(n)),
 		})
 	}
@@ -144,7 +144,7 @@ func minePhrases(chapters []string, stopwords []string) []PhraseStat {
 
 	stopGrams := stopwordBigrams(stopwords)
 	type cand struct {
-		text  string
+		text string
 		count int
 	}
 	var cands []cand
@@ -158,7 +158,7 @@ func minePhrases(chapters []string, stopwords []string) []PhraseStat {
 		if cands[i].count != cands[j].count {
 			return cands[i].count > cands[j].count
 		}
-		// 同频取更长（信息量更大），再按字典序稳定sắp xếp
+		// 同频取更长(信息量更大)，再按字典序ổn địnhsắp xếp
 		if len(cands[i].text) != len(cands[j].text) {
 			return len(cands[i].text) > len(cands[j].text)
 		}
@@ -184,12 +184,12 @@ func minePhrases(chapters []string, stopwords []string) []PhraseStat {
 	return out
 }
 
-// gramEdgeStop 首尾为这些虚词/代词 n-gram không是文风短语，跳过.
+// gramEdgeStop 首尾为这些虚词/代词 n-gram không是文风短语，bỏ qua.
 const gramEdgeStop = "了着是在和với就也都还又把được他她它我你这那"
 
 func validGram(gram []rune) bool {
 	for _, r := range gram {
-		if r < 0x4E00 || r > 0x9FFF { // 仅纯汉字片段
+		if r < 0x4E00 || r > 0x9FFF { // 仅纯汉字片đoạn
 			return false
 		}
 	}
@@ -199,8 +199,8 @@ func validGram(gram []rune) bool {
 	return true
 }
 
-// stopwordBigrams 把专有名词拆成 2 字片段:人名常以部分形式入文
-//（"九渊负手"含"九渊"），按整名khớp会漏网.宁可lọc偏严——短语事实少一条
+// stopwordBigrams 把专有名词拆成 2 字片đoạn:人名常以phần形式入文
+//("九渊负手"含"九渊")，按整名khớp会漏网.宁可lọc偏严 — — 短语事实少一条
 // không có碍，人名混进口头禅清单才是噪声.
 func stopwordBigrams(stopwords []string) []string {
 	var grams []string
@@ -228,13 +228,13 @@ func hitStopword(gram string, stopGrams []string) bool {
 // repeatedSentences 找跨 ≥3 章逐字lặp lại ≥12 字句子，按次数取 top 5.
 func repeatedSentences(chapters []string) []SentenceStat {
 	type rec struct {
-		count    int
+		count int
 		chapters map[int]struct{}
 	}
 	seen := make(map[string]*rec)
 	for ci, text := range chapters {
 		for _, sent := range sentenceSplit.Split(text, -1) {
-			// 剥掉包裹引号再归并:同一句台词带/không带trước引号không应算成两条
+			// 剥掉包裹引号再归并:同一句lời thoại带/không带trước引号không应算成两条
 			sent = strings.Trim(strings.TrimSpace(sent), `"“”‘’「」『』`)
 			if len([]rune(sent)) < 12 {
 				continue
@@ -287,7 +287,7 @@ func endingShape(chapters []string) EndingStat {
 	}
 	sort.Ints(lengths)
 	return EndingStat{
-		ShortRatio:  round2(float64(short) / float64(len(lengths))),
+		ShortRatio: round2(float64(short) / float64(len(lengths))),
 		MedianRunes: lengths[len(lengths)/2],
 	}
 }
@@ -317,7 +317,7 @@ func titleFormats(titles []string) *TitleStat {
 			t.WithoutPrefix++
 		}
 	}
-	// 只有混用才值得上报;统一格式không是事实意义上问题
+	// 只有hỗn dụng才值得上报;thống nhấtđịnh dạngkhông是事实ý nghĩa上问题
 	if t.WithPrefix == 0 || t.WithoutPrefix == 0 {
 		return nil
 	}
@@ -334,7 +334,7 @@ func lastNonEmptyLine(text string) string {
 	return ""
 }
 
-// firstParagraph 取第一个非空且非 Markdown 标题行（章tệp首行常是 # 标题）.
+// firstParagraph 取第一个非空且非 Markdown 标题行(章tệp首行常是 # 标题).
 func firstParagraph(text string) string {
 	for line := range strings.SplitSeq(text, "\n") {
 		line = strings.TrimSpace(line)

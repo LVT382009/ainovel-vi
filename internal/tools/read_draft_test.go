@@ -15,7 +15,7 @@ func TestReadChapterFinal(t *testing.T) {
 	if err := store.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	if err := store.Drafts.SaveFinalChapter(1, "第一章终稿正文."); err != nil {
+	if err := store.Drafts.SaveFinalChapter(1, "第一章bản cuốinội dung chính."); err != nil {
 		t.Fatalf("SaveFinalChapter: %v", err)
 	}
 
@@ -27,9 +27,9 @@ func TestReadChapterFinal(t *testing.T) {
 	}
 
 	var payload struct {
-		Chapter   int    `json:"chapter"`
-		Content   string `json:"content"`
-		WordCount int    `json:"word_count"`
+		Chapter int `json:"chapter"`
+		Content string `json:"content"`
+		WordCount int `json:"word_count"`
 	}
 	if err := json.Unmarshal(result, &payload); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
@@ -48,7 +48,7 @@ func TestReadChapterDraft(t *testing.T) {
 	if err := store.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	if err := store.Drafts.SaveDraft(3, "第三章草稿内容."); err != nil {
+	if err := store.Drafts.SaveDraft(3, "第三章nháp内容."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 
@@ -93,8 +93,8 @@ func TestReadChapterDialogue(t *testing.T) {
 	}
 
 	var payload struct {
-		Character string   `json:"character"`
-		Samples   []string `json:"samples"`
+		Character string `json:"character"`
+		Samples []string `json:"samples"`
 	}
 	if err := json.Unmarshal(result, &payload); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
@@ -111,7 +111,7 @@ func TestReadChapterRange(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 	for i := 1; i <= 3; i++ {
-		if err := store.Drafts.SaveFinalChapter(i, "这是一段正文内容."); err != nil {
+		if err := store.Drafts.SaveFinalChapter(i, "这是一đoạnnội dung chính内容."); err != nil {
 			t.Fatalf("SaveFinalChapter(%d): %v", i, err)
 		}
 	}
@@ -147,8 +147,8 @@ func TestDraftChapterWrite(t *testing.T) {
 	tool := NewDraftChapterTool(store)
 	args, _ := json.Marshal(map[string]any{
 		"chapter": 1,
-		"content": "这是整章正文内容，一次写完.",
-		"mode":    "write",
+		"content": "这是整章nội dung chính内容，一次写完.",
+		"mode": "write",
 	})
 	result, err := tool.Execute(context.Background(), args)
 	if err != nil {
@@ -156,8 +156,8 @@ func TestDraftChapterWrite(t *testing.T) {
 	}
 
 	var payload struct {
-		Written   bool `json:"written"`
-		WordCount int  `json:"word_count"`
+		Written bool `json:"written"`
+		WordCount int `json:"word_count"`
 	}
 	if err := json.Unmarshal(result, &payload); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
@@ -198,15 +198,15 @@ func TestDraftChapterAppend(t *testing.T) {
 	if err := store.Progress.Init("test", 10); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	if err := store.Drafts.SaveDraft(2, "trước半部分."); err != nil {
+	if err := store.Drafts.SaveDraft(2, "trước半phần."); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
 
 	tool := NewDraftChapterTool(store)
 	args, _ := json.Marshal(map[string]any{
 		"chapter": 2,
-		"content": "sau半部分.",
-		"mode":    "append",
+		"content": "sau半phần.",
+		"mode": "append",
 	})
 	result, err := tool.Execute(context.Background(), args)
 	if err != nil {
@@ -214,8 +214,8 @@ func TestDraftChapterAppend(t *testing.T) {
 	}
 
 	var payload struct {
-		Mode      string `json:"mode"`
-		WordCount int    `json:"word_count"`
+		Mode string `json:"mode"`
+		WordCount int `json:"word_count"`
 	}
 	if err := json.Unmarshal(result, &payload); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
@@ -225,7 +225,7 @@ func TestDraftChapterAppend(t *testing.T) {
 	}
 
 	content, _ := store.Drafts.LoadDraft(2)
-	if content == "" || content == "trước半部分." {
+	if content == "" || content == "trước半phần." {
 		t.Fatal("expected appended content")
 	}
 }
@@ -264,11 +264,11 @@ func TestPlanChapterMarksInProgress(t *testing.T) {
 
 	tool := NewPlanChapterTool(store)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":  1,
-		"title":    "起头",
-		"goal":     "建立处境",
+		"chapter": 1,
+		"title": "起头",
+		"goal": "建立处境",
 		"conflict": "债务逼近",
-		"hook":     "发现线索",
+		"hook": "khám phá线索",
 	})
 	if _, err := tool.Execute(context.Background(), args); err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -295,7 +295,7 @@ func TestDraftChapterRejectsCompleted(t *testing.T) {
 	if err := s.Progress.Init("test", 10); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	_ = s.Drafts.SaveDraft(1, "第一章正文")
+	_ = s.Drafts.SaveDraft(1, "第一章nội dung chính")
 	_ = s.Progress.StartChapter(1)
 	_ = s.Progress.MarkChapterComplete(1, 3000, "", "")
 

@@ -10,16 +10,16 @@ func TestParsePremiseSections(t *testing.T) {
 	premise := `# Premise
 
 ## 题材和基调
-东方玄幻，冷硬成长。
+东方玄幻，冷硬trưởng thành.
 
 ## 题材定位
-东方玄幻升级流，面向追求爽点和关系推进的读者。
+东方玄幻nâng cấp流，面向追求爽点和quan hệ推进的độc giả.
 
-## 核心冲突
-主角必须在宗门规则与个人良知之间做选择。
+## lõixung đột
+主角phải在宗门quy tắc与个人良知之间做chọn lọc.
 
 ## 中期转向
-旧有修炼路线失效，必须转向禁术体系。
+旧有修炼路线失效，phải转向禁术体系.
 `
 
 	sections := parsePremiseSections(premise)
@@ -29,26 +29,26 @@ func TestParsePremiseSections(t *testing.T) {
 	if sections["题材定位"] == "" {
 		t.Fatalf("expected 题材定位 section, got %+v", sections)
 	}
-	if sections["核心冲突"] == "" {
-		t.Fatalf("expected 核心冲突 section, got %+v", sections)
+	if sections["lõixung đột"] == "" {
+		t.Fatalf("expected lõixung đột section, got %+v", sections)
 	}
-	if sections["trong段转折"] == "" {
-		t.Fatalf("expected trong期转向 alias normalized to trong段转折, got %+v", sections)
+	if sections["trongđoạnbước ngoặt"] == "" {
+		t.Fatalf("expected trong期转向 alias normalized to trongđoạnbước ngoặt, got %+v", sections)
 	}
 }
 
 func TestPremiseStructure(t *testing.T) {
 	premise := `## 题材和基调
-升级流，偏冷硬。
+nâng cấp流，偏冷硬.
 
 ## 题材定位
-升级流
+nâng cấp流
 
-## 核心冲突
-冲突
+## lõixung đột
+xung đột
 
-## 主角目标
-目标
+## 主角mục tiêu
+mục tiêu
 
 ## 终局方向
 终局
@@ -56,20 +56,20 @@ func TestPremiseStructure(t *testing.T) {
 ## 写作禁区
 禁区
 
-## 差异化卖点
+## khác biệt化卖点
 卖点
 
-## 差异化钩子
-钩子
+## khác biệt化móc nối
+móc nối
 
-## 核心兑现承诺
+## lõi兑现cam kết
 兑现
 
 ## 故事引擎
 引擎
 
-## 中段转折
-转折
+## 中đoạnbước ngoặt
+bước ngoặt
 `
 
 	structure := premiseStructure(premise, domain.PlanningTierMid)
@@ -84,34 +84,34 @@ func TestPremiseStructure(t *testing.T) {
 
 func TestPremiseStructureShortAcceptsLegacyHeadingAlias(t *testing.T) {
 	premise := `## 题材和基调
-单卷高压营救。
+单tập高压营救.
 
 ## 题材定位
-短篇高密度冒险。
+短篇高密度冒险.
 
-## 核心冲突
-主角必须在一夜内救出人质。
+## lõixung đột
+主角phải在一夜内救出人质.
 
-## 主角目标
-救出人质并活着离开。
+## 主角mục tiêu
+救出人质并活着rời.
 
-## 结局方向
-完成任务但付出代价。
+## kết方向
+xongnhiệm vụ但付出cái giá.
 
 ## 写作禁区
-不扩展成长期连载。
+不mở rộngtrưởng thành期连载.
 
-## 差异化卖点
-时限压力与连续反转。
+## khác biệt化卖点
+时限áp lực与liên tục反转.
 
-## 差异化钩子
-每次选择都缩短救援时间。
+## khác biệt化móc nối
+每次chọn lọc都缩短救援时间.
 
-## 核心兑现承诺
-紧迫感、抉择与反转。
+## lõi兑现cam kết
+紧迫感,抉择与反转.
 
-## 本作为什么适合短篇/单卷收束
-核心矛盾和人物弧线都能在单次任务中完成。
+## 本作为什么适合短篇/单tập收束
+lõimâu thuẫn和人物chuỗi线都能在单次nhiệm vụ中xong.
 `
 
 	structure := premiseStructure(premise, domain.PlanningTierShort)

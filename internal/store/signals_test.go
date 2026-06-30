@@ -13,15 +13,15 @@ func TestPendingCommitLifecycle(t *testing.T) {
 	}
 
 	pending := domain.PendingCommit{
-		Chapter:   3,
-		Stage:     domain.CommitStageProgressMarked,
-		Summary:   "第3章tóm tắt",
+		Chapter: 3,
+		Stage: domain.CommitStageProgressMarked,
+		Summary: "第3章tóm tắt",
 		StartedAt: "2026-03-27T10:00:00Z",
 		UpdatedAt: "2026-03-27T10:01:00Z",
 		Result: &domain.CommitResult{
-			Chapter:     3,
-			Committed:   true,
-			WordCount:   2400,
+			Chapter: 3,
+			Committed: true,
+			WordCount: 2400,
 			NextChapter: 4,
 		},
 	}

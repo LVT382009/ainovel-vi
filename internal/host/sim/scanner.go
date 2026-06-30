@@ -66,14 +66,14 @@ func scanSources(root string) ([]scannedSource, error) {
 		out = append(out, scannedSource{
 			SimulationSource: domain.SimulationSource{
 				RelativePath: rel,
-				SHA256:       sha,
-				Fingerprint:  domain.SimulationSourceFingerprint(rel, sha),
-				SizeBytes:    info.Size(),
-				ModTime:      info.ModTime().Format(time.RFC3339),
+				SHA256: sha,
+				Fingerprint: domain.SimulationSourceFingerprint(rel, sha),
+				SizeBytes: info.Size(),
+				ModTime: info.ModTime().Format(time.RFC3339),
 			},
 			absPath: path,
-			// 指纹算在原始字节上（tệp身份，增量loại trùng lặp稳定）;content 解码sau供
-			// LLM 分析——GBK 语料直接当 UTF-8 读是乱码，画像会được静默喂垃圾.
+			// 指纹算在gốcbyte上(tệp身份，tăngloại trùng lặpổn định);content giải mãsau供
+			// LLM phân tích — — GBK 语料trực tiếp当 UTF-8 读是乱码，画像会được静默喂垃圾.
 			content: utils.DecodeText(data),
 		})
 		return nil

@@ -57,7 +57,7 @@ func buildWriterStoreSummaryText(s *store.Store, budgetTokens int) (string, bool
 	if len(parts) == 0 {
 		return "", false, nil
 	}
-	return "以下内容来自小说持久化 store，用于在压缩saukhôi phục写作上下文.\n\n" + strings.Join(parts, "\n\n"), true, nil
+	return "Nội dung sau đây từ store lưu trữ lâu dài của tiểu thuyết, dùng để trong nén sau khôi phục ngữ cảnh viết.\n\n" + strings.Join(parts, "\n\n"), true, nil
 }
 
 func buildWriterRestoreText(s *store.Store, budgetTokens int) (string, bool, error) {
@@ -234,33 +234,33 @@ func writerStoreProgressSection(state *writerStoreSummaryState) map[string]any {
 
 func writerStoreSummarySections(state *writerStoreSummaryState) []writerStoreSection {
 	return []writerStoreSection{
-		{heading: "hiện tại进度", data: writerStoreProgressSection(state)},
-		{heading: "最近chươngtóm tắt", data: state.recentSummaries},
-		{heading: "hiện tạichương计划", data: state.chapterPlan},
-		{heading: "hiện tạichươngđại cương", data: state.currentOutline},
-		{heading: "hiện tại弧tóm tắt", data: state.currentArcSummary},
-		{heading: "hiện tại卷tóm tắt", data: state.currentVolSummary},
-		{heading: "nhân vật快照", data: state.snapshots},
-		{heading: "hoạt độngtiềm ẩn", data: state.foreshadow},
-		{heading: "待修审稿问题", data: state.pendingReviews},
-		{heading: "最近时间线", data: state.timeline},
-		{heading: "风格规则", data: state.styleRules},
+		{heading: "tiến độ hiện tại", data: writerStoreProgressSection(state)},
+		{heading: "chương tóm tắt gần đây", data: state.recentSummaries},
+		{heading: "kế hoạch chương hiện tại", data: state.chapterPlan},
+		{heading: "đại cương chương hiện tại", data: state.currentOutline},
+		{heading: "tóm tắt chuỗi hiện tại", data: state.currentArcSummary},
+		{heading: "tóm tắt tập hiện tại", data: state.currentVolSummary},
+		{heading: "ảnh chụp nhân vật", data: state.snapshots},
+		{heading: "tiềm ẩn hoạt động", data: state.foreshadow},
+		{heading: "vấn đề xem xét chờ sửa", data: state.pendingReviews},
+		{heading: "dòng thời gian gần đây", data: state.timeline},
+		{heading: "quy tắc phong cách", data: state.styleRules},
 	}
 }
 
 func writerRestoreSections(state *writerStoreSummaryState) []writerStoreSection {
 	return []writerStoreSection{
-		{heading: "hiện tại进度", data: writerStoreProgressSection(state)},
-		{heading: "hiện tạichương计划", data: state.chapterPlan},
-		{heading: "hiện tạichươngđại cương", data: state.currentOutline},
-		{heading: "待修审稿问题", data: state.pendingReviews},
-		{heading: "nhân vật快照", data: state.snapshots},
-		{heading: "最近chươngtóm tắt", data: state.recentSummaries},
-		{heading: "hoạt độngtiềm ẩn", data: state.foreshadow},
-		{heading: "hiện tại弧tóm tắt", data: state.currentArcSummary},
-		{heading: "hiện tại卷tóm tắt", data: state.currentVolSummary},
-		{heading: "最近时间线", data: state.timeline},
-		{heading: "风格规则", data: state.styleRules},
+		{heading: "tiến độ hiện tại", data: writerStoreProgressSection(state)},
+		{heading: "kế hoạch chương hiện tại", data: state.chapterPlan},
+		{heading: "đại cương chương hiện tại", data: state.currentOutline},
+		{heading: "vấn đề xem xét chờ sửa", data: state.pendingReviews},
+		{heading: "ảnh chụp nhân vật", data: state.snapshots},
+		{heading: "chương tóm tắt gần đây", data: state.recentSummaries},
+		{heading: "tiềm ẩn hoạt động", data: state.foreshadow},
+		{heading: "tóm tắt chuỗi hiện tại", data: state.currentArcSummary},
+		{heading: "tóm tắt tập hiện tại", data: state.currentVolSummary},
+		{heading: "dòng thời gian gần đây", data: state.timeline},
+		{heading: "quy tắc phong cách", data: state.styleRules},
 	}
 }
 
@@ -387,7 +387,7 @@ func appendJSONSection(parts *[]string, heading string, data any, remaining *int
 			return true
 		}
 		text = truncateJSONToTokens(b, *remaining-20)
-		*parts = append(*parts, fmt.Sprintf("## %s\n%s [đã截断]", heading, text))
+		*parts = append(*parts, fmt.Sprintf("## %s\n%s [đã cắt ngắn]", heading, text))
 		*remaining = 0
 		return true
 	}

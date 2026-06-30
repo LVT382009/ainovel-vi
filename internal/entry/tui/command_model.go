@@ -19,7 +19,7 @@ const (
 )
 
 type modelRoleOption struct {
-	Key   string
+	Key string
 	Label string
 }
 
@@ -34,14 +34,14 @@ var modelRoleOptions = []modelRoleOption{
 type thinkingOption struct{ Key, Label string }
 
 var allThinkingOptions = []thinkingOption{
-	{"", "mặc định(继承)"},
+	{"", "mặc định(kế thừa)"},
 	{"off", "đóng"},
 	{"minimal", "最小"},
 	{"low", "低"},
 	{"medium", "trong"},
 	{"high", "高"},
 	{"xhigh", "极高"},
-	{"max", "最高"},
+	{"max", "cao nhất"},
 }
 
 func thinkingOptionsFor(rt *host.Host, role string) []thinkingOption {
@@ -72,19 +72,19 @@ func thinkingIndexOf(options []thinkingOption, level string) int {
 			return i
 		}
 	}
-	return 0 // chưa知值 → 继承
+	return 0 // chưa知值 → kế thừa
 }
 
 type modelSwitchState struct {
-	focus       modelSwitchFocus
-	roleIdx     int
+	focus modelSwitchFocus
+	roleIdx int
 	providerIdx int
-	modelIdx    int
+	modelIdx int
 	thinkingIdx int
-	providers   []string
-	models      []string
-	thinking    []thinkingOption
-	message     string
+	providers []string
+	models []string
+	thinking []thinkingOption
+	message string
 }
 
 func newModelSwitchState(rt *host.Host, roleHint string) *modelSwitchState {
@@ -92,7 +92,7 @@ func newModelSwitchState(rt *host.Host, roleHint string) *modelSwitchState {
 		providers: rt.ConfiguredProviders(),
 	}
 	if len(state.providers) == 0 {
-		state.message = "hiện tại没有可用 provider"
+		state.message = "hiện tại没有khả dụng provider"
 	}
 
 	roleHint = normalizeRoleKey(roleHint)
@@ -224,7 +224,7 @@ func (s *modelSwitchState) syncThinking(rt *host.Host) {
 
 func (s *modelSwitchState) apply(rt *host.Host) error {
 	if len(s.providers) == 0 {
-		return fmt.Errorf("hiện tại没有可用 provider")
+		return fmt.Errorf("hiện tại没有khả dụng provider")
 	}
 	if len(s.models) == 0 {
 		return fmt.Errorf("provider %q 没有đãcấu hìnhmodel", s.provider())
@@ -233,7 +233,7 @@ func (s *modelSwitchState) apply(rt *host.Host) error {
 		return err
 	}
 	s.syncThinking(rt)
-	// 思考强度vớimodel正交:仅当较hiện tại值有变化时应用，避免冗余持久化/sự kiện.
+	// 思考强度vớimodel正交:仅当较hiện tại值有thay đổi时应用，避免thừabền化/sự kiện.
 	if want := s.thinkingKey(); want != strings.ToLower(strings.TrimSpace(rt.CurrentThinking(s.role()))) {
 		if err := rt.SetRoleThinking(s.role(), want); err != nil {
 			return err
@@ -284,7 +284,7 @@ func renderModelSwitchBar(width int, state *modelSwitchState) string {
 	title := lipgloss.NewStyle().
 		Foreground(colorMuted).
 		Bold(true).
-		Render("/model 切换model")
+		Render("/model chuyểnmodel")
 
 	row1 := renderModelField("nhân vật", state.roleLabel(), state.focus == modelFocusRole)
 	row2 := renderModelField("Provider", state.provider(), state.focus == modelFocusProvider)
@@ -293,7 +293,7 @@ func renderModelSwitchBar(width int, state *modelSwitchState) string {
 	hint := lipgloss.NewStyle().
 		Foreground(colorDim).
 		Italic(true).
-		Render("Tab 切字段   ←→ 切选项   Enter 应用   Esc 取消")
+		Render("Tab 切trường ←→ 切tùy chọn Enter 应用 Esc bỏ")
 	lines := []string{
 		row1,
 		row2,
@@ -344,7 +344,7 @@ func renderModelSwitchBar(width int, state *modelSwitchState) string {
 
 func renderModelField(label, value string, focused bool) string {
 	if strings.TrimSpace(value) == "" {
-		value = "chưa设置"
+		value = "chưacài đặt"
 	}
 	labelText := lipgloss.NewStyle().
 		Foreground(colorMuted).

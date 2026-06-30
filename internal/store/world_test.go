@@ -18,7 +18,7 @@ func newTestStore(t *testing.T) *Store {
 	return s
 }
 
-// TestLoadEmpty 统一xác minh所有领域空đọc行为.
+// TestLoadEmpty thống nhấtxác minh所有lĩnh vực空đọc行为.
 func TestLoadEmpty(t *testing.T) {
 	s := newTestStore(t)
 
@@ -86,9 +86,9 @@ func TestTimeline_LoadRecent(t *testing.T) {
 	for _, tt := range []struct {
 		current, window, want int
 	}{
-		{7, 10, 4}, // 全部
-		{7, 3, 2},  // ch5,ch7
-		{5, 2, 3},  // ch3,ch5,ch7
+		{7, 10, 4}, // toàn bộ
+		{7, 3, 2}, // ch5,ch7
+		{5, 2, 3}, // ch3,ch5,ch7
 	} {
 		got, _ := s.World.LoadRecentTimeline(tt.current, tt.window)
 		if len(got) != tt.want {
@@ -159,7 +159,7 @@ func TestRelationships_PairKeySymmetry(t *testing.T) {
 	_ = s.World.SaveRelationships([]domain.RelationshipEntry{
 		{CharacterA: "张三", CharacterB: "李四", Relation: "师徒", Chapter: 1},
 	})
-	// B-A 顺序cập nhật，应khớp同一条
+	// B-A thứ tựcập nhật，应khớp同一条
 	_ = s.World.UpdateRelationships([]domain.RelationshipEntry{
 		{CharacterA: "李四", CharacterB: "张三", Relation: "反目", Chapter: 3},
 	})
@@ -199,9 +199,9 @@ func TestStyleRules_SaveAndLoad(t *testing.T) {
 	s := newTestStore(t)
 	rules := domain.WritingStyleRules{
 		Volume: 1, Arc: 2,
-		Prose:    []string{"短句为主"},
+		Prose: []string{"短句为主"},
 		Dialogue: []domain.CharacterVoice{{Name: "张三", Rules: []string{"粗犷"}}},
-		Taboos:   []string{"không用网络用语"},
+		Taboos: []string{"không用mạng用语"},
 	}
 	_ = s.World.SaveStyleRules(rules)
 
@@ -260,7 +260,7 @@ func TestReview_LoadLastReview(t *testing.T) {
 func TestWorldRules_SaveAndLoad(t *testing.T) {
 	s := newTestStore(t)
 	rules := []domain.WorldRule{
-		{Category: "magic", Rule: "法术消耗精神力", Boundary: "精神力耗尽会昏迷"},
+		{Category: "magic", Rule: "法术tiêu thụ精神力", Boundary: "精神力耗尽会昏迷"},
 		{Category: "society", Rule: "贵族拥有裁判权", Boundary: "không得越权"},
 	}
 	_ = s.World.SaveWorldRules(rules)
@@ -273,27 +273,27 @@ func TestWorldRules_SaveAndLoad(t *testing.T) {
 	}
 
 	loaded, _ := s.World.LoadWorldRules()
-	if len(loaded) != 2 || loaded[0].Rule != "法术消耗精神力" {
+	if len(loaded) != 2 || loaded[0].Rule != "法术tiêu thụ精神力" {
 		t.Errorf("roundtrip: %+v", loaded)
 	}
 }
 
 func TestRenderWorldRules(t *testing.T) {
 	md := renderWorldRules([]domain.WorldRule{
-		{Category: "magic", Rule: "法术消耗精神力", Boundary: "精神力耗尽会昏迷"},
+		{Category: "magic", Rule: "法术tiêu thụ精神力", Boundary: "精神力耗尽会昏迷"},
 		{Category: "society", Rule: "贵族有裁判权"},
 		{Category: "magic", Rule: "禁咒需三人", Boundary: "单人施放会死"},
 	})
 
-	// magic 分组应在 society 之trước
+	// magic nhóm应在 society 之trước
 	if strings.Index(md, "## magic") >= strings.Index(md, "## society") {
 		t.Error("magic should appear before society")
 	}
-	if !strings.Contains(md, "边界:精神力耗尽会昏迷") {
+	if !strings.Contains(md, "biên giới:精神力耗尽会昏迷") {
 		t.Error("missing boundary")
 	}
-	// không có boundary không应xuất空边界行
-	if strings.Contains(md, "边界:\n") {
+	// không có boundary không应xuất空biên giới行
+	if strings.Contains(md, "biên giới:\n") {
 		t.Error("empty boundary rendered")
 	}
 }

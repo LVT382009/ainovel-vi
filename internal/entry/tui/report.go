@@ -13,14 +13,14 @@ import (
 )
 
 type reportState struct {
-	reqID      int
-	report     *diag.Report
-	exportPath string // 脱敏诊断tệpđường dẫn，渲染在报告顶部供贴 issue
-	loading    bool
-	renderW    int
-	startedAt  time.Time
+	reqID int
+	report *diag.Report
+	exportPath string // giảm nhạy诊断tệpđường dẫn，渲染在báo cáo顶部供贴 issue
+	loading bool
+	renderW int
+	startedAt time.Time
 	finishedAt time.Time
-	viewport   viewport.Model
+	viewport viewport.Model
 }
 
 func newReportState(width, height int, reqID int, startedAt time.Time) *reportState {
@@ -28,10 +28,10 @@ func newReportState(width, height int, reqID int, startedAt time.Time) *reportSt
 	contentW := paddedModalContentWidth(boxW)
 	vp := viewport.New(contentW, boxH-4) // border 2 + padding 2
 	state := &reportState{
-		reqID:     reqID,
-		loading:   true,
+		reqID: reqID,
+		loading: true,
 		startedAt: startedAt,
-		viewport:  vp,
+		viewport: vp,
 	}
 	state.setContent(contentW)
 	return state
@@ -53,7 +53,7 @@ func (s *reportState) setContent(contentW int) {
 	case s.report != nil:
 		s.viewport.SetContent(renderReportText(*s.report, contentW, s.exportPath, s.startedAt, s.finishedAt))
 	default:
-		s.viewport.SetContent("诊断报告không可用")
+		s.viewport.SetContent("诊断báo cáokhôngkhả dụng")
 	}
 }
 
@@ -81,10 +81,10 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 	dimStyle := lipgloss.NewStyle().Foreground(colorDim)
 	mutedStyle := lipgloss.NewStyle().Foreground(colorMuted)
 
-	// 脱敏诊断đã导出 → 引导用户贴 issue
+	// giảm nhạy诊断đãxuất → 引导用户贴 issue
 	if exportPath != "" {
 		exportStyle := lipgloss.NewStyle().Foreground(colorAccent2)
-		b.WriteString(exportStyle.Render("đã导出脱敏诊断（可贴到 GitHub issue）"))
+		b.WriteString(exportStyle.Render("đãxuấtgiảm nhạy诊断(可贴到 GitHub issue)"))
 		b.WriteString("\n")
 		b.WriteString(dimStyle.Render(wrapText(exportPath, width)))
 		b.WriteString("\n\n")
@@ -95,7 +95,7 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 	b.WriteString(dimStyle.Render("bắt đầu "))
 	b.WriteString(formatReportTime(startedAt))
 	if !finishedAt.IsZero() {
-		b.WriteString(dimStyle.Render("  hoàn thành "))
+		b.WriteString(dimStyle.Render(" hoàn thành "))
 		b.WriteString(formatReportTime(finishedAt))
 	}
 	b.WriteString("\n\n")
@@ -103,12 +103,12 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 	// 第一行:chương + 字数
 	b.WriteString(mutedStyle.Render("chương "))
 	b.WriteString(fmt.Sprintf("%d/%d", st.CompletedChapters, st.TotalChapters))
-	b.WriteString(mutedStyle.Render("  字数 "))
+	b.WriteString(mutedStyle.Render(" 字数 "))
 	b.WriteString(fmt.Sprintf("%d", st.TotalWords))
 	if st.AvgWordsPerCh > 0 {
 		b.WriteString(dimStyle.Render(fmt.Sprintf(" (%d/ch)", st.AvgWordsPerCh)))
 	}
-	b.WriteString(mutedStyle.Render("  阶段 "))
+	b.WriteString(mutedStyle.Render(" phễu "))
 	b.WriteString(st.Phase)
 	if st.Flow != "" && st.Flow != "writing" {
 		b.WriteString(mutedStyle.Render("/"))
@@ -116,15 +116,15 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 	}
 	b.WriteString("\n")
 
-	// 第二行:评审 + 改写 + 均分
+	// 第二行:评审 + viết lại + 均分
 	b.WriteString(mutedStyle.Render("评审 "))
 	b.WriteString(fmt.Sprintf("%d次", st.ReviewCount))
 	if st.RewriteCount > 0 {
-		b.WriteString(mutedStyle.Render("  改写 "))
+		b.WriteString(mutedStyle.Render(" viết lại "))
 		b.WriteString(fmt.Sprintf("%d次", st.RewriteCount))
 	}
 	if st.AvgReviewScore > 0 {
-		b.WriteString(mutedStyle.Render("  均分 "))
+		b.WriteString(mutedStyle.Render(" 均分 "))
 		b.WriteString(fmt.Sprintf("%.1f", st.AvgReviewScore))
 	}
 	b.WriteString("\n")
@@ -144,17 +144,17 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 		b.WriteString("\n")
 	}
 
-	// 发现
+	// khám phá
 	b.WriteString("\n")
 	findings := report.Findings
 	if len(findings) == 0 {
-		b.WriteString(lipgloss.NewStyle().Foreground(colorSuccess).Render("chưa发现问题"))
+		b.WriteString(lipgloss.NewStyle().Foreground(colorSuccess).Render("chưakhám phá问题"))
 		b.WriteString("\n")
 		return b.String()
 	}
 
 	criticals, warnings, infos := countSeverities(findings)
-	b.WriteString(titleStyle.Render("发现"))
+	b.WriteString(titleStyle.Render("khám phá"))
 	b.WriteString(" ")
 	b.WriteString(dimStyle.Render(formatSeverityCounts(criticals, warnings, infos)))
 	b.WriteString("\n")
@@ -178,7 +178,7 @@ func renderReportText(report diag.Report, width int, exportPath string, startedA
 			b.WriteString(a.Summary)
 			b.WriteString("\n")
 			if a.Message != "" {
-				b.WriteString("  ")
+				b.WriteString(" ")
 				b.WriteString(mutedStyle.Render(wrapText(a.Message, width-4)))
 				b.WriteString("\n")
 			}
@@ -194,13 +194,13 @@ func renderReportLoadingText(width int, startedAt time.Time) string {
 	hintStyle := lipgloss.NewStyle().Foreground(colorDim)
 
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("正在生成诊断报告"))
+	b.WriteString(titleStyle.Render("正在tạo诊断báo cáo"))
 	b.WriteString("\n\n")
 	b.WriteString(hintStyle.Render("bắt đầu时间 " + formatReportTime(startedAt)))
 	b.WriteString("\n\n")
-	b.WriteString(bodyStyle.Render(wrapText("正在đọchiện tại小说 output 产物并分析流程,质量,规划和上下文问题.项目较大时可能cần几秒.", width)))
+	b.WriteString(bodyStyle.Render(wrapText("正在đọchiện tạitiểu thuyết output 产物并phân tíchquy trình,chất lượng,规划和ngữ cảnh问题.dự án较大时可能cần几秒.", width)))
 	b.WriteString("\n\n")
-	b.WriteString(hintStyle.Render("Esc 可先đóng面板，sau台分析hoàn thànhsau下次mở会重新生成."))
+	b.WriteString(hintStyle.Render("Esc 可先đóng面板，sau台phân tíchhoàn thànhsau下次mở会重新tạo."))
 	return b.String()
 }
 
@@ -252,12 +252,12 @@ func renderFinding(b *strings.Builder, f diag.Finding, width int) {
 	b.WriteString("\n")
 
 	if f.Evidence != "" {
-		b.WriteString("  ")
+		b.WriteString(" ")
 		b.WriteString(evidenceStyle.Render(wrapText(f.Evidence, width-4)))
 		b.WriteString("\n")
 	}
 	if f.Suggestion != "" {
-		b.WriteString("  ")
+		b.WriteString(" ")
 		b.WriteString(suggestionStyle.Render("-> " + wrapText(f.Suggestion, width-7)))
 		b.WriteString("\n")
 	}
@@ -294,7 +294,7 @@ func formatSeverityCounts(c, w, i int) string {
 	return "(" + strings.Join(parts, " / ") + ")"
 }
 
-// wrapText 对长văn bản做简单换行.
+// wrapText 对长văn bản做đơn giảnxuống dòng.
 func wrapText(s string, maxWidth int) string {
 	if maxWidth <= 0 || lipgloss.Width(s) <= maxWidth {
 		return s
@@ -305,7 +305,7 @@ func wrapText(s string, maxWidth int) string {
 		w := lipgloss.Width(string(r))
 		if lineW+w > maxWidth && lineW > 0 {
 			b.WriteRune('\n')
-			b.WriteString("  ") // indent continuation
+			b.WriteString(" ") // indent continuation
 			lineW = 2
 		}
 		b.WriteRune(r)
@@ -323,7 +323,7 @@ func renderReportModal(width, height int, state *reportState) string {
 
 	contentW := paddedModalContentWidth(boxW)
 
-	// 如果 viewport 尺寸变化了，cập nhật
+	// 如果 viewport kích thướcthay đổi了，cập nhật
 	if state.viewport.Width != contentW {
 		state.viewport.Width = contentW
 		state.viewport.Height = boxH - 4
@@ -338,8 +338,8 @@ func renderReportModal(width, height int, state *reportState) string {
 	modal := renderPaddedModalFrame(
 		boxW,
 		boxH,
-		"诊断报告",
-		"  ↑↓ 滚动 · Esc đóng",
+		"诊断báo cáo",
+		" ↑↓ cuộn · Esc đóng",
 		strings.Split(state.viewport.View(), "\n"),
 	)
 	return lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, modal)

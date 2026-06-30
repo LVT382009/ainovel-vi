@@ -61,7 +61,7 @@ func TestCheckpointStore_Idempotent(t *testing.T) {
 		t.Fatalf("cache should hold 1 entry, got %d", len(all))
 	}
 
-	// 磁盘上也应只有一行
+	// đĩa上也应只有一行
 	data, _ := os.ReadFile(filepath.Join(dir, checkpointsFile))
 	if got := countLines(data); got != 1 {
 		t.Fatalf("disk should have 1 line, got %d", got)
@@ -97,7 +97,7 @@ func TestCheckpointStore_Reset(t *testing.T) {
 		t.Fatalf("file should be removed, err=%v", err)
 	}
 
-	// Reset sau seq 重置:下次追加từ 1 bắt đầu
+	// Reset sau seq đặt lại:下次thêm vàotừ 1 bắt đầu
 	cp, _ := cs.Append(domain.ChapterScope(1), "plan", "p", "sha256:1")
 	if cp.Seq != 1 {
 		t.Fatalf("seq after reset should restart at 1, got %d", cp.Seq)
@@ -112,7 +112,7 @@ func TestCheckpointStore_RestoreFromDisk(t *testing.T) {
 	cs1.Append(domain.ChapterScope(1), "draft", "d", "sha256:2")
 	cs1.Append(domain.ChapterScope(2), "plan", "p2", "sha256:3")
 
-	// 模拟重启:新实例từ同一thư mụctải
+	// giả lập重启:新thể hiệntừ同一thư mụctải
 	io2 := newIO(dir)
 	cs2 := NewCheckpointStore(io2)
 
@@ -190,7 +190,7 @@ func TestCheckpointStore_SeqNotConsumedOnWriteFailure(t *testing.T) {
 		t.Fatalf("seed append: %v", err)
 	}
 
-	// 把 jsonl tệp本身改为只读，使下一次 OpenFile ghi失败
+	// 把 jsonl tệp本身改为只读，使下一次 OpenFile ghithất bại
 	jsonlPath := filepath.Join(dir, checkpointsFile)
 	if err := os.Chmod(jsonlPath, 0o444); err != nil {
 		t.Skipf("chmod readonly not supported: %v", err)

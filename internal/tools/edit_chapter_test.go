@@ -12,7 +12,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// TestEditChapterAppliesEdit 正常đường dẫn:drafts đã有内容，唯一khớp替换成功.
+// TestEditChapterAppliesEdit 正常đường dẫn:drafts đã有内容，唯一khớpthay thếthành công.
 func TestEditChapterAppliesEdit(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -28,7 +28,7 @@ func TestEditChapterAppliesEdit(t *testing.T) {
 
 	tool := NewEditChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":    2,
+		"chapter": 2,
 		"old_string": "指节发白",
 		"new_string": "指节泛起青白",
 	})
@@ -48,7 +48,7 @@ func TestEditChapterAppliesEdit(t *testing.T) {
 	}
 }
 
-// TestEditChapterSeedsFromFinalChapter drafts không存在但 chapters 有 → 自动từ chapters 播种.
+// TestEditChapterSeedsFromFinalChapter drafts không存在但 chapters 有 → tự độngtừ chapters 播种.
 func TestEditChapterSeedsFromFinalChapter(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -59,7 +59,7 @@ func TestEditChapterSeedsFromFinalChapter(t *testing.T) {
 		t.Fatalf("InitProgress: %v", err)
 	}
 
-	// 模拟第 3 章đãnộp且进入打磨hàng đợi
+	// giả lập第 3 章đãnộp且vào打磨hàng đợi
 	original := "风từ窗缝里钻进来，带着潮湿泥土气味."
 	if err := s.Drafts.SaveFinalChapter(3, original); err != nil {
 		t.Fatalf("SaveFinalChapter: %v", err)
@@ -67,7 +67,7 @@ func TestEditChapterSeedsFromFinalChapter(t *testing.T) {
 	if err := s.Progress.MarkChapterComplete(3, len([]rune(original)), "mystery", "quest"); err != nil {
 		t.Fatalf("MarkChapterComplete: %v", err)
 	}
-	if err := s.Progress.SetPendingRewrites([]int{3}, "测试打磨"); err != nil {
+	if err := s.Progress.SetPendingRewrites([]int{3}, "kiểm thử打磨"); err != nil {
 		t.Fatalf("SetPendingRewrites: %v", err)
 	}
 	if err := s.Progress.SetFlow(domain.FlowPolishing); err != nil {
@@ -76,7 +76,7 @@ func TestEditChapterSeedsFromFinalChapter(t *testing.T) {
 
 	tool := NewEditChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":    3,
+		"chapter": 3,
 		"old_string": "潮湿泥土气味",
 		"new_string": "泥土和铁锈混杂气味",
 	})
@@ -93,7 +93,7 @@ func TestEditChapterSeedsFromFinalChapter(t *testing.T) {
 		t.Fatalf("expected draft seeded + edited, got %q", draft)
 	}
 
-	// chapters 保持原样（edit_chapter không碰终稿）
+	// chapters 保持原样(edit_chapter không碰bản cuối)
 	final, err := s.Drafts.LoadChapterText(3)
 	if err != nil {
 		t.Fatalf("LoadChapterText: %v", err)
@@ -103,7 +103,7 @@ func TestEditChapterSeedsFromFinalChapter(t *testing.T) {
 	}
 }
 
-// TestEditChapterRejectsCompletedWithoutQueue đãhoàn thành且không在重写hàng đợitrong → 拒绝.
+// TestEditChapterRejectsCompletedWithoutQueue đãhoàn thành且không在重写hàng đợitrong → từ chối.
 func TestEditChapterRejectsCompletedWithoutQueue(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -113,7 +113,7 @@ func TestEditChapterRejectsCompletedWithoutQueue(t *testing.T) {
 	if err := s.Progress.Init("test", 10); err != nil {
 		t.Fatalf("InitProgress: %v", err)
 	}
-	original := "第二章原始正文."
+	original := "第二章gốcnội dung chính."
 	if err := s.Drafts.SaveDraft(2, original); err != nil {
 		t.Fatalf("SaveDraft: %v", err)
 	}
@@ -126,8 +126,8 @@ func TestEditChapterRejectsCompletedWithoutQueue(t *testing.T) {
 
 	tool := NewEditChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":    2,
-		"old_string": "原始正文",
+		"chapter": 2,
+		"old_string": "gốcnội dung chính",
 		"new_string": "篡改内容",
 	})
 	_, err := tool.Execute(context.Background(), args)
@@ -155,7 +155,7 @@ func TestEditChapterRejectsAmbiguousMatch(t *testing.T) {
 
 	tool := NewEditChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":    2,
+		"chapter": 2,
 		"old_string": "笑了",
 		"new_string": "沉默了",
 	})
@@ -164,7 +164,7 @@ func TestEditChapterRejectsAmbiguousMatch(t *testing.T) {
 	}
 }
 
-// TestEditChapterReplaceAll replace_all=true 时所有khớp均được替换.
+// TestEditChapterReplaceAll replace_all=true 时所有khớp均đượcthay thế.
 func TestEditChapterReplaceAll(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -180,9 +180,9 @@ func TestEditChapterReplaceAll(t *testing.T) {
 
 	tool := NewEditChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":     2,
-		"old_string":  "笑了",
-		"new_string":  "沉默了",
+		"chapter": 2,
+		"old_string": "笑了",
+		"new_string": "沉默了",
 		"replace_all": true,
 	})
 	if _, err := tool.Execute(context.Background(), args); err != nil {
@@ -198,7 +198,7 @@ func TestEditChapterReplaceAll(t *testing.T) {
 	}
 }
 
-// TestEditChapterRejectsEmptyOldString 空 old_string → tham số非法.
+// TestEditChapterRejectsEmptyOldString 空 old_string → tham sốbất hợp pháp.
 func TestEditChapterRejectsEmptyOldString(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -211,7 +211,7 @@ func TestEditChapterRejectsEmptyOldString(t *testing.T) {
 
 	tool := NewEditChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":    2,
+		"chapter": 2,
 		"old_string": "",
 		"new_string": "xxx",
 	})
@@ -237,9 +237,9 @@ func TestEditChapterRejectsNoDraftNoFinal(t *testing.T) {
 
 	tool := NewEditChapterTool(s)
 	args, _ := json.Marshal(map[string]any{
-		"chapter":    5,
+		"chapter": 5,
 		"old_string": "任何",
-		"new_string": "替换",
+		"new_string": "thay thế",
 	})
 	_, err := tool.Execute(context.Background(), args)
 	if err == nil {
@@ -250,8 +250,8 @@ func TestEditChapterRejectsNoDraftNoFinal(t *testing.T) {
 	}
 }
 
-// TestEditChapterWorksWithCommitValidation 整条链路:edit_chapter → commit_chapter 成功 drain hàng đợi.
-// xác minh新công cụvới commit_chapter  drafts≠chapters 硬校验配合良好.
+// TestEditChapterWorksWithCommitValidation 整条链路:edit_chapter → commit_chapter thành công drain hàng đợi.
+// xác minh新công cụvới commit_chapter drafts≠chapters 硬kiểm chứngphối hợptốt.
 func TestEditChapterWorksWithCommitValidation(t *testing.T) {
 	dir := t.TempDir()
 	s := store.NewStore(dir)
@@ -281,7 +281,7 @@ func TestEditChapterWorksWithCommitValidation(t *testing.T) {
 
 	editTool := NewEditChapterTool(s)
 	editArgs, _ := json.Marshal(map[string]any{
-		"chapter":    2,
+		"chapter": 2,
 		"old_string": "潮湿泥土气味",
 		"new_string": "泥土和铁锈混杂气味",
 	})
@@ -291,8 +291,8 @@ func TestEditChapterWorksWithCommitValidation(t *testing.T) {
 
 	commitTool := NewCommitChapterTool(s)
 	commitArgs, _ := json.Marshal(map[string]any{
-		"chapter":    2,
-		"summary":    "打磨sautóm tắt",
+		"chapter": 2,
+		"summary": "打磨sautóm tắt",
 		"characters": []string{"主角"},
 		"key_events": []string{"hoàn thành打磨"},
 	})

@@ -32,8 +32,8 @@ func TestSaveDirectiveAddAndRemove(t *testing.T) {
 	}
 	tool := NewSaveDirectiveTool(s)
 
-	// add:kết quả含带序号全量列表
-	payload := execDirective(t, tool, map[string]any{"action": "add", "text": "hội thoại占比提高"})
+	// add:kết quả含带序号toàn bộ列表
+	payload := execDirective(t, tool, map[string]any{"action": "add", "text": "hội thoạichiếm提高"})
 	execDirective(t, tool, map[string]any{"action": "add", "text": "标题只用trong文"})
 
 	directives, ok := payload["directives"].([]any)
@@ -41,10 +41,10 @@ func TestSaveDirectiveAddAndRemove(t *testing.T) {
 		t.Fatalf("unexpected directives after first add: %v", payload["directives"])
 	}
 	first, _ := directives[0].(map[string]any)
-	if first["text"] != "hội thoại占比提高" || first["index"] != float64(1) {
+	if first["text"] != "hội thoạichiếm提高" || first["index"] != float64(1) {
 		t.Errorf("unexpected first entry: %v", first)
 	}
-	// 进度快照由công cụtừ Progress đọc，không依赖 LLM 传参:
+	// tiến độảnh chụp nhanh由công cụtừ Progress đọc，khôngphụ thuộc LLM 传参:
 	// Progress.Init("test", 10) sau NextChapter=1,TotalChapters=10
 	if first["at_chapter"] != float64(1) || first["at_total_chapters"] != float64(10) {
 		t.Errorf("entry should carry progress snapshot, got %v", first)
@@ -67,10 +67,10 @@ func TestSaveDirectiveRejectsBadArgs(t *testing.T) {
 	tool := NewSaveDirectiveTool(s)
 
 	cases := []map[string]any{
-		{"action": "add"},                // 缺 text
-		{"action": "add", "text": "  "},  // 空白 text
-		{"action": "remove"},             // 缺 index
-		{"action": "remove", "index": 9}, // 越界
+		{"action": "add"}, // 缺 text
+		{"action": "add", "text": " "}, // 空白 text
+		{"action": "remove"}, // 缺 index
+		{"action": "remove", "index": 9}, // vượt biên
 		{"action": "merge", "text": "x"}, // chưa知 action
 	}
 	for _, args := range cases {

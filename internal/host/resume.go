@@ -9,15 +9,15 @@ import (
 	storepkg "github.com/voocel/ainovel-cli/internal/store"
 )
 
-// buildResumePrompt 基于事实生成 Resume 用简短 prompt với UI 标签.
+// buildResumePrompt dựa trên sự thật tạo Resume dùng prompt ngắn với UI label.
 //
-// 重构说明（2026-04-20）:所有"具体下一步nên做什么"决策đã下沉到 Host Flow Router.
-// 本hàmkhông再替 Coordinator 规划动作，只做三件事:
-//  1. 判断是否cầnkhôi phục（Phase=Complete 或không có Progress → trả về空 label 表示新建）
-//  2. 生成适合在 UI 展示 label（"khôi phục:弧末评审待xử lý（V2 A3）" 之类）
-//  3. 把用户停机期间留下 PendingSteer 显式传给 Coordinator
+// Ghi chú tái cấu trúc (2026-04-20): tất cả quyết định "bước tiếp theo nên làm gì cụ thể" đã chuyển xuống Host Flow Router.
+// Hàm này không thay Coordinator lập kế hoạch hành động, chỉ làm ba việc:
+// 1. Xác định có cần khôi phục hay không (Phase=Complete hoặc không có Progress → trả về label rỗng nghĩa là tạo mới)
+// 2. Tạo label phù hợp hiển thị trên UI ("khôi phục: đánh giá cuối chuỗi đang chờ xử lý (V2 A3)" v.v.)
+// 3. Truyền PendingSteer do người dùng để lại trong thời gian dừng cho Coordinator
 //
-// trả về (prompt, label, error).label 为空表示không có可khôi phụctrạng thái（应走新建）.
+// trả về (prompt, label, error). label rỗng nghĩa là không có trạng thái khôi phục (nên tạo mới).
 func buildResumePrompt(store *storepkg.Store) (string, string, error) {
 	progress, err := store.Progress.Load()
 	if err != nil && !os.IsNotExist(err) {
@@ -32,36 +32,36 @@ func buildResumePrompt(store *storepkg.Store) (string, string, error) {
 	var b strings.Builder
 	title := progress.NovelName
 	if title == "" {
-		title = "hiện tại小说"
+		title = "tiểu thuyết hiện tại"
 	}
-	b.WriteString(fmt.Sprintf("[khôi phục] 本书「%s」", title))
+	b.WriteString(fmt.Sprintf("[khôi phục] tiểu thuyết「%s」", title))
 	if n := len(progress.CompletedChapters); n > 0 {
-		b.WriteString(fmt.Sprintf("đãhoàn thành %d 章", n))
+		b.WriteString(fmt.Sprintf(" đã hoàn thành %d chương", n))
 		if progress.TotalChapters > 0 {
-			b.WriteString(fmt.Sprintf("（共 %d 章）", progress.TotalChapters))
+			b.WriteString(fmt.Sprintf("(共 %d 章)", progress.TotalChapters))
 		}
 		b.WriteString(fmt.Sprintf("，共 %d 字", progress.TotalWordCount))
 	}
 	b.WriteString(".\n")
-	b.WriteString("Host sẽ根据hiện tại事实下达下一步 `[Host 下达指令]` 消息.收到sau立即thực thi，không要先调 novel_context 推理.\n")
+	b.WriteString("Host sẽ根据hiện tại事实下达下一步 `[Host 下达指令]` 消息.收到sau立即thực thi，không要先调 novel_context suy luận.\n")
 
 	if meta, _ := store.RunMeta.Load(); meta != nil && meta.PendingSteer != "" {
-		b.WriteString("\n用户在停机期间留下了一条干预意见:\n「")
+		b.WriteString("\n用户在停机期间留下了一条干预ý kiến:\n「")
 		b.WriteString(meta.PendingSteer)
-		b.WriteString("」\n请先按 coordinator.md 用户干预规则评估xử lý.")
+		b.WriteString("」\n请先按 coordinator.md 用户干预quy tắcđánh giáxử lý.")
 	}
 
 	return b.String(), label, nil
 }
 
-// describeResume 生成人类可读khôi phục标签;không影响 Coordinator 行为.
-// 所有thực thi路由由 Flow Router 按事实推导;这里仅面向 UI  "khôi phục:xxx".
+// describeResume tạo人类可读khôi phụcnhãn;khôngtác động Coordinator 行为.
+// 所有thực thiđịnh tuyến由 Flow Router 按事实推导;这里仅面向 UI "khôi phục:xxx".
 func describeResume(store *storepkg.Store, progress *domain.Progress) string {
 	switch progress.Phase {
 	case domain.PhasePremise, domain.PhaseOutline:
-		return fmt.Sprintf("khôi phục:规划阶段（%s）", progress.Phase)
+		return fmt.Sprintf("khôi phục:规划phễu(%s)", progress.Phase)
 	case domain.PhaseWriting:
-		// ưu tiênvới Router 决策ưu tiên对齐，让 label với即sẽ派发指令一致.
+		// ưu tiênvới Router quyết địnhưu tiêncăn，让 label với即sẽ派发指令nhất quán.
 		if pending, _ := store.Signals.LoadPendingCommit(); pending != nil {
 			return fmt.Sprintf("khôi phục:第 %d 章nộptrong断", pending.Chapter)
 		}
@@ -81,13 +81,13 @@ func describeResume(store *storepkg.Store, progress *domain.Progress) string {
 		if label := describeArcEndLabel(store, progress); label != "" {
 			return label
 		}
-		return fmt.Sprintf("khôi phục:từ第 %d 章继续", progress.NextChapter())
+		return fmt.Sprintf("khôi phục:từ第 %d 章tiếp", progress.NextChapter())
 	}
 	return "khôi phục"
 }
 
-// describeArcEndLabel 为弧末/卷末多种trong间trạng thái生成贴合 UI 标签.
-// với flow.Route 弧末分支保持同序，保证 label với Router 首条指令对齐.
+// describeArcEndLabel 为chuỗi末/tập末多种trong间trạng tháitạo贴合 UI nhãn.
+// với flow.Route chuỗi末分支保持同序，bảo đảm label với Router 首条指令căn.
 func describeArcEndLabel(store *storepkg.Store, progress *domain.Progress) string {
 	if !progress.Layered || len(progress.CompletedChapters) == 0 {
 		return ""
@@ -100,15 +100,15 @@ func describeArcEndLabel(store *storepkg.Store, progress *domain.Progress) strin
 	vol, arc := boundary.Volume, boundary.Arc
 	switch {
 	case !store.World.HasArcReview(lastCh):
-		return fmt.Sprintf("khôi phục:弧末评审待xử lý（V%d A%d）", vol, arc)
+		return fmt.Sprintf("khôi phục:chuỗi末评审待xử lý(V%d A%d)", vol, arc)
 	case !store.Summaries.HasArcSummary(vol, arc):
-		return fmt.Sprintf("khôi phục:弧tóm tắt待生成（V%d A%d）", vol, arc)
+		return fmt.Sprintf("khôi phục:chuỗitóm tắt待tạo(V%d A%d)", vol, arc)
 	case boundary.IsVolumeEnd && !store.Summaries.HasVolumeSummary(vol):
-		return fmt.Sprintf("khôi phục:卷tóm tắt待生成（V%d）", vol)
+		return fmt.Sprintf("khôi phục:tậptóm tắt待tạo(V%d)", vol)
 	case boundary.NeedsExpansion && boundary.NextArc > 0:
-		return fmt.Sprintf("khôi phục:待展开下一弧（V%d A%d）", boundary.NextVolume, boundary.NextArc)
+		return fmt.Sprintf("khôi phục:待mở下一chuỗi(V%d A%d)", boundary.NextVolume, boundary.NextArc)
 	case boundary.NeedsNewVolume:
-		return fmt.Sprintf("khôi phục:待决策下一卷（V%d 末）", vol)
+		return fmt.Sprintf("khôi phục:待quyết định下一tập(V%d 末)", vol)
 	}
 	return ""
 }

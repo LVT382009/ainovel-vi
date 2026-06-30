@@ -17,7 +17,7 @@ func TestComputeBelowMinChapters(t *testing.T) {
 }
 
 func TestComputePatterns(t *testing.T) {
-	body := "他không是愤怒，而是恐惧.沉默了几息.像一盏灯.\n正文.\n"
+	body := "他không是愤怒，而是恐惧.沉默了几息.像一盏灯.\nnội dung chính.\n"
 	chapters := make([]string, 6)
 	for i := range chapters {
 		chapters[i] = chapterWith(body)
@@ -27,9 +27,9 @@ func TestComputePatterns(t *testing.T) {
 		t.Fatal("expected stats")
 	}
 	want := map[string]int{
-		"矫正句『không是…(而)是…』":          6,
-		"计时量词『X息/X瞬』":            6,
-		"明喻『像一/仿佛/如同/宛如』":        6,
+		"矫正句『không是…(而)是…』": 6,
+		"计时量词『X息/X瞬』": 6,
+		"明喻『像一/仿佛/如同/宛如』": 6,
 		"沉默节拍『沉默了/没有说话/没有回头』": 6,
 	}
 	for _, p := range s.Patterns {
@@ -77,7 +77,7 @@ func TestComputeRepeatedSentences(t *testing.T) {
 	motto := "此生chưa能远行，望你替我看看远方山海."
 	chapters := make([]string, 6)
 	for i := range chapters {
-		body := "平常正文，没有什么lặp lại.\n"
+		body := "平常nội dung chính，没有什么lặp lại.\n"
 		if i%2 == 0 {
 			body += motto + "\n"
 		}
@@ -100,8 +100,8 @@ func TestComputeRepeatedSentences(t *testing.T) {
 }
 
 func TestComputeEndingAndOpening(t *testing.T) {
-	short := chapterWith("一整夜没有睡.\n正文很长很长很长.\n他走了.")
-	long := chapterWith("白天事.\n正文.\n这是一个非常非常非常长结尾句子，远远超过三十个字符阈值长度，用来测试trong位数.")
+	short := chapterWith("一整夜没有睡.\nnội dung chính很长很长很长.\n他走了.")
+	long := chapterWith("白天事.\nnội dung chính.\n这是一个非常非常非常长结尾句子，远远超过三十个ký tựngưỡngđộ dài，用来kiểm thửtrong位数.")
 	chapters := []string{short, short, short, long, long}
 	s := Compute(Input{Chapters: chapters})
 	if s == nil {
@@ -118,14 +118,14 @@ func TestComputeEndingAndOpening(t *testing.T) {
 func TestComputeTitleFormats(t *testing.T) {
 	chapters := make([]string, 5)
 	for i := range chapters {
-		chapters[i] = chapterWith("正文.")
+		chapters[i] = chapterWith("nội dung chính.")
 	}
-	// 混用 → 上报
+	// hỗn dụng → 上报
 	s := Compute(Input{Chapters: chapters, Titles: []string{"第一章 风起", "云涌", "第3章 雷动"}})
 	if s.TitleFormats == nil || s.TitleFormats.WithPrefix != 2 || s.TitleFormats.WithoutPrefix != 1 {
 		t.Errorf("title formats: %+v", s.TitleFormats)
 	}
-	// 统一 → không上报
+	// thống nhất → không上报
 	s = Compute(Input{Chapters: chapters, Titles: []string{"风起", "云涌"}})
 	if s.TitleFormats != nil {
 		t.Errorf("uniform titles should not report: %+v", s.TitleFormats)

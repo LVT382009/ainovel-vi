@@ -13,12 +13,12 @@ import (
 	"github.com/voocel/agentcore"
 )
 
-// SessionStore 追加式ghi chép LLM hội thoại历史到 JSONL tệp.
-// 大体积内容（小说正文,完整上下文）用 [session_compact: ...] 占位标记替代.
+// SessionStore thêm vào式ghi chép LLM hội thoạilịch sử到 JSONL tệp.
+// 大体积内容(tiểu thuyếtnội dung chính,đầy đủngữ cảnh)用 [session_compact: ...] 占位đánh dấu替代.
 type SessionStore struct {
-	io      *IO
-	mu      sync.Mutex
-	seq     map[string]int    // agent 运行序号（không có法提取chương号时用）
+	io *IO
+	mu sync.Mutex
+	seq map[string]int // agent đang chạy序号(không có法trích xuấtchương号时用)
 	taskKey map[string]string // "agentName|task" → suffix，同一 run 复用同一tệp
 }
 
@@ -27,12 +27,12 @@ func NewSessionStore(io *IO) *SessionStore {
 }
 
 // ModelLookup 在 logger ghi时按 agent 名查"当时生效" provider/model.
-// 用 func kiểu而không是 interface，方便调用方用闭包注入归一规则（如 architect_short → architect）.
-// trả về空字符串表示chưa知，调用方仍照常ghi但không带 _meta，replay 时退回 ModelSet fallback.
+// 用 func kiểu而không是 interface，方便调用方用闭包注入归一quy tắc(如 architect_short → architect).
+// trả về空chuỗi ký tự表示chưa知，调用方仍照常ghi但không带 _meta，replay 时trả lại ModelSet fallback.
 type ModelLookup func(agentName string) (provider, model string)
 
-// CoordinatorLogger trả về coordinator  OnMessage 回调.
-// lookup 可为 nil，此时ghikhông带 _meta（兼容 cocreate 等không cónhân vậtcảnh）.
+// CoordinatorLogger trả về coordinator OnMessage gọi lại.
+// lookup 可为 nil，此时ghikhông带 _meta(tương thích cocreate 等không cónhân vậtcảnh).
 func (s *SessionStore) CoordinatorLogger(lookup ModelLookup) func(agentcore.AgentMessage) {
 	return func(msg agentcore.AgentMessage) {
 		var meta *sessionLogMeta
@@ -45,7 +45,7 @@ func (s *SessionStore) CoordinatorLogger(lookup ModelLookup) func(agentcore.Agen
 	}
 }
 
-// SubAgentLogger trả về子代理 OnMessage 回调.
+// SubAgentLogger trả về子đại diện OnMessage gọi lại.
 func (s *SessionStore) SubAgentLogger(lookup ModelLookup) func(agentName, task string, msg agentcore.AgentMessage) {
 	return func(agentName, task string, msg agentcore.AgentMessage) {
 		rel := s.subAgentPath(agentName, task)
@@ -67,9 +67,9 @@ func lookupMeta(lookup ModelLookup, agentName string) *sessionLogMeta {
 	return &sessionLogMeta{Provider: provider, Model: model}
 }
 
-// LogCoCreate 追加一条共创hội thoạinhật ký到 meta/sessions/cocreate.jsonl.
-// 共创阶段还没绑定具体小说，统一落到 OutputDir mặc định根（output/novel）下，
-// với正式创作 coordinator.jsonl / agents/* 同位，方便排查.
+// LogCoCreate thêm vào一条共创hội thoạinhật ký到 meta/sessions/cocreate.jsonl.
+// 共创phễu还没ràng buộccụ thểtiểu thuyết，thống nhất落到 OutputDir mặc định根(output/novel)下，
+// với正式sáng tác coordinator.jsonl / agents/* 同位，方便排查.
 func (s *SessionStore) LogCoCreate(entry any) error {
 	data, err := json.Marshal(entry)
 	if err != nil {
@@ -79,16 +79,16 @@ func (s *SessionStore) LogCoCreate(entry any) error {
 	return s.io.AppendLine("meta/sessions/cocreate.jsonl", data)
 }
 
-// Log 追加一条消息到指定đường dẫn，自动压缩大内容.
-// không携带 _meta（向sau兼容入口;仅 cocreate 等không cónhân vậtđường dẫn用）.
+// Log thêm vào一条消息到指定đường dẫn，tự độngnén大内容.
+// không携带 _meta(向sautương thích入口;仅 cocreate 等không cónhân vậtđường dẫn用).
 func (s *SessionStore) Log(rel string, msg agentcore.AgentMessage) error {
 	return s.logEntry(rel, msg, nil)
 }
 
-// sessionLogEntry 嵌入 agentcore.Message + 可选 _meta.
-// agentcore.Message 是 plain struct（không có MarshalJSON），嵌入sau json marshal
-// 自动展开到顶层;_meta 通过 omitempty 控制——只有 assistant + Usage != nil
-// 时才注入，user/tool 消息không带 _meta，旧 jsonl 解析时 _meta=nil 是 noop.
+// sessionLogEntry 嵌入 agentcore.Message + tùy chọn _meta.
+// agentcore.Message 是 plain struct(không có MarshalJSON)，嵌入sau json marshal
+// tự độngmở到顶层;_meta đi qua omitempty 控制 — — 只有 assistant + Usage != nil
+// 时才注入，user/tool 消息không带 _meta，旧 jsonl phân tích时 _meta=nil 是 noop.
 type sessionLogEntry struct {
 	agentcore.Message
 	Meta *sessionLogMeta `json:"_meta,omitempty"`
@@ -96,16 +96,16 @@ type sessionLogEntry struct {
 
 type sessionLogMeta struct {
 	Provider string `json:"provider,omitempty"`
-	Model    string `json:"model,omitempty"`
+	Model string `json:"model,omitempty"`
 }
 
-// logEntry 序列化消息并按需附加 _meta.lookupMeta đã计算好 meta 传进来;
-// hàmnội bộ判断只对"产生了 LLM 用量"消息（assistant + Usage != nil）ghi meta，
-// 其它消息保持纯净 agentcore.Message 序列化形态.
+// logEntry tuần tự hóa消息并按需附加 _meta.lookupMeta đã计算好 meta 传进来;
+// hàmnội bộ判断只对"产生了 LLM 用量"消息(assistant + Usage != nil)ghi meta，
+// 其它消息保持纯净 agentcore.Message tuần tự hóa形态.
 func (s *SessionStore) logEntry(rel string, msg agentcore.AgentMessage, meta *sessionLogMeta) error {
 	m, ok := msg.(agentcore.Message)
 	if !ok {
-		return nil // 非 LLM 消息（如自定义kiểu）跳过
+		return nil // 非 LLM 消息(如自định nghĩakiểu)bỏ qua
 	}
 	compacted := compactMessage(m)
 	entry := sessionLogEntry{Message: compacted}
@@ -129,11 +129,11 @@ func usageMeta(usage *agentcore.Usage) *sessionLogMeta {
 	}
 	return &sessionLogMeta{
 		Provider: usage.Provider,
-		Model:    usage.Model,
+		Model: usage.Model,
 	}
 }
 
-// subAgentPath 根据 agentName+task 生成tệpđường dẫn.
+// subAgentPath 根据 agentName+task tạotệpđường dẫn.
 func (s *SessionStore) subAgentPath(agentName, task string) string {
 	suffix := extractChapter(task)
 	if suffix != "" {
@@ -166,7 +166,7 @@ func extractChapter(task string) string {
 	return fmt.Sprintf("ch%02d", n)
 }
 
-// compactMessage 克隆消息并替换大内容.
+// compactMessage 克隆消息并thay thế大内容.
 func compactMessage(m agentcore.Message) agentcore.Message {
 	if len(m.Content) == 0 {
 		return m
@@ -200,7 +200,7 @@ func toolNameFromMeta(meta map[string]any) string {
 	return ""
 }
 
-// compactText 压缩 tool result  text content.
+// compactText nén tool result text content.
 func compactText(role agentcore.Role, toolName, text string) string {
 	if role != agentcore.RoleTool || len(text) < 4096 {
 		return text
@@ -221,11 +221,11 @@ func compactText(role agentcore.Role, toolName, text string) string {
 	}
 }
 
-// compactToolCall 压缩 tool call  args trong大内容字段.
+// compactToolCall nén tool call args trong大内容trường.
 func compactToolCall(tc *agentcore.ToolCall) *agentcore.ToolCall {
 	switch tc.Name {
 	case "draft_chapter":
-		return compactArgsContent(tc, "第N章正文", "drafts/")
+		return compactArgsContent(tc, "第N章nội dung chính", "drafts/")
 	case "save_foundation":
 		return compactFoundationArgs(tc)
 	default:
@@ -244,14 +244,14 @@ func compactArgsContent(tc *agentcore.ToolCall, label, ref string) *agentcore.To
 	}
 	var content string
 	if err := json.Unmarshal(contentRaw, &content); err != nil {
-		// content không是字符串（可能是 JSON 对象），用字节数
+		// content không是chuỗi ký tự(可能是 JSON đối tượng)，用byte数
 		placeholder := fmt.Sprintf("[session_compact: %s %dB | 见 %s]", label, len(contentRaw), ref)
 		args["content"], _ = json.Marshal(placeholder)
 	} else {
 		chars := utf8.RuneCountInString(content)
 		ch := extractJSONFieldInt(tc.Args, "chapter")
 		if ch > 0 {
-			label = fmt.Sprintf("第%d章正文", ch)
+			label = fmt.Sprintf("第%d章nội dung chính", ch)
 			ref = fmt.Sprintf("drafts/%02d.draft.md", ch)
 		}
 		placeholder := fmt.Sprintf("[session_compact: %s %d字 | 见 %s]", label, chars, ref)
@@ -283,7 +283,7 @@ func compactFoundationArgs(tc *agentcore.ToolCall) *agentcore.ToolCall {
 	return &clone
 }
 
-// extractJSONField từ JSON 字符串trong提取指定字段字符串值.
+// extractJSONField từ JSON chuỗi ký tựtrongtrích xuất指定trườngchuỗi ký tự值.
 func extractJSONField(jsonStr, field string) string {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(jsonStr), &m); err != nil {
@@ -316,10 +316,10 @@ func extractJSONFieldInt(data json.RawMessage, field string) int {
 	return val
 }
 
-// CompactTag 是占位标记trước缀，方便tìm kiếm和还原.
+// CompactTag 是占位đánh dấutrước缀，方便tìm kiếm和hoàn nguyên.
 const CompactTag = "[session_compact:"
 
-// IsCompacted kiểm travăn bản是否đãđược压缩.
+// IsCompacted kiểm travăn bản是否đãđượcnén.
 func IsCompacted(text string) bool {
 	return strings.HasPrefix(text, CompactTag)
 }

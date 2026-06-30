@@ -44,7 +44,7 @@ func TestPhaseFlowMismatchMeta(t *testing.T) {
 	snap := &Snapshot{
 		Progress: &domain.Progress{
 			Phase: domain.PhaseOutline,
-			Flow:  domain.FlowRewriting,
+			Flow: domain.FlowRewriting,
 		},
 	}
 	findings := PhaseFlowMismatch(snap)
@@ -73,10 +73,10 @@ func TestPhaseFlowMismatchMeta(t *testing.T) {
 func TestInvalidPendingRewritesMeta(t *testing.T) {
 	snap := &Snapshot{
 		Progress: &domain.Progress{
-			Phase:             domain.PhaseWriting,
-			Flow:              domain.FlowPolishing,
+			Phase: domain.PhaseWriting,
+			Flow: domain.FlowPolishing,
 			CompletedChapters: []int{1, 2, 58},
-			PendingRewrites:   []int{65},
+			PendingRewrites: []int{65},
 		},
 	}
 	findings := InvalidPendingRewrites(snap)
@@ -98,8 +98,8 @@ func TestInvalidPendingRewritesMeta(t *testing.T) {
 func TestOutlineExhaustedMeta(t *testing.T) {
 	snap := &Snapshot{
 		Progress: &domain.Progress{
-			Phase:             domain.PhaseWriting,
-			TotalChapters:     5,
+			Phase: domain.PhaseWriting,
+			TotalChapters: 5,
 			CompletedChapters: []int{1, 2, 3, 4, 5},
 		},
 	}

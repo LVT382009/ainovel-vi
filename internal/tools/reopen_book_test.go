@@ -9,7 +9,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// completedBook 构造一本đã完结 N 章小说（phase=complete，CompletedChapters=1..n）.
+// completedBook 构造一本đã完结 N 章tiểu thuyết(phase=complete，CompletedChapters=1..n).
 func completedBook(t *testing.T, n int) *store.Store {
 	t.Helper()
 	s := store.NewStore(t.TempDir())
@@ -34,7 +34,7 @@ func TestReopenBookReopensCompletedBook(t *testing.T) {
 	s := completedBook(t, 3)
 	tool := NewReopenBookTool(s)
 
-	args, _ := json.Marshal(map[string]any{"chapters": []int{3, 1}, "reason": "清理特殊字符"})
+	args, _ := json.Marshal(map[string]any{"chapters": []int{3, 1}, "reason": "dọn dẹp特殊ký tự"})
 	raw, err := tool.Execute(context.Background(), args)
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -64,7 +64,7 @@ func TestReopenBookReopensCompletedBook(t *testing.T) {
 }
 
 func TestReopenBookRejectsNonCompleteBook(t *testing.T) {
-	// 写作trong（chưa完结）书không能 reopen
+	// 写作trong(chưa完结)书không能 reopen
 	s := store.NewStore(t.TempDir())
 	if err := s.Init(); err != nil {
 		t.Fatalf("Init: %v", err)
@@ -86,12 +86,12 @@ func TestReopenBookRejectsUnwrittenChapters(t *testing.T) {
 	s := completedBook(t, 3)
 	tool := NewReopenBookTool(s)
 
-	// 第 5 章không存在 → 拒绝（属续写/越界，应走篇幅调整）
+	// 第 5 章không存在 → từ chối(属tiếp viết/vượt biên，应走篇幅điều chỉnh)
 	args, _ := json.Marshal(map[string]any{"chapters": []int{2, 5}})
 	if _, err := tool.Execute(context.Background(), args); err == nil {
 		t.Fatal("expected reopen to be rejected for unwritten chapter")
 	}
-	// 空 chapters → 拒绝
+	// 空 chapters → từ chối
 	args, _ = json.Marshal(map[string]any{"chapters": []int{}})
 	if _, err := tool.Execute(context.Background(), args); err == nil {
 		t.Fatal("expected reopen to be rejected for empty chapters")

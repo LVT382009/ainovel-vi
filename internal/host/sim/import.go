@@ -65,13 +65,13 @@ func RunImport(ctx context.Context, st *store.Store, path string) (<-chan Event,
 			case <-ctx.Done():
 			}
 		}
-		emit(StageImport, "导入仿写画像...", nil)
+		emit(StageImport, "nhập vào仿写画像...", nil)
 		result, err := ImportProfile(ctx, st, path)
 		if err != nil {
-			emit(StageError, "导入仿写画像失败", err)
+			emit(StageError, "nhập vào仿写画像thất bại", err)
 			return
 		}
-		emit(StageDone, fmt.Sprintf("仿写画像đã导入:新增 %d 篇，跳过lặp lại %d 篇", result.ImportedSources, result.SkippedSources), nil)
+		emit(StageDone, fmt.Sprintf("仿写画像đãnhập vào:新增 %d 篇，bỏ qualặp lại %d 篇", result.ImportedSources, result.SkippedSources), nil)
 	}()
 	return events, nil
 }
@@ -79,7 +79,7 @@ func RunImport(ctx context.Context, st *store.Store, path string) (<-chan Event,
 func mergeImportedProfile(existing *domain.SimulationProfile, imported domain.SimulationProfile, now time.Time) (domain.SimulationProfile, ImportResult) {
 	stamp := now.Format(time.RFC3339)
 	merged := domain.SimulationProfile{
-		Version:   domain.SimulationProfileVersion,
+		Version: domain.SimulationProfileVersion,
 		CreatedAt: imported.CreatedAt,
 		UpdatedAt: stamp,
 		Corpus: domain.SimulationCorpusManifest{

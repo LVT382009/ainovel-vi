@@ -7,7 +7,7 @@ func TestParseTaggedEnvelope_Basic(t *testing.T) {
 
 === PREMISE ===
 # 书名
-正文
+nội dung chính
 
 === CHARACTERS ===
 [{"name":"A"}]
@@ -19,7 +19,7 @@ func TestParseTaggedEnvelope_Basic(t *testing.T) {
 	if env["PREMISE"] == "" || env["CHARACTERS"] == "" || env["WORLD_RULES"] == "" {
 		t.Fatalf("missing tags: %+v", env)
 	}
-	if env["PREMISE"] != "# 书名\n正文" {
+	if env["PREMISE"] != "# 书名\nnội dung chính" {
 		t.Errorf("premise body: %q", env["PREMISE"])
 	}
 }
@@ -31,7 +31,7 @@ func TestParseTaggedEnvelope_Empty(t *testing.T) {
 }
 
 func TestRequireTags(t *testing.T) {
-	env := map[string]string{"A": "x", "B": "  "}
+	env := map[string]string{"A": "x", "B": " "}
 	if err := requireTags(env, "A"); err != nil {
 		t.Errorf("unexpected: %v", err)
 	}

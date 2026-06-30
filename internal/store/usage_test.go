@@ -23,7 +23,7 @@ func TestUsageStore_LoadMissing(t *testing.T) {
 	}
 }
 
-// TestUsageStore_RoundTrip ghi再đọc，xác minh累计dữ liệu原样回来.
+// TestUsageStore_RoundTrip ghi再đọc，xác minhtích lũydữ liệu原样回来.
 func TestUsageStore_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	us := NewUsageStore(newIO(dir))
@@ -54,25 +54,25 @@ func TestUsageStore_RoundTrip(t *testing.T) {
 		t.Errorf("schema = %d want %d", got.Schema, domain.UsageSchemaVersion)
 	}
 	if got.Overall != in.Overall {
-		t.Errorf("overall mismatch:\n got  %+v\n want %+v", got.Overall, in.Overall)
+		t.Errorf("overall mismatch:\n got %+v\n want %+v", got.Overall, in.Overall)
 	}
 	if got.PerAgent["writer"] != in.PerAgent["writer"] {
-		t.Errorf("writer totals mismatch:\n got  %+v\n want %+v", got.PerAgent["writer"], in.PerAgent["writer"])
+		t.Errorf("writer totals mismatch:\n got %+v\n want %+v", got.PerAgent["writer"], in.PerAgent["writer"])
 	}
 	if got.MissingUsage != in.MissingUsage {
 		t.Errorf("missing_usage = %d want %d", got.MissingUsage, in.MissingUsage)
 	}
 }
 
-// TestUsageStore_LoadSchemaMismatch xác minhchưa来 schema nâng cấp时旧tệpđược丢弃（让 host 走 replay 重建），
-// không会把không兼容字段lỗi地塞回 tracker.
+// TestUsageStore_LoadSchemaMismatch xác minhchưa来 schema nâng cấp时旧tệpđược丢弃(让 host 走 replay 重建)，
+// không会把khôngtương thíchtrườnglỗi地塞回 tracker.
 func TestUsageStore_LoadSchemaMismatch(t *testing.T) {
 	dir := t.TempDir()
 	us := NewUsageStore(newIO(dir))
 
 	// 手写一份 schema=0 旧dữ liệu
 	raw, err := json.Marshal(map[string]any{
-		"schema":  0,
+		"schema": 0,
 		"overall": map[string]any{"input": 999},
 	})
 	if err != nil {

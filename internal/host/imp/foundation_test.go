@@ -24,91 +24,91 @@ func (m *mockLLM) Generate(_ context.Context, msgs []agentcore.Message, _ []agen
 	}
 	return &agentcore.LLMResponse{
 		Message: agentcore.Message{
-			Role:      agentcore.RoleAssistant,
-			Content:   []agentcore.ContentBlock{agentcore.TextBlock(m.out)},
+			Role: agentcore.RoleAssistant,
+			Content: []agentcore.ContentBlock{agentcore.TextBlock(m.out)},
 			Timestamp: time.Now(),
 		},
 	}, nil
 }
 
 const validEnvelope = `=== PREMISE ===
-# 测试书名
+# Tên sách kiểm tra
 
-## 题材和基调
-现代都市悬疑
+## Chủ đề và sắc điệu
+Hiện đại đô thị trinh thám
 
-## 核心冲突
-新闻记者追查连环失踪案
+## Xung đột cốt lõi
+Nhà báo truy án mất tích liên hoàn
 
-## 主角目标
+## Mục tiêu nhân vật chính
 找出真凶并自证清白
 
-## 结局方向
+## kết方向
 真相大白，主角抉择
 
 ## 写作禁区
-血腥猎奇，跳脱现实
+血腥猎奇，跳脱thực tế
 
-## 差异化卖点
-- 双线叙事
-- 女性视角
+## khác biệt化卖点
+- 双线thuật chuyện
+- 女性góc nhìn
 
-## 差异化钩子
-失踪者全部姓"陈"
+## khác biệt化móc nối
+失踪者toàn bộ姓"陈"
 
-## 核心兑现承诺
-追完能体验完整悬疑解谜
+## lõi兑现cam kết
+追完能体验đầy đủ悬疑解谜
 
 === CHARACTERS ===
 [
-  {"name":"林晚","role":"主角","description":"独立记者","arc":"trước期được动追案，sau期主动出击","traits":["敏锐","固执"]},
-  {"name":"陈沉","role":"反派","description":"幕sau凶手","arc":"trước期隐蔽，sau期暴露","traits":["冷静","残忍"]}
+ {"name":"林晚","role":"主角","description":"độc lập记者","arc":"trước期được动追案，sau期chủ động出击","traits":["敏锐","固执"]},
+ {"name":"陈沉","role":"反派","description":"幕sau凶手","arc":"trước期隐蔽，sau期暴露","traits":["冷静","残忍"]}
 ]
 
 === WORLD_RULES ===
 [
-  {"category":"society","rule":"现代都市背景，警力体系đầy đủ","boundary":"không超自然"}
+ {"category":"society","rule":"现代都市背景，警力体系đầy đủ","boundary":"không超自然"}
 ]
 
 === LAYERED_OUTLINE ===
 [
-  {
-    "index":1,
-    "title":"失踪疑云",
-    "theme":"记者追查连环失踪案",
-    "arcs":[
-      {
-        "index":1,
-        "title":"初查",
-        "goal":"林晚接案并锁定陈姓线索",
-        "chapters":[
-          {"title":"初遇","core_event":"林晚收到匿名爆料","hook":"线索指向陈姓家族","scenes":["编辑部","咖啡馆"]},
-          {"title":"循迹","core_event":"林晚走访失踪者家属","hook":"发现共同祭品符号","scenes":["旧宅","档案馆"]}
-        ]
-      }
-    ]
-  }
+ {
+ "index":1,
+ "title":"失踪疑云",
+ "theme":"记者追查连环失踪案",
+ "arcs":[
+ {
+ "index":1,
+ "title":"初查",
+ "goal":"林晚接案并khóa陈姓线索",
+ "chapters":[
+ {"title":"初遇","core_event":"林晚收到vô danh爆料","hook":"线索指向陈姓家族","scenes":["biên tập部","咖啡馆"]},
+ {"title":"循迹","core_event":"林晚走访失踪者家属","hook":"khám pháchung祭品ký hiệu","scenes":["旧宅","档案馆"]}
+ ]
+ }
+ ]
+ }
 ]
 
 === COMPASS ===
 {
-  "ending_direction":"真相大白，主角在揭露với自保间抉择",
-  "open_threads":["陈姓家族祭品仪式真相","林晚清白指控"],
-  "estimated_scale":"预计 20-40 章"
+ "ending_direction":"真相大白，主角在揭露với自保间抉择",
+ "open_threads":["陈姓家族祭品仪式真相","林晚清白指控"],
+ "estimated_scale":"预计 20-40 章"
 }
 `
 
 func TestReverseFoundation_ParsesValid(t *testing.T) {
 	llm := &mockLLM{out: validEnvelope}
 	chapters := []Chapter{
-		{Title: "初遇", Content: "林晚翻开匿名信..."},
+		{Title: "初遇", Content: "林晚翻开vô danh信..."},
 		{Title: "循迹", Content: "她敲响那栋旧宅门..."},
 	}
 	got, err := ReverseFoundation(context.Background(), llm, "system prompt with ${chapter_count}", chapters)
 	if err != nil {
 		t.Fatalf("ReverseFoundation: %v", err)
 	}
-	if !strings.HasPrefix(got.Premise, "# 测试书名") {
+	if !strings.HasPrefix(got.Premise, "# Tên sách kiểm tra") {
 		t.Errorf("premise head: %q", got.Premise[:20])
 	}
 	if len(got.Characters) != 2 || got.Characters[0].Name != "林晚" {
@@ -124,7 +124,7 @@ func TestReverseFoundation_ParsesValid(t *testing.T) {
 		t.Errorf("system prompt expected ${chapter_count}=2 substituted, got: %q",
 			llm.got[0].TextContent())
 	}
-	if !strings.Contains(llm.got[1].TextContent(), "林晚翻开匿名信") {
+	if !strings.Contains(llm.got[1].TextContent(), "林晚翻开vô danh信") {
 		t.Errorf("user prompt should contain chapter 1 content")
 	}
 }
@@ -197,7 +197,7 @@ func TestPersistFoundation_PromotesPhaseToWriting(t *testing.T) {
 	if c, _ := st.Outline.LoadCompass(); c == nil {
 		t.Errorf("compass must be saved for continuation")
 	}
-	if prog.NovelName != "测试书名" {
+	if prog.NovelName != "kiểm thử书名" {
 		t.Errorf("novel name: %q", prog.NovelName)
 	}
 	if got := st.FoundationMissing(); len(got) != 0 {

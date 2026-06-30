@@ -9,9 +9,9 @@ import (
 
 func TestRenderTopBarShowsVersion(t *testing.T) {
 	out := renderTopBar(host.UISnapshot{
-		Provider:  "openrouter",
+		Provider: "openrouter",
 		ModelName: "test-model",
-		NovelName: "测试小说",
+		NovelName: "kiểm thửtiểu thuyết",
 	}, 120, "", "v1.2.3")
 	if !strings.Contains(out, "ainovel-cli v1.2.3") {
 		t.Fatalf("top bar missing version: %q", out)

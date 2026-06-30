@@ -15,7 +15,7 @@ func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 		chapterTitleIndex{1: "雨夜归人", 2: "破晓"},
 		nil,
 		map[int]string{
-			1: "# 第 1 章 雨夜归人\n\n他望着窗外.\n\n第二段.",
+			1: "# 第 1 章 雨夜归人\n\n他望着窗外.\n\n第二đoạn.",
 			2: "她推开门.",
 		},
 	)
@@ -79,7 +79,7 @@ func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 		t.Errorf("container.xml does not point to content.opf")
 	}
 
-	// content.opf 必含 metadata + manifest + spine 三大块;spine 顺序 = chương顺序
+	// content.opf 必含 metadata + manifest + spine 三大块;spine thứ tự = chươngthứ tự
 	opf := files["OEBPS/content.opf"]
 	for _, want := range []string{
 		"<metadata", "</metadata>",
@@ -100,7 +100,7 @@ func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 		t.Errorf("spine order wrong: ch001=%d ch002=%d", idx1, idx2)
 	}
 
-	// chương XHTML 含标题 + 段落 + 转义;首行 markdown 标题đã剥
+	// chương XHTML 含标题 + đoạn văn + 转义;首行 markdown 标题đã剥
 	ch1 := files["OEBPS/chapter001.xhtml"]
 	if !strings.Contains(ch1, "第 1 章 雨夜归人") {
 		t.Errorf("chapter1 missing display title")
@@ -108,7 +108,7 @@ func TestRenderEPUB_StructuralInvariants(t *testing.T) {
 	if !strings.Contains(ch1, "<p>他望着窗外.</p>") {
 		t.Errorf("chapter1 missing paragraph 1: %s", ch1)
 	}
-	if !strings.Contains(ch1, "<p>第二段.</p>") {
+	if !strings.Contains(ch1, "<p>第二đoạn.</p>") {
 		t.Errorf("chapter1 missing paragraph 2: %s", ch1)
 	}
 	if strings.Contains(ch1, "# 第 1 章") {
@@ -131,7 +131,7 @@ func TestRenderEPUB_HTMLEscape(t *testing.T) {
 		[]int{1},
 		chapterTitleIndex{1: "C \"D\""},
 		nil,
-		map[int]string{1: "正文 < & > 内容."},
+		map[int]string{1: "nội dung chính < & > 内容."},
 	)
 	if err != nil {
 		t.Fatalf("renderEPUB: %v", err)
@@ -148,7 +148,7 @@ func TestRenderEPUB_HTMLEscape(t *testing.T) {
 	if !strings.Contains(files["OEBPS/cover.xhtml"], "A &amp; B") {
 		t.Errorf("cover should escape &: %s", files["OEBPS/cover.xhtml"])
 	}
-	if !strings.Contains(files["OEBPS/chapter001.xhtml"], "正文 &lt; &amp; &gt; 内容.") {
+	if !strings.Contains(files["OEBPS/chapter001.xhtml"], "nội dung chính &lt; &amp; &gt; 内容.") {
 		t.Errorf("chapter body should escape entities")
 	}
 	if !strings.Contains(files["OEBPS/content.opf"], "<dc:title>A &amp; B</dc:title>") {
@@ -156,7 +156,7 @@ func TestRenderEPUB_HTMLEscape(t *testing.T) {
 	}
 }
 
-// TestRenderEPUB_LayeredVolume xác minh分层đại cương只在卷首插卷分隔，弧分隔永không出现.
+// TestRenderEPUB_LayeredVolume xác minh分层đại cương只在tập首插tập分隔，chuỗi分隔永không出现.
 func TestRenderEPUB_LayeredVolume(t *testing.T) {
 	locs := map[int]chapterLocation{
 		1: {VolumeIdx: 1, VolumeTitle: "起源", IsFirstOfVolume: true},
@@ -167,7 +167,7 @@ func TestRenderEPUB_LayeredVolume(t *testing.T) {
 		[]int{1, 2},
 		chapterTitleIndex{1: "A", 2: "B"},
 		locs,
-		map[int]string{1: "正文一.", 2: "正文二."},
+		map[int]string{1: "nội dung chính一.", 2: "nội dung chính二."},
 	)
 	if err != nil {
 		t.Fatalf("renderEPUB: %v", err)
@@ -182,7 +182,7 @@ func TestRenderEPUB_LayeredVolume(t *testing.T) {
 	}
 
 	ch1 := files["OEBPS/chapter001.xhtml"]
-	if !strings.Contains(ch1, `class="volume-divider"`) || !strings.Contains(ch1, "第 1 卷 起源") {
+	if !strings.Contains(ch1, `class="volume-divider"`) || !strings.Contains(ch1, "第 1 tập 起源") {
 		t.Errorf("ch1 should have volume divider: %s", ch1)
 	}
 	if strings.Contains(ch1, `class="arc-divider"`) {
@@ -200,7 +200,7 @@ func TestRenderEPUB_NoCoverWhenNoTitle(t *testing.T) {
 		"", []int{1},
 		chapterTitleIndex{1: "唯一一章"},
 		nil,
-		map[int]string{1: "正文."},
+		map[int]string{1: "nội dung chính."},
 	)
 	if err != nil {
 		t.Fatalf("renderEPUB: %v", err)
@@ -211,7 +211,7 @@ func TestRenderEPUB_NoCoverWhenNoTitle(t *testing.T) {
 			t.Errorf("cover.xhtml should not exist when title is empty")
 		}
 	}
-	// content.opf không应引用 cover
+	// content.opf không应tham chiếu cover
 	for _, f := range zr.File {
 		if f.Name != "OEBPS/content.opf" {
 			continue
@@ -227,14 +227,14 @@ func TestRenderEPUB_NoCoverWhenNoTitle(t *testing.T) {
 
 func TestSplitParagraphs(t *testing.T) {
 	cases := []struct {
-		in   string
+		in string
 		want []string
 	}{
 		{"a\n\nb", []string{"a", "b"}},
-		{"a\n\n\n\nb", []string{"a", "b"}}, // 多空行折叠为一个分隔
-		{"a\nb", []string{"a b"}},          // 段内单换行变空格
-		{"  ", nil},                        // 全空白trả về nil
-		{"a\r\n\r\nb", []string{"a", "b"}}, // CRLF 兼容
+		{"a\n\n\n\nb", []string{"a", "b"}}, // 多空行gấp为一个分隔
+		{"a\nb", []string{"a b"}}, // đoạn内单xuống dòng变空格
+		{" ", nil}, // 全空白trả về nil
+		{"a\r\n\r\nb", []string{"a", "b"}}, // CRLF tương thích
 	}
 	for _, c := range cases {
 		got := splitParagraphs(c.in)
@@ -245,7 +245,7 @@ func TestSplitParagraphs(t *testing.T) {
 }
 
 func TestBookIdentifier_StableAcrossChapterRanges(t *testing.T) {
-	// 同名作品,không同导出范围phảitrả về同一 ID — 阅读器才能识别为"cập nhật版本"
+	// 同名tác phẩm,không同xuấtphạm viphảitrả về同一 ID — 阅读器才能识别为"cập nhậtphiên bản"
 	idFull := bookIdentifier("光斑")
 	idAgain := bookIdentifier("光斑")
 	if idFull != idAgain {

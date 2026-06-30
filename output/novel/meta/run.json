@@ -1,0 +1,6 @@
+{
+  "started_at": "2026-06-29T08:56:42+07:00",
+  "provider": "Nvidia",
+  "style": "default",
+  "model": "anthropic/nvidia_nim/z-ai/glm-5.1"
+}

@@ -12,13 +12,13 @@ import (
 	"github.com/voocel/ainovel-cli/internal/tools"
 )
 
-// validHookTypes / validStrands với commit_chapter schema 保持一致.
+// validHookTypes / validStrands đồng nhất với commit_chapter schema.
 var (
 	validHookTypes = map[string]bool{"crisis": true, "mystery": true, "desire": true, "emotion": true, "choice": true}
 	validStrands   = map[string]bool{"quest": true, "fire": true, "constellation": true}
 )
 
-// ChapterAnalysis 是单章反推cấu trúc化产物，字段直接对齐 commit_chapter 入参.
+// ChapterAnalysis là sản phẩm cấu trúc hóa suy luận ngược từ đơn chương, các trường căn chỉnh trực tiếp với tham số đầu vào commit_chapter.
 type ChapterAnalysis struct {
 	Summary             string
 	Characters          []string
@@ -31,8 +31,8 @@ type ChapterAnalysis struct {
 	DominantStrand      string
 }
 
-// AnalyzeChapter 用一次 LLM 调用，từ单章正文反推 commit_chapter 所需事实.
-// hooksContext 是đã知tiềm ẩn池快照（可空），用于让 LLM 复用既有 ID.
+// AnalyzeChapter dùng một lần gọi LLM, từ nội dung đơn chương suy luận ngược các sự kiện cần thiết cho commit_chapter.
+// hooksContext là ảnh chụp hồ tiềm ẩn đã biết (có thể rỗng), dùng để LLM tái sử dụng ID đã có.
 func AnalyzeChapter(
 	ctx context.Context,
 	llm LLMChat,
@@ -69,32 +69,32 @@ func buildAnalyzerUserPrompt(
 	hooks []domain.ForeshadowEntry,
 ) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "请分析第 %d 章正文，xuất 9 个 === TAG === 段.\n\n", chapter)
+	fmt.Fprintf(&sb, "Hãy phân tích chương %d nội dung chính, xuất 9 đoạn === TAG ===.\n\n", chapter)
 	if title != "" {
-		fmt.Fprintf(&sb, "chương标题:%s\n\n", title)
+		fmt.Fprintf(&sb, "Tiêu đề chương: %s\n\n", title)
 	}
 
 	if strings.TrimSpace(premise) != "" {
-		sb.WriteString("## nên事trước提（参考）\n\n")
+		sb.WriteString("## Tiền đề sự kiện (tham khảo)\n\n")
 		sb.WriteString(premise)
 		sb.WriteString("\n\n")
 	}
 	if strings.TrimSpace(charactersBlock) != "" {
-		sb.WriteString("## đã知nhân vật（参考）\n\n")
+		sb.WriteString("## Nhân vật đã biết (tham khảo)\n\n")
 		sb.WriteString(charactersBlock)
 		sb.WriteString("\n\n")
 	}
 
 	if len(hooks) > 0 {
-		sb.WriteString("## đã知tiềm ẩn池（请复用 ID，không要新造）\n\n")
+		sb.WriteString("## Hồ tiềm ẩn đã biết (hãy tái sử dụng ID, không tạo mới)\n\n")
 		for _, h := range hooks {
-			fmt.Fprintf(&sb, "- `%s` [%s]:%s（埋设于第 %d 章）\n",
+			fmt.Fprintf(&sb, "- `%s` [%s]: %s (gắn tại chương %d)\n",
 				h.ID, h.Status, h.Description, h.PlantedAt)
 		}
 		sb.WriteString("\n")
 	}
 
-	sb.WriteString("## 本章正文\n\n")
+	sb.WriteString("## Nội dung chương này\n\n")
 	sb.WriteString(content)
 	sb.WriteString("\n")
 	return sb.String()
@@ -157,7 +157,7 @@ func parseAnalyzerOutput(text string) (*ChapterAnalysis, error) {
 	return a, nil
 }
 
-// decodeOptionalArray 允许标签缺失或为空字符串;只在非空时解析.
+// decodeOptionalArray cho phép tag thiếu hoặc là chuỗi rỗng; chỉ cú pháp khi không rỗng.
 func decodeOptionalArray(label, body string, out any) error {
 	body = stripFences(body)
 	if body == "" || body == "[]" {
@@ -169,8 +169,8 @@ func decodeOptionalArray(label, body string, out any) error {
 	return nil
 }
 
-// PersistChapter 把分析kết quảghi xuống:先写chương草稿，再调 commit_chapter thực thinguyên tử三件套.
-// đãhoàn thànhchương会được commit_chapter 自身幂等kiểm tra跳过，仍trả về nil 让vòng lặp继续.
+// PersistChapter ghi kết quả phân tích xuống: trước tiên ghi bản thảo chương, sau đó gọi commit_chapter thực thi bộ ba nguyên tử.
+// Chương đã hoàn thành sẽ được commit_chapter tự kiểm tra lũy phiên bỏ qua, vẫn trả về nil để vòng lặp tiếp tục.
 func PersistChapter(
 	ctx context.Context,
 	st *store.Store,
@@ -186,17 +186,17 @@ func PersistChapter(
 		return fmt.Errorf("nil commit tool")
 	}
 
-	// 1. ghi xuống草稿（commit_chapter từ drafts/{ch}.draft.md 读正文）
+	// 1. ghi bản thảo xuống (commit_chapter đọc nội dung từ drafts/{ch}.draft.md)
 	if err := st.Drafts.SaveDraft(chapter, content); err != nil {
 		return fmt.Errorf("save draft ch%d: %w", chapter, err)
 	}
 
-	// 2. 标记进入写作trong（ValidateChapterWork 在 FlowWriting 下khôngchặn，但 progress cần这一步保持一致）
+	// 2. đánh dấu vào trạng thái viết (ValidateChapterWork dưới FlowWriting không chặn, nhưng progress cần bước này để giữ nhất quán)
 	if err := st.Progress.StartChapter(chapter); err != nil {
 		return fmt.Errorf("start chapter ch%d: %w", chapter, err)
 	}
 
-	// 3. 构造 commit_chapter 入参（注入 chapter title 仅ghi chép用，commit_chapter không读 title）
+	// 3. cấu tạo tham số đầu vào commit_chapter (chỉ tiêm chapter title để ghi chép, commit_chapter không đọc title)
 	args := map[string]any{
 		"chapter":         chapter,
 		"summary":         a.Summary,

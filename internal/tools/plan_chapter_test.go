@@ -12,11 +12,11 @@ import (
 
 func planArgs(chapter int) json.RawMessage {
 	b, _ := json.Marshal(map[string]any{
-		"chapter":     chapter,
-		"title":       "测试章",
-		"goal":        "推进剧情",
-		"conflict":    "bên ngoài阻力",
-		"hook":        "留下悬念",
+		"chapter": chapter,
+		"title": "kiểm thử章",
+		"goal": "推进kịch bản",
+		"conflict": "bên ngoài阻力",
+		"hook": "留下câu hỏi treo",
 		"emotion_arc": "紧张到期待",
 	})
 	return b
@@ -32,17 +32,17 @@ func TestPlanChapterRejectsUnexpandedLayeredChapter(t *testing.T) {
 	}
 	if err := st.Outline.SaveLayeredOutline([]domain.VolumeOutline{{
 		Index: 1,
-		Title: "第一卷",
+		Title: "第一tập",
 		Arcs: []domain.ArcOutline{{
 			Index: 1,
-			Title: "第一弧",
+			Title: "第一chuỗi",
 			Chapters: []domain.OutlineEntry{
 				{Chapter: 1, Title: "一"},
 				{Chapter: 2, Title: "二"},
 			},
 		}, {
-			Index:             2,
-			Title:             "第二弧",
+			Index: 2,
+			Title: "第二chuỗi",
 			EstimatedChapters: 3,
 		}},
 	}}); err != nil {
@@ -74,10 +74,10 @@ func TestPlanChapterAllowsExpandedLayeredChapter(t *testing.T) {
 	}
 	if err := st.Outline.SaveLayeredOutline([]domain.VolumeOutline{{
 		Index: 1,
-		Title: "第一卷",
+		Title: "第一tập",
 		Arcs: []domain.ArcOutline{{
 			Index: 1,
-			Title: "第一弧",
+			Title: "第一chuỗi",
 			Chapters: []domain.OutlineEntry{
 				{Chapter: 1, Title: "一"},
 				{Chapter: 2, Title: "二"},

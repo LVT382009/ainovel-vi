@@ -41,7 +41,7 @@ func TestCommandChannelEnvAndStdin(t *testing.T) {
 		t.Fatalf("command chưathực thi: %v", err)
 	}
 	if got := strings.TrimSpace(string(env)); got != "budget|warn|ainovel: 预算|đã花费 $8.00" {
-		t.Errorf("环境biến传递không符: %q", got)
+		t.Errorf("môi trườngbiến传递không符: %q", got)
 	}
 
 	raw, err := os.ReadFile(jsonFile)
@@ -50,7 +50,7 @@ func TestCommandChannelEnvAndStdin(t *testing.T) {
 	}
 	var decoded Notification
 	if err := json.Unmarshal(raw, &decoded); err != nil {
-		t.Fatalf("stdin 非合法 JSON: %v", err)
+		t.Fatalf("stdin 非hợp pháp JSON: %v", err)
 	}
 	if decoded != nt {
 		t.Errorf("stdin JSON không符: %+v", decoded)

@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-// envelopeTagRe khớp === TAG === 行（trướcsau可有空白），không区分大小写.
+// envelopeTagRe khớp === TAG === dòng (trước sau có thể có khoảng trắng), không phân biệt hoa thường.
 var envelopeTagRe = regexp.MustCompile(`(?m)^\s*===\s*([A-Z_]+)\s*===\s*$`)
 
-// parseTaggedEnvelope 把 `=== TAG ===\nbody...` 形式多段xuất解析成 map.
-// key 为大写标签名，value 为对应段落（đã trim 首尾空白）.
-// 出现lặp lại标签时，sau者覆盖trước者.
+// parseTaggedEnvelope phân tích xuất đa đoạn dạng `=== TAG ===\nbody...` thành map.
+// key là tên tag viết hoa, value là đoạn tương ứng (đã trim khoảng trắng đầu cuối).
+// Khi có tag lặp lại, cái sau ghi đè cái trước.
 func parseTaggedEnvelope(text string) map[string]string {
 	matches := envelopeTagRe.FindAllStringSubmatchIndex(text, -1)
 	if len(matches) == 0 {
@@ -30,7 +30,7 @@ func parseTaggedEnvelope(text string) map[string]string {
 	return out
 }
 
-// requireTags 校验 envelope 必含给定标签且非空.
+// requireTags kiểm tra envelope phải chứa các tag cho trước và không rỗng.
 func requireTags(env map[string]string, tags ...string) error {
 	var missing []string
 	for _, t := range tags {

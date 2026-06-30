@@ -14,48 +14,48 @@ import (
 	"github.com/voocel/ainovel-cli/internal/errs"
 )
 
-// 长xuất + 长 ctx cảnh下，reasoning-aware provider（mimo / deepseek-r1 等）
-// 思考阶段如果 server 端không流式发 reasoning delta，SSE 整段会保持沉默.
+// 长xuất + 长 ctx cảnh下，reasoning-aware provider(mimo / deepseek-r1 等)
+// 思考phễu如果 server 端không流式发 reasoning delta，SSE 整đoạn会保持沉默.
 // litellm mặc định watchdog 是 2 分钟，对 8000 字写作chương经常kích hoạt误杀.
-// 5 分钟覆盖绝大多数实测案例（参见 tasks/todo.md plan→draft 思考时长统计），
-// 仍小于 RequestTimeout 10 分钟，网络真死时仍能phòng hờ.
+// 5 分钟覆盖绝大多数实测案例(参见 tasks/todo.md plan→draft 思考时长đếm)，
+// 仍小于 RequestTimeout 10 分钟，mạng真死时仍能phòng hờ.
 const streamIdleTimeout = 5 * time.Minute
 
-// FailoverEvent 表示一次显式 provider 切换.
-// Reason 为短标签（rate_limit / timeout / stream_idle / network），用于cấu trúc化nhật ký.
+// FailoverEvent 表示一次rõ provider chuyển.
+// Reason 为短nhãn(rate_limit / timeout / stream_idle / network)，用于cấu trúc化nhật ký.
 type FailoverEvent struct {
-	Role         string
-	Reason       string
+	Role string
+	Reason string
 	FromProvider string
-	FromModel    string
-	ToProvider   string
-	ToModel      string
-	Err          error
+	FromModel string
+	ToProvider string
+	ToModel string
+	Err error
 }
 
-// FailoverReporter 在发生显式切换时được调用.
+// FailoverReporter 在发生rõchuyển时được调用.
 type FailoverReporter func(FailoverEvent)
 
 type modelTarget struct {
 	provider string
-	name     string
-	model    agentcore.ChatModel
+	name string
+	model agentcore.ChatModel
 }
 
-// SwappableModel 是可热切换 ChatModel 包装器.
-// đãbắt đầu请求继续使用旧实例;tiếp theo请求自动切到新实例.
+// SwappableModel 是可热chuyển ChatModel 包装器.
+// đãbắt đầuyêu cầutiếp使用旧thể hiện;tiếp theoyêu cầutự động切到新thể hiện.
 type SwappableModel struct {
 	*agentcore.SwappableModel
-	mu       sync.RWMutex
+	mu sync.RWMutex
 	provider string
-	name     string
+	name string
 }
 
 func NewSwappableModel(provider, name string, model agentcore.ChatModel) *SwappableModel {
 	return &SwappableModel{
 		SwappableModel: agentcore.NewSwappableModel(model),
-		provider:       provider,
-		name:           name,
+		provider: provider,
+		name: name,
 	}
 }
 
@@ -79,7 +79,7 @@ func (m *SwappableModel) Info() llm.ModelInfo {
 		return modelInfo
 	}
 	return llm.ModelInfo{
-		Name:     m.name,
+		Name: m.name,
 		Provider: m.provider,
 	}
 }
@@ -105,12 +105,12 @@ func (m *SwappableModel) Current() (provider, name string) {
 	return m.provider, m.name
 }
 
-// ModelSet 持有按nhân vật分配model实例，chưacấu hìnhnhân vậtquay lại到mặc địnhmodel.
+// ModelSet 持有按nhân vậtphân bổmodelthể hiện，chưacấu hìnhnhân vậtquay lại到mặc địnhmodel.
 type ModelSet struct {
-	Default   *SwappableModel
-	models    map[string]*SwappableModel
+	Default *SwappableModel
+	models map[string]*SwappableModel
 	fallbacks map[string][]modelTarget
-	config    Config
+	config Config
 }
 
 // ForRole trả về指定nhân vậtmodel，chưacấu hình时trả vềmặc địnhmodel.
@@ -121,8 +121,8 @@ func (ms *ModelSet) ForRole(role string) agentcore.ChatModel {
 	return ms.Default
 }
 
-// ForRoleWithFailover trả về带有单次请求级 fallback nhân vậtmodel.
-// 仅当该nhân vật显式cấu hình了 fallbacks 时生效;chưacấu hình时退化为普通model.
+// ForRoleWithFailover trả về带有单次yêu cầu级 fallback nhân vậtmodel.
+// 仅当该nhân vậtrõcấu hình了 fallbacks 时生效;chưacấu hình时退化为普通model.
 func (ms *ModelSet) ForRoleWithFailover(role string, report FailoverReporter) agentcore.ChatModel {
 	primary, ok := ms.models[role]
 	if !ok {
@@ -133,14 +133,14 @@ func (ms *ModelSet) ForRoleWithFailover(role string, report FailoverReporter) ag
 		return primary
 	}
 	return &failoverModel{
-		role:      role,
-		primary:   primary,
+		role: role,
+		primary: primary,
 		fallbacks: append([]modelTarget(nil), targets...),
-		report:    report,
+		report: report,
 	}
 }
 
-// Summary trả vềmodel分配tóm tắt（供nhật ký使用）.
+// Summary trả vềmodelphân bổtóm tắt(供nhật ký使用).
 func (ms *ModelSet) Summary() string {
 	var parts []string
 	for role, m := range ms.models {
@@ -170,8 +170,8 @@ func (ms *ModelSet) CurrentSelection(role string) (provider, model string, expli
 	return provider, model, false
 }
 
-// Swap 切换mặc địnhmodel或指定nhân vậtmodel.
-// role 为空或 "default" 时切换mặc địnhmodel;其他nhân vật切换为显式覆盖.
+// Swap chuyểnmặc địnhmodel或指定nhân vậtmodel.
+// role 为空或 "default" 时chuyểnmặc địnhmodel;其他nhân vậtchuyển为rõ覆盖.
 func (ms *ModelSet) Swap(role, provider, model string) error {
 	pc, ok := ms.config.Providers[provider]
 	if !ok {
@@ -179,7 +179,7 @@ func (ms *ModelSet) Swap(role, provider, model string) error {
 	}
 	next, err := createModelFromConfig(provider, model, pc, make(map[string]agentcore.ChatModel))
 	if err != nil {
-		return fmt.Errorf("切换model失败: %w", err)
+		return fmt.Errorf("chuyểnmodelthất bại: %w", err)
 	}
 
 	if role == "" || role == "default" {
@@ -199,8 +199,8 @@ func (ms *ModelSet) Swap(role, provider, model string) error {
 	return nil
 }
 
-// ModelName từ ChatModel trong提取hiện tạimodel名，失败trả về空字符串.
-// 支持 SwappableModel 热切换:调用时总是trả về最新值.
+// ModelName từ ChatModel trongtrích xuấthiện tạimodel名，thất bạitrả về空chuỗi ký tự.
+// ủng hộ SwappableModel 热chuyển:调用时总是trả vềmới nhất值.
 func ModelName(m agentcore.ChatModel) string {
 	if info, ok := m.(interface{ Info() llm.ModelInfo }); ok {
 		return info.Info().Name
@@ -208,8 +208,8 @@ func ModelName(m agentcore.ChatModel) string {
 	return ""
 }
 
-// NewModelSet 根据cấu hìnhtạo多model集合.
-// 相同 provider+model 组合复用同一个实例.
+// NewModelSet 根据cấu hìnhtạo多modeltập hợp.
+// giống provider+model tổ hợp复用同一个thể hiện.
 func NewModelSet(cfg Config) (*ModelSet, error) {
 	cache := make(map[string]agentcore.ChatModel)
 
@@ -221,10 +221,10 @@ func NewModelSet(cfg Config) (*ModelSet, error) {
 	}
 
 	ms := &ModelSet{
-		Default:   NewSwappableModel(cfg.Provider, cfg.ModelName, defaultModel),
-		models:    make(map[string]*SwappableModel),
+		Default: NewSwappableModel(cfg.Provider, cfg.ModelName, defaultModel),
+		models: make(map[string]*SwappableModel),
 		fallbacks: make(map[string][]modelTarget),
-		config:    cfg,
+		config: cfg,
 	}
 
 	// tạonhân vật覆盖model
@@ -238,7 +238,7 @@ func NewModelSet(cfg Config) (*ModelSet, error) {
 			return nil, fmt.Errorf("role %s model: %w", role, err)
 		}
 		ms.models[role] = NewSwappableModel(rc.Provider, rc.Model, m)
-		slog.Info("nhân vậtmodel分配", "module", "config", "role", role, "provider", rc.Provider, "model", rc.Model)
+		slog.Info("nhân vậtmodelphân bổ", "module", "config", "role", role, "provider", rc.Provider, "model", rc.Model)
 		if len(rc.Fallbacks) == 0 {
 			continue
 		}
@@ -255,8 +255,8 @@ func NewModelSet(cfg Config) (*ModelSet, error) {
 			}
 			targets = append(targets, modelTarget{
 				provider: fallback.Provider,
-				name:     fallback.Model,
-				model:    fm,
+				name: fallback.Model,
+				model: fm,
 			})
 		}
 		ms.fallbacks[role] = targets
@@ -265,7 +265,7 @@ func NewModelSet(cfg Config) (*ModelSet, error) {
 	return ms, nil
 }
 
-// createModelFromConfig tạo或复用 ChatModel 实例.
+// createModelFromConfig tạo或复用 ChatModel thể hiện.
 func createModelFromConfig(providerKey, model string, pc ProviderConfig, cache map[string]agentcore.ChatModel) (agentcore.ChatModel, error) {
 	cacheKey := providerKey + "|" + model
 	if m, ok := cache[cacheKey]; ok {
@@ -274,7 +274,7 @@ func createModelFromConfig(providerKey, model string, pc ProviderConfig, cache m
 
 	providerType, err := pc.ProviderType(providerKey)
 	if err != nil {
-		return nil, fmt.Errorf("解析 provider kiểu失败: %w", err)
+		return nil, fmt.Errorf("phân tích provider kiểuthất bại: %w", err)
 	}
 
 	m, err := llm.NewModel(providerType, model,
@@ -292,10 +292,10 @@ func createModelFromConfig(providerKey, model string, pc ProviderConfig, cache m
 }
 
 type failoverModel struct {
-	role      string
-	primary   *SwappableModel
+	role string
+	primary *SwappableModel
 	fallbacks []modelTarget
-	report    FailoverReporter
+	report FailoverReporter
 }
 
 func (m *failoverModel) Generate(ctx context.Context, messages []agentcore.Message, tools []agentcore.ToolSpec, opts ...agentcore.CallOption) (*agentcore.LLMResponse, error) {
@@ -338,8 +338,8 @@ func (m *failoverModel) GenerateStream(ctx context.Context, messages []agentcore
 		}
 		if resp != nil {
 			out <- agentcore.StreamEvent{
-				Type:       agentcore.StreamEventDone,
-				Message:    resp.Message,
+				Type: agentcore.StreamEventDone,
+				Message: resp.Message,
 				StopReason: resp.Message.StopReason,
 			}
 			return
@@ -397,8 +397,8 @@ func (m *failoverModel) currentTarget() modelTarget {
 	provider, name := m.primary.Current()
 	return modelTarget{
 		provider: provider,
-		name:     name,
-		model:    m.primary,
+		name: name,
+		model: m.primary,
 	}
 }
 
@@ -429,13 +429,13 @@ func (m *failoverModel) pickFallback(current modelTarget, err error) (modelTarge
 func (m *failoverModel) reportFailover(from, to modelTarget, reason string, err error) {
 	if m.report != nil {
 		m.report(FailoverEvent{
-			Role:         m.role,
-			Reason:       reason,
+			Role: m.role,
+			Reason: reason,
 			FromProvider: from.provider,
-			FromModel:    from.name,
-			ToProvider:   to.provider,
-			ToModel:      to.name,
-			Err:          err,
+			FromModel: from.name,
+			ToProvider: to.provider,
+			ToModel: to.name,
+			Err: err,
 		})
 	}
 }

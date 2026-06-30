@@ -8,14 +8,14 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// WorldStore 管理时间线,tiềm ẩn,人物quan hệ,trạng thái变化,世界规则,风格规则,xem xét和交接.
+// WorldStore quản lýdòng thời gian,tiềm ẩn,人物quan hệ,trạng tháithay đổi,世界quy tắc,风格quy tắc,xem xét和交接.
 type WorldStore struct{ io *IO }
 
 func NewWorldStore(io *IO) *WorldStore { return &WorldStore{io: io} }
 
-// ── 时间线 ──
+// ── dòng thời gian ──
 
-// SaveTimeline 全量ghi timeline.json + timeline.md（nguyên tửghi）.
+// SaveTimeline toàn bộghi timeline.json + timeline.md(nguyên tửghi).
 func (s *WorldStore) SaveTimeline(events []domain.TimelineEvent) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("timeline.json", events); err != nil {
@@ -25,7 +25,7 @@ func (s *WorldStore) SaveTimeline(events []domain.TimelineEvent) error {
 	})
 }
 
-// LoadTimeline đọc时间线.
+// LoadTimeline đọcdòng thời gian.
 func (s *WorldStore) LoadTimeline() ([]domain.TimelineEvent, error) {
 	var events []domain.TimelineEvent
 	if err := s.io.ReadJSON("timeline.json", &events); err != nil {
@@ -37,7 +37,7 @@ func (s *WorldStore) LoadTimeline() ([]domain.TimelineEvent, error) {
 	return events, nil
 }
 
-// AppendTimelineEvents 追加时间线sự kiện.
+// AppendTimelineEvents thêm vàodòng thời giansự kiện.
 func (s *WorldStore) AppendTimelineEvents(newEvents []domain.TimelineEvent) error {
 	return s.io.WithWriteLock(func() error {
 		var existing []domain.TimelineEvent
@@ -54,7 +54,7 @@ func (s *WorldStore) AppendTimelineEvents(newEvents []domain.TimelineEvent) erro
 	})
 }
 
-// LoadRecentTimeline trả về最近 window 章内时间线sự kiện.
+// LoadRecentTimeline trả về最近 window 章内dòng thời giansự kiện.
 func (s *WorldStore) LoadRecentTimeline(current, window int) ([]domain.TimelineEvent, error) {
 	all, err := s.LoadTimeline()
 	if err != nil {
@@ -72,7 +72,7 @@ func (s *WorldStore) LoadRecentTimeline(current, window int) ([]domain.TimelineE
 
 // ── tiềm ẩn ──
 
-// SaveForeshadowLedger 全量ghi foreshadow_ledger.json + foreshadow_ledger.md（nguyên tửghi）.
+// SaveForeshadowLedger toàn bộghi foreshadow_ledger.json + foreshadow_ledger.md(nguyên tửghi).
 func (s *WorldStore) SaveForeshadowLedger(entries []domain.ForeshadowEntry) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("foreshadow_ledger.json", entries); err != nil {
@@ -94,7 +94,7 @@ func (s *WorldStore) LoadForeshadowLedger() ([]domain.ForeshadowEntry, error) {
 	return entries, nil
 }
 
-// UpdateForeshadow 批量应用tiềm ẩn增量操作.
+// UpdateForeshadow 批量应用tiềm ẩntăng操作.
 func (s *WorldStore) UpdateForeshadow(chapter int, updates []domain.ForeshadowUpdate) error {
 	return s.io.WithWriteLock(func() error {
 		var entries []domain.ForeshadowEntry
@@ -112,10 +112,10 @@ func (s *WorldStore) UpdateForeshadow(chapter int, updates []domain.ForeshadowUp
 			case "plant":
 				idx[u.ID] = len(entries)
 				entries = append(entries, domain.ForeshadowEntry{
-					ID:          u.ID,
+					ID: u.ID,
 					Description: u.Description,
-					PlantedAt:   chapter,
-					Status:      "planted",
+					PlantedAt: chapter,
+					Status: "planted",
 				})
 			case "advance":
 				if i, ok := idx[u.ID]; ok {
@@ -152,7 +152,7 @@ func (s *WorldStore) LoadActiveForeshadow() ([]domain.ForeshadowEntry, error) {
 
 // ── 人物quan hệ ──
 
-// SaveRelationships 全量ghi relationship_state.json + relationship_state.md（nguyên tửghi）.
+// SaveRelationships toàn bộghi relationship_state.json + relationship_state.md(nguyên tửghi).
 func (s *WorldStore) SaveRelationships(entries []domain.RelationshipEntry) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("relationship_state.json", entries); err != nil {
@@ -174,7 +174,7 @@ func (s *WorldStore) LoadRelationships() ([]domain.RelationshipEntry, error) {
 	return entries, nil
 }
 
-// UpdateRelationships 合并quan hệ变化.
+// UpdateRelationships hợp nhấtquan hệthay đổi.
 func (s *WorldStore) UpdateRelationships(changes []domain.RelationshipEntry) error {
 	return s.io.WithWriteLock(func() error {
 		var existing []domain.RelationshipEntry
@@ -204,9 +204,9 @@ func (s *WorldStore) UpdateRelationships(changes []domain.RelationshipEntry) err
 	})
 }
 
-// ── trạng thái变化 ──
+// ── trạng tháithay đổi ──
 
-// AppendStateChanges 追加nhân vậttrạng thái变化.
+// AppendStateChanges thêm vàonhân vậttrạng tháithay đổi.
 func (s *WorldStore) AppendStateChanges(changes []domain.StateChange) error {
 	return s.io.WithWriteLock(func() error {
 		var existing []domain.StateChange
@@ -219,7 +219,7 @@ func (s *WorldStore) AppendStateChanges(changes []domain.StateChange) error {
 	})
 }
 
-// LoadStateChanges đọc全部trạng thái变化ghi chép.
+// LoadStateChanges đọctoàn bộtrạng tháithay đổighi chép.
 func (s *WorldStore) LoadStateChanges() ([]domain.StateChange, error) {
 	var changes []domain.StateChange
 	if err := s.io.ReadJSON("meta/state_changes.json", &changes); err != nil {
@@ -231,9 +231,9 @@ func (s *WorldStore) LoadStateChanges() ([]domain.StateChange, error) {
 	return changes, nil
 }
 
-// ── 世界规则 ──
+// ── 世界quy tắc ──
 
-// SaveWorldRules 全量ghi world_rules.json + world_rules.md（nguyên tửghi）.
+// SaveWorldRules toàn bộghi world_rules.json + world_rules.md(nguyên tửghi).
 func (s *WorldStore) SaveWorldRules(rules []domain.WorldRule) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("world_rules.json", rules); err != nil {
@@ -243,7 +243,7 @@ func (s *WorldStore) SaveWorldRules(rules []domain.WorldRule) error {
 	})
 }
 
-// LoadWorldRules đọc世界规则.
+// LoadWorldRules đọc世界quy tắc.
 func (s *WorldStore) LoadWorldRules() ([]domain.WorldRule, error) {
 	var rules []domain.WorldRule
 	if err := s.io.ReadJSON("world_rules.json", &rules); err != nil {
@@ -255,14 +255,14 @@ func (s *WorldStore) LoadWorldRules() ([]domain.WorldRule, error) {
 	return rules, nil
 }
 
-// ── 风格规则 ──
+// ── 风格quy tắc ──
 
-// SaveStyleRules lưu写作风格规则.
+// SaveStyleRules lưuphong cách viếtquy tắc.
 func (s *WorldStore) SaveStyleRules(rules domain.WritingStyleRules) error {
 	return s.io.WriteJSON("meta/style_rules.json", rules)
 }
 
-// LoadStyleRules đọc写作风格规则.
+// LoadStyleRules đọcphong cách viếtquy tắc.
 func (s *WorldStore) LoadStyleRules() (*domain.WritingStyleRules, error) {
 	var rules domain.WritingStyleRules
 	if err := s.io.ReadJSON("meta/style_rules.json", &rules); err != nil {
@@ -285,8 +285,8 @@ func (s *WorldStore) SaveReview(r domain.ReviewEntry) error {
 	return s.io.WriteJSON(rel, r)
 }
 
-// HasArcReview kiểm tra指定chương（弧末章）是否đãlưu scope=arc 评审.
-// 读失败按"chưalưu"xử lý，让 Router 倾向于重派而không是跳过.
+// HasArcReview kiểm tra指定chương(chuỗi末章)是否đãlưu scope=arc 评审.
+// 读thất bại按"chưalưu"xử lý，让 Router 倾向于重派而không是bỏ qua.
 func (s *WorldStore) HasArcReview(chapter int) bool {
 	rv, err := s.LoadReview(chapter)
 	return err == nil && rv != nil && rv.Scope == "arc"
@@ -304,7 +304,7 @@ func (s *WorldStore) LoadReview(chapter int) (*domain.ReviewEntry, error) {
 	return &r, nil
 }
 
-// LoadLastReview đọc最近一次全局xem xét.
+// LoadLastReview đọc最近一次toàn cụcxem xét.
 func (s *WorldStore) LoadLastReview(fromChapter int) (*domain.ReviewEntry, error) {
 	for ch := fromChapter; ch >= 1; ch-- {
 		var r domain.ReviewEntry
@@ -330,11 +330,11 @@ func pairKey(a, b string) string {
 
 func renderTimeline(events []domain.TimelineEvent) string {
 	var b strings.Builder
-	b.WriteString("# 时间线\n\n")
+	b.WriteString("# dòng thời gian\n\n")
 	for _, e := range events {
 		chars := ""
 		if len(e.Characters) > 0 {
-			chars = "（" + strings.Join(e.Characters, ",") + "）"
+			chars = "(" + strings.Join(e.Characters, ",") + ")"
 		}
 		fmt.Fprintf(&b, "- **第 %d 章 [%s]**:%s%s\n", e.Chapter, e.Time, e.Event, chars)
 	}
@@ -347,7 +347,7 @@ func renderForeshadow(entries []domain.ForeshadowEntry) string {
 	for _, e := range entries {
 		status := e.Status
 		if e.ResolvedAt > 0 {
-			status = fmt.Sprintf("đãthu hồi（第 %d 章）", e.ResolvedAt)
+			status = fmt.Sprintf("đãthu hồi(第 %d 章)", e.ResolvedAt)
 		}
 		fmt.Fprintf(&b, "- **[%s]** %s — 埋设于第 %d 章，trạng thái:%s\n",
 			e.ID, e.Description, e.PlantedAt, status)
@@ -359,7 +359,7 @@ func renderRelationships(entries []domain.RelationshipEntry) string {
 	var b strings.Builder
 	b.WriteString("# 人物quan hệ\n\n")
 	for _, e := range entries {
-		fmt.Fprintf(&b, "- **%s ↔ %s**:%s（第 %d 章）\n",
+		fmt.Fprintf(&b, "- **%s ↔ %s**:%s(第 %d 章)\n",
 			e.CharacterA, e.CharacterB, e.Relation, e.Chapter)
 	}
 	return b.String()
@@ -380,13 +380,13 @@ func renderWorldRules(rules []domain.WorldRule) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("# 世界观规则\n\n")
+	b.WriteString("# thế giới quanquy tắc\n\n")
 	for _, cat := range order {
 		fmt.Fprintf(&b, "## %s\n\n", cat)
 		for _, r := range grouped[cat] {
-			fmt.Fprintf(&b, "- **规则**:%s\n", r.Rule)
+			fmt.Fprintf(&b, "- **quy tắc**:%s\n", r.Rule)
 			if r.Boundary != "" {
-				fmt.Fprintf(&b, "  - 边界:%s\n", r.Boundary)
+				fmt.Fprintf(&b, " - biên giới:%s\n", r.Boundary)
 			}
 		}
 		b.WriteString("\n")

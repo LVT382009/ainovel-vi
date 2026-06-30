@@ -7,24 +7,24 @@ import (
 )
 
 var premiseHeadingAliases = map[string]string{
-	"题材定位":    "题材定位",
-	"题材和基调":   "题材和基调",
-	"核心冲突":    "核心冲突",
-	"主角目标":    "主角目标",
-	"结局方向":    "终局方向",
-	"终局方向":    "终局方向",
-	"写作禁区":    "写作禁区",
-	"差异化卖点":   "差异化卖点",
-	"差异化钩子":   "差异化钩子",
-	"核心兑现承诺":  "核心兑现承诺",
-	"nên事引擎":    "nên事引擎",
-	"quan hệ/成长主线": "quan hệ/成长主线",
-	"nâng cấpđường dẫn":    "nâng cấpđường dẫn",
-	"trong段转折":    "trong段转折",
-	"trong期转向":    "trong段转折",
-	"终局命题":    "终局命题",
-	"短篇适配性":   "短篇适配性",
-	"本作为什么适合短篇/单卷收束": "短篇适配性",
+	"题材定位": "题材定位",
+	"题材和基调": "题材和基调",
+	"lõixung đột": "lõixung đột",
+	"主角mục tiêu": "主角mục tiêu",
+	"kết方向": "终局方向",
+	"终局方向": "终局方向",
+	"写作禁区": "写作禁区",
+	"khác biệt化卖点": "khác biệt化卖点",
+	"khác biệt化móc nối": "khác biệt化móc nối",
+	"lõi兑现cam kết": "lõi兑现cam kết",
+	"nên事引擎": "nên事引擎",
+	"quan hệ/trưởng thành主线": "quan hệ/trưởng thành主线",
+	"nâng cấpđường dẫn": "nâng cấpđường dẫn",
+	"trongđoạnbước ngoặt": "trongđoạnbước ngoặt",
+	"trong期转向": "trongđoạnbước ngoặt",
+	"终局命题": "终局命题",
+	"短篇thích ứng性": "短篇thích ứng性",
+	"本作为什么适合短篇/单tập收束": "短篇thích ứng性",
 }
 
 func parsePremiseSections(premise string) map[string]string {
@@ -86,8 +86,8 @@ func premiseStructure(premise string, tier domain.PlanningTier) map[string]any {
 
 	structure := map[string]any{
 		"template_ready": len(missing) == 0,
-		"found":          found,
-		"missing":        missing,
+		"found": found,
+		"missing": missing,
 	}
 	if len(sections) > 0 {
 		structure["section_count"] = len(sections)
@@ -99,32 +99,32 @@ func requiredPremiseHeadings(tier domain.PlanningTier) []string {
 	common := []string{
 		"题材和基调",
 		"题材定位",
-		"核心冲突",
-		"主角目标",
+		"lõixung đột",
+		"主角mục tiêu",
 		"终局方向",
 		"写作禁区",
-		"差异化卖点",
-		"差异化钩子",
-		"核心兑现承诺",
+		"khác biệt化卖点",
+		"khác biệt化móc nối",
+		"lõi兑现cam kết",
 	}
 
 	switch tier {
 	case domain.PlanningTierLong:
 		return append(common,
 			"nên事引擎",
-			"quan hệ/成长主线",
+			"quan hệ/trưởng thành主线",
 			"nâng cấpđường dẫn",
-			"trong段转折",
+			"trongđoạnbước ngoặt",
 			"终局命题",
 		)
 	case domain.PlanningTierMid:
 		return append(common,
 			"nên事引擎",
-			"trong段转折",
+			"trongđoạnbước ngoặt",
 		)
 	case domain.PlanningTierShort:
 		return append(common,
-			"短篇适配性",
+			"短篇thích ứng性",
 		)
 	default:
 		return common

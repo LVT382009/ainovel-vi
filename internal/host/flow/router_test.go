@@ -12,12 +12,12 @@ import (
 	storepkg "github.com/voocel/ainovel-cli/internal/store"
 )
 
-// helper:构造一个处于 Writing 阶段,分层模式 Progress.
+// helper:构造一个处于 Writing phễu,分层mô hình Progress.
 func writingProgress(completed []int, flow domain.FlowState) *domain.Progress {
 	return &domain.Progress{
-		Phase:             domain.PhaseWriting,
-		Flow:              flow,
-		Layered:           true,
+		Phase: domain.PhaseWriting,
+		Flow: flow,
+		Layered: true,
 		CompletedChapters: completed,
 	}
 }
@@ -85,19 +85,19 @@ func TestRoute_SteeringDelegatesToLLM(t *testing.T) {
 func TestRoute_ArcEndNeedsReview(t *testing.T) {
 	p := writingProgress([]int{10}, domain.FlowWriting)
 	s := State{
-		Progress:      p,
+		Progress: p,
 		LastCompleted: 10,
 		ArcBoundary: &storepkg.ArcBoundary{
 			IsArcEnd: true,
-			Volume:   1,
-			Arc:      2,
+			Volume: 1,
+			Arc: 2,
 		},
 	}
 	got := Route(s)
 	if got == nil || got.Agent != "editor" {
 		t.Fatalf("expected editor for arc review, got %+v", got)
 	}
-	if got.Reason != "弧末评审chưahoàn thành" {
+	if got.Reason != "chuỗi末评审chưahoàn thành" {
 		t.Errorf("reason mismatch: %q", got.Reason)
 	}
 }
@@ -105,17 +105,17 @@ func TestRoute_ArcEndNeedsReview(t *testing.T) {
 func TestRoute_ArcEndHasReviewNeedsSummary(t *testing.T) {
 	p := writingProgress([]int{10}, domain.FlowWriting)
 	s := State{
-		Progress:      p,
+		Progress: p,
 		LastCompleted: 10,
 		ArcBoundary: &storepkg.ArcBoundary{
 			IsArcEnd: true,
-			Volume:   1,
-			Arc:      2,
+			Volume: 1,
+			Arc: 2,
 		},
 		HasArcReview: true,
 	}
 	got := Route(s)
-	if got == nil || got.Agent != "editor" || got.Reason != "弧tóm tắtchưahoàn thành" {
+	if got == nil || got.Agent != "editor" || got.Reason != "chuỗitóm tắtchưahoàn thành" {
 		t.Fatalf("expected arc summary editor call, got %+v", got)
 	}
 }
@@ -123,19 +123,19 @@ func TestRoute_ArcEndHasReviewNeedsSummary(t *testing.T) {
 func TestRoute_VolumeEndNeedsVolumeSummary(t *testing.T) {
 	p := writingProgress([]int{20}, domain.FlowWriting)
 	s := State{
-		Progress:      p,
+		Progress: p,
 		LastCompleted: 20,
 		ArcBoundary: &storepkg.ArcBoundary{
-			IsArcEnd:    true,
+			IsArcEnd: true,
 			IsVolumeEnd: true,
-			Volume:      1,
-			Arc:         3,
+			Volume: 1,
+			Arc: 3,
 		},
-		HasArcReview:  true,
+		HasArcReview: true,
 		HasArcSummary: true,
 	}
 	got := Route(s)
-	if got == nil || got.Reason != "卷tóm tắtchưahoàn thành" {
+	if got == nil || got.Reason != "tậptóm tắtchưahoàn thành" {
 		t.Fatalf("expected volume summary request, got %+v", got)
 	}
 }
@@ -143,24 +143,24 @@ func TestRoute_VolumeEndNeedsVolumeSummary(t *testing.T) {
 func TestRoute_NeedsArcExpansion(t *testing.T) {
 	p := writingProgress([]int{10}, domain.FlowWriting)
 	s := State{
-		Progress:      p,
+		Progress: p,
 		LastCompleted: 10,
 		ArcBoundary: &storepkg.ArcBoundary{
-			IsArcEnd:       true,
-			Volume:         1,
-			Arc:            2,
-			NextVolume:     1,
-			NextArc:        3,
+			IsArcEnd: true,
+			Volume: 1,
+			Arc: 2,
+			NextVolume: 1,
+			NextArc: 3,
 			NeedsExpansion: true,
 		},
-		HasArcReview:  true,
+		HasArcReview: true,
 		HasArcSummary: true,
 	}
 	got := Route(s)
 	if got == nil || got.Agent != "architect_long" {
 		t.Fatalf("expected architect_long for expansion, got %+v", got)
 	}
-	if got.Reason != "下一弧骨架待展开" {
+	if got.Reason != "下一chuỗi骨架待mở" {
 		t.Errorf("reason mismatch: %q", got.Reason)
 	}
 }
@@ -168,21 +168,21 @@ func TestRoute_NeedsArcExpansion(t *testing.T) {
 func TestRoute_NeedsNewVolume(t *testing.T) {
 	p := writingProgress([]int{30}, domain.FlowWriting)
 	s := State{
-		Progress:      p,
+		Progress: p,
 		LastCompleted: 30,
 		ArcBoundary: &storepkg.ArcBoundary{
-			IsArcEnd:       true,
-			IsVolumeEnd:    true,
-			Volume:         2,
-			Arc:            4,
+			IsArcEnd: true,
+			IsVolumeEnd: true,
+			Volume: 2,
+			Arc: 4,
 			NeedsNewVolume: true,
 		},
-		HasArcReview:     true,
-		HasArcSummary:    true,
+		HasArcReview: true,
+		HasArcSummary: true,
 		HasVolumeSummary: true,
 	}
 	got := Route(s)
-	if got == nil || got.Agent != "architect_long" || got.Reason != "卷末需决定追加新卷或kết thúc全书" {
+	if got == nil || got.Agent != "architect_long" || got.Reason != "tập末需决定thêm vào新tập或kết thúc全书" {
 		t.Fatalf("expected append_volume/complete_book dispatch, got %+v", got)
 	}
 }
@@ -203,18 +203,18 @@ func TestRoute_NormalContinue(t *testing.T) {
 }
 
 func TestRoute_ArcEndNonLayeredSkipsBoundary(t *testing.T) {
-	// 非 Layered 模式即使 ArcBoundary 非 nil 也không走弧末分支
+	// 非 Layered mô hình即使 ArcBoundary 非 nil 也không走chuỗi末分支
 	p := &domain.Progress{
-		Phase:             domain.PhaseWriting,
-		Flow:              domain.FlowWriting,
-		Layered:           false,
+		Phase: domain.PhaseWriting,
+		Flow: domain.FlowWriting,
+		Layered: false,
 		CompletedChapters: []int{10},
-		TotalChapters:     20,
+		TotalChapters: 20,
 	}
 	s := State{
-		Progress:      p,
+		Progress: p,
 		LastCompleted: 10,
-		ArcBoundary:   &storepkg.ArcBoundary{IsArcEnd: true, Volume: 1, Arc: 2},
+		ArcBoundary: &storepkg.ArcBoundary{IsArcEnd: true, Volume: 1, Arc: 2},
 	}
 	got := Route(s)
 	if got == nil || got.Agent != "writer" {
@@ -223,8 +223,8 @@ func TestRoute_ArcEndNonLayeredSkipsBoundary(t *testing.T) {
 }
 
 func TestFormatMessage(t *testing.T) {
-	msg := FormatMessage(&Instruction{Agent: "writer", Task: "写第 5 章", Reason: "续写"})
-	for _, want := range []string{"[Host 下达指令]", "subagent(writer, \"写第 5 章\")", "agent: writer", "task: \"写第 5 章\"", "续写", "phải原样使用", "không要改写 task", "không要先调 novel_context"} {
+	msg := FormatMessage(&Instruction{Agent: "writer", Task: "写第 5 章", Reason: "tiếp viết"})
+	for _, want := range []string{"[Host 下达指令]", "subagent(writer, \"写第 5 章\")", "agent: writer", "task: \"写第 5 章\"", "tiếp viết", "phải原样使用", "không要viết lại task", "không要先调 novel_context"} {
 		if !contains(msg, want) {
 			t.Errorf("message missing %q: %s", want, msg)
 		}
@@ -241,23 +241,23 @@ func contains(s, sub string) bool {
 }
 
 func TestDispatcher_TrackRepeat(t *testing.T) {
-	// khôngcần真实 coordinator / store;trackRepeat 只读自己bộ đệm.
+	// khôngcầnthật coordinator / store;trackRepeat 只读自己bộ đệm.
 	d := &Dispatcher{}
-	inst := &Instruction{Agent: "writer", Task: "写第 5 章", Reason: "续写"}
+	inst := &Instruction{Agent: "writer", Task: "写第 5 章", Reason: "tiếp viết"}
 	if got := d.trackRepeat(inst); got != 1 {
 		t.Fatalf("首次下达应计 1，got %d", got)
 	}
 	if got := d.trackRepeat(inst); got != 2 {
 		t.Fatalf("同 Agent+Task lặp lại下达应计 2，got %d", got)
 	}
-	// Reason không同,Agent+Task 相同时视为同一指令继续累计
-	sameTaskDiffReason := &Instruction{Agent: "writer", Task: "写第 5 章", Reason: "弧末sau继续"}
+	// Reason không同,Agent+Task giống时视为同一指令tiếptích lũy
+	sameTaskDiffReason := &Instruction{Agent: "writer", Task: "写第 5 章", Reason: "chuỗi末sautiếp"}
 	if got := d.trackRepeat(sameTaskDiffReason); got != 3 {
-		t.Fatalf("仅 Reason không同应视为lặp lại累计到 3，got %d", got)
+		t.Fatalf("仅 Reason không同应视为lặp lạitích lũy到 3，got %d", got)
 	}
-	other := &Instruction{Agent: "writer", Task: "写第 6 章", Reason: "续写"}
+	other := &Instruction{Agent: "writer", Task: "写第 6 章", Reason: "tiếp viết"}
 	if got := d.trackRepeat(other); got != 1 {
-		t.Fatalf("Task 变更sau应重置为 1，got %d", got)
+		t.Fatalf("Task thay đổisau应đặt lại为 1，got %d", got)
 	}
 	d.ResetRepeat()
 	if got := d.trackRepeat(other); got != 1 {
@@ -266,13 +266,13 @@ func TestDispatcher_TrackRepeat(t *testing.T) {
 }
 
 func TestFormatDispatchMessage_RepeatNotice(t *testing.T) {
-	inst := &Instruction{Agent: "writer", Task: "写第 5 章", Reason: "续写"}
+	inst := &Instruction{Agent: "writer", Task: "写第 5 章", Reason: "tiếp viết"}
 	first := formatDispatchMessage(inst, 1)
 	if first != FormatMessage(inst) {
 		t.Fatalf("首次下达không应附加lặp lại注记: %s", first)
 	}
 	third := formatDispatchMessage(inst, 3)
-	for _, want := range []string{"第 3 次下达", "路由事实chưa变化", "novel_context", "改派"} {
+	for _, want := range []string{"第 3 次下达", "định tuyến事实chưathay đổi", "novel_context", "改派"} {
 		if !contains(third, want) {
 			t.Errorf("lặp lại注记thiếu %q: %s", want, third)
 		}
@@ -288,19 +288,19 @@ func TestDispatcher_OnRepeatFiresOnceAtThreshold(t *testing.T) {
 
 	inst := &Instruction{Agent: "writer", Task: "写第 5 章"}
 	for range 6 {
-		d.trackRepeat(inst) // n=1..6:只在 n==3 时回调一次
+		d.trackRepeat(inst) // n=1..6:只在 n==3 时gọi lại一次
 	}
 	if len(fired) != 1 || fired[0] != fmt.Sprintf("writer|写第 5 章|%d", repeatNotifyAt) {
 		t.Fatalf("应恰好在第 %d 次kích hoạt一次，got %v", repeatNotifyAt, fired)
 	}
 
-	// 键变更sau重新武装:换任务再连续 3 次 → 再kích hoạt一次
+	// 键thay đổisau重新武装:换nhiệm vụ再liên tục 3 次 → 再kích hoạt一次
 	other := &Instruction{Agent: "writer", Task: "写第 6 章"}
 	for range 3 {
 		d.trackRepeat(other)
 	}
 	if len(fired) != 2 {
-		t.Fatalf("键变更sau应重新武装，got %v", fired)
+		t.Fatalf("键thay đổisau应重新武装，got %v", fired)
 	}
 }
 
@@ -319,7 +319,7 @@ func TestDispatcher_SteersAfterSuccessfulBoundaryToolBeforeNextModelCall(t *test
 		agentcore.WithModel(sequentialFlowTestModel(func(i int, req *agentcore.LLMRequest) (*agentcore.LLMResponse, error) {
 			if i == 0 {
 				return &agentcore.LLMResponse{Message: flowTestToolCallMsg(agentcore.ToolCall{
-					ID:   "tc-subagent",
+					ID: "tc-subagent",
 					Name: "subagent",
 					Args: json.RawMessage(`{"agent":"architect_long","task":"plan"}`),
 				})}, nil
@@ -370,7 +370,7 @@ func TestDispatcher_SteersAfterSuccessfulBoundaryToolBeforeNextModelCall(t *test
 }
 
 type flowTestSequentialModel struct {
-	fn  func(i int, req *agentcore.LLMRequest) (*agentcore.LLMResponse, error)
+	fn func(i int, req *agentcore.LLMRequest) (*agentcore.LLMResponse, error)
 	idx int64
 }
 
@@ -402,8 +402,8 @@ func (m *flowTestSequentialModel) SupportsTools() bool { return true }
 
 func flowTestAssistantMsg(text string, stop agentcore.StopReason) agentcore.Message {
 	return agentcore.Message{
-		Role:       agentcore.RoleAssistant,
-		Content:    []agentcore.ContentBlock{agentcore.TextBlock(text)},
+		Role: agentcore.RoleAssistant,
+		Content: []agentcore.ContentBlock{agentcore.TextBlock(text)},
 		StopReason: stop,
 	}
 }
@@ -414,8 +414,8 @@ func flowTestToolCallMsg(calls ...agentcore.ToolCall) agentcore.Message {
 		blocks[i] = agentcore.ToolCallBlock(call)
 	}
 	return agentcore.Message{
-		Role:       agentcore.RoleAssistant,
-		Content:    blocks,
+		Role: agentcore.RoleAssistant,
+		Content: blocks,
 		StopReason: agentcore.StopReasonToolUse,
 	}
 }

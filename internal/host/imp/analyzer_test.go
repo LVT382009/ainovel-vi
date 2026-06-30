@@ -11,23 +11,23 @@ import (
 )
 
 const validAnalyzerEnvelope = `=== SUMMARY ===
-林晚收到匿名爆料后，在档案馆发现失踪者全部姓陈，并在祭品旁找到陈姓家族祖宅地址。
+Linh Vãn nhận được tin tố nặc danh, tại văn khố phát hiện người mất tích đều họ Trần, và bên cạnh lễ phẩm tìm thấy địa chỉ phủ đệ gia tộc họ Trần.
 
 === CHARACTERS ===
-["林晚","档案馆管理员"]
+["Linh Vãn","quản lý văn khố"]
 
 === KEY_EVENTS ===
-["林晚收到匿名信","在档案馆发现陈姓共同点","找到祖宅地址"]
+["Linh Vãn nhận được tin tố nặc danh","Tại văn khố phát hiện điểm chung họ Trần","Tìm thấy địa chỉ phủ đệ"]
 
 === TIMELINE ===
 [
-  {"time":"傍晚","event":"林晚收到匿名信","characters":["林晚"]},
-  {"time":"次日","event":"档案馆走访","characters":["林晚","档案馆管理员"]}
+  {"time":"Chiều tà","event":"Linh Vãn nhận được tin tố nặc danh","characters":["Linh Vãn"]},
+  {"time":"Ngày hôm sau","event":"Đến văn khố điều tra","characters":["Linh Vãn","quản lý văn khố"]}
 ]
 
 === FORESHADOW ===
 [
-  {"id":"hk-chen-family","action":"plant","description":"陈姓家族với连环失踪案关联"}
+  {"id":"hk-chen-family","action":"plant","description":"Gia tộc họ Trần liên quan đến chuỗi vụ mất tích"}
 ]
 
 === RELATIONSHIPS ===
@@ -35,7 +35,7 @@ const validAnalyzerEnvelope = `=== SUMMARY ===
 
 === STATE_CHANGES ===
 [
-  {"entity":"林晚","field":"location","old_value":"编辑部","new_value":"档案馆","reason":"循迹追查"}
+  {"entity":"Linh Vãn","field":"location","old_value":"Tòa soạn","new_value":"Văn khố","reason":"Truy theo dấu vết"}
 ]
 
 === HOOK_TYPE ===
@@ -81,7 +81,7 @@ func TestParseAnalyzer_RejectsInvalidHookType(t *testing.T) {
 func TestParseAnalyzer_RejectsPlantWithoutDescription(t *testing.T) {
 	bad := strings.Replace(
 		validAnalyzerEnvelope,
-		`{"id":"hk-chen-family","action":"plant","description":"陈姓家族với连环失踪案关联"}`,
+		`{"id":"hk-chen-family","action":"plant","description":"Gia tộc họ Trần liên quan đến chuỗi vụ mất tích"}`,
 		`{"id":"hk-chen-family","action":"plant"}`,
 		1,
 	)
@@ -106,7 +106,7 @@ func TestPersistChapter_FullPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 准备 foundation:先用 ReverseFoundation+PersistFoundation 模拟 Phase 2 đãhoàn thành
+	// Chuẩn bị foundation: dùng ReverseFoundation+PersistFoundation giả lập Phase 2 đã hoàn thành
 	fr := mustParse(t, validEnvelope, 2)
 	if err := PersistFoundation(context.Background(), st, domain.PlanningTierShort, fr); err != nil {
 		t.Fatal(err)
@@ -117,10 +117,10 @@ func TestPersistChapter_FullPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 	commitTool := tools.NewCommitChapterTool(st)
-	body := "林晚翻开匿名信，发现一行潦草字迹...\n\n（正文略，>500 字以让 LoadChapterContent 通过校验）"
-	body = strings.Repeat(body, 10) // 凑够字数
+	body := "Linh Vãn mở thư tố nặc danh, phát hiện một hàng chữ viết ngoệch ngoạc...\n\n(Nội dung tóm tắt, >500 chữ để LoadChapterContent vượt kiểm tra)"
+	body = strings.Repeat(body, 10) // Đủ số chữ
 
-	if err := PersistChapter(context.Background(), st, commitTool, 1, "初遇", body, a); err != nil {
+	if err := PersistChapter(context.Background(), st, commitTool, 1, "Lần đầu gặp gỡ", body, a); err != nil {
 		t.Fatalf("PersistChapter: %v", err)
 	}
 
@@ -137,8 +137,8 @@ func TestPersistChapter_FullPipeline(t *testing.T) {
 		t.Errorf("foreshadow not persisted: %+v", hooks)
 	}
 
-	// 二次nộp同一章应是幂等（commit_chapter.IsChapterCompleted 短路）
-	if err := PersistChapter(context.Background(), st, commitTool, 1, "初遇", body, a); err != nil {
+	// Nộp lại cùng một chương phải lũy đẳng (commit_chapter.IsChapterCompleted ngắn mạch)
+	if err := PersistChapter(context.Background(), st, commitTool, 1, "Lần đầu gặp gỡ", body, a); err != nil {
 		t.Errorf("re-import should be idempotent, got: %v", err)
 	}
 	prog2, _ := st.Progress.Load()

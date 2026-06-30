@@ -13,14 +13,14 @@ import (
 )
 
 type terminalAskUser struct {
-	in  *bufio.Reader
+	in *bufio.Reader
 	out io.Writer
-	mu  sync.Mutex
+	mu sync.Mutex
 }
 
 func newTerminalAskUser(in io.Reader, out io.Writer) *terminalAskUser {
 	return &terminalAskUser{
-		in:  bufio.NewReader(in),
+		in: bufio.NewReader(in),
 		out: out,
 	}
 }
@@ -31,7 +31,7 @@ func (h *terminalAskUser) handle(ctx context.Context, questions []tools.Question
 
 	resp := &tools.AskUserResponse{
 		Answers: make(map[string]string, len(questions)),
-		Notes:   make(map[string]string),
+		Notes: make(map[string]string),
 	}
 
 	for _, q := range questions {
@@ -51,18 +51,18 @@ func (h *terminalAskUser) handle(ctx context.Context, questions []tools.Question
 func (h *terminalAskUser) askOne(ctx context.Context, q tools.Question) (string, string, error) {
 	fmt.Fprintf(h.out, "\n[%s] %s\n", q.Header, q.Question)
 	for i, opt := range q.Options {
-		fmt.Fprintf(h.out, "  %d. %s - %s\n", i+1, opt.Label, opt.Description)
+		fmt.Fprintf(h.out, " %d. %s - %s\n", i+1, opt.Label, opt.Description)
 	}
-	fmt.Fprintln(h.out, "  0. 自定义nhập")
+	fmt.Fprintln(h.out, " 0. 自định nghĩanhập")
 
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", "", err
 		}
 		if q.MultiSelect {
-			fmt.Fprint(h.out, "请nhập编号，多个用逗号分隔: ")
+			fmt.Fprint(h.out, "请nhậpmã số，多个用逗号分隔: ")
 		} else {
-			fmt.Fprint(h.out, "请nhập编号: ")
+			fmt.Fprint(h.out, "请nhậpmã số: ")
 		}
 
 		line, err := h.readLine()
@@ -75,17 +75,17 @@ func (h *terminalAskUser) askOne(ctx context.Context, q tools.Question) (string,
 			continue
 		}
 		if line == "0" {
-			fmt.Fprint(h.out, "请nhập自定义内容: ")
+			fmt.Fprint(h.out, "请nhập自định nghĩa内容: ")
 			note, err := h.readLine()
 			if err != nil {
 				return "", "", err
 			}
 			note = utils.CleanInputLine(note)
 			if note == "" {
-				fmt.Fprintln(h.out, "自定义内容không能为空，请thử lại.")
+				fmt.Fprintln(h.out, "自định nghĩa内容không能为空，请thử lại.")
 				continue
 			}
-			return "自定义", note, nil
+			return "自định nghĩa", note, nil
 		}
 
 		labels, err := parseSelections(line, q.Options, q.MultiSelect)
@@ -108,7 +108,7 @@ func (h *terminalAskUser) readLine() (string, error) {
 func parseSelections(line string, options []tools.Option, multi bool) ([]string, error) {
 	parts := strings.Split(line, ",")
 	if !multi && len(parts) > 1 {
-		return nil, fmt.Errorf("hiện tại问题只允许单选")
+		return nil, fmt.Errorf("hiện tại问题只cho phép单选")
 	}
 
 	seen := make(map[int]bool, len(parts))
@@ -116,15 +116,15 @@ func parseSelections(line string, options []tools.Option, multi bool) ([]string,
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			return nil, fmt.Errorf("编号không能为空")
+			return nil, fmt.Errorf("mã sốkhông能为空")
 		}
 
 		var idx int
 		if _, err := fmt.Sscanf(part, "%d", &idx); err != nil {
-			return nil, fmt.Errorf("không có法识别编号 %q", part)
+			return nil, fmt.Errorf("không có法识别mã số %q", part)
 		}
 		if idx <= 0 || idx > len(options) {
-			return nil, fmt.Errorf("编号 %d 超出范围", idx)
+			return nil, fmt.Errorf("mã số %d 超出phạm vi", idx)
 		}
 		if seen[idx] {
 			continue
@@ -133,7 +133,7 @@ func parseSelections(line string, options []tools.Option, multi bool) ([]string,
 		labels = append(labels, options[idx-1].Label)
 	}
 	if len(labels) == 0 {
-		return nil, fmt.Errorf("至少选择一个选项")
+		return nil, fmt.Errorf("至少chọn lọc一个tùy chọn")
 	}
 	return labels, nil
 }

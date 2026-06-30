@@ -21,41 +21,41 @@ var stylesFS embed.FS
 //go:embed rules
 var rulesFS embed.FS
 
-// Prompts 表示嵌入gợi ý词集合.
+// Prompts 表示嵌入gợi ý词tập hợp.
 type Prompts struct {
-	Coordinator      string
-	ArchitectShort   string
-	ArchitectLong    string
-	Writer           string
-	Editor           string
+	Coordinator string
+	ArchitectShort string
+	ArchitectLong string
+	Writer string
+	Editor string
 	ImportFoundation string
-	ImportAnalyzer   string
+	ImportAnalyzer string
 	SimulationSource string
-	SimulationMerge  string
+	SimulationMerge string
 }
 
-// Bundle 表示运行所需静态资源集合.
+// Bundle 表示đang chạy所需tĩnhtài nguyêntập hợp.
 type Bundle struct {
 	References tools.References
-	Prompts    Prompts
-	Styles     map[string]string
-	// RulesFS 是 assets/rules 子树（根thư mục直接chứa default.md）.
-	// 调用方传给 rules.Load 作为内置规则来源.
+	Prompts Prompts
+	Styles map[string]string
+	// RulesFS 是 assets/rules 子树(根thư mụctrực tiếpchứa default.md).
+	// 调用方传给 rules.Load 作为内置quy tắc来源.
 	RulesFS fs.FS
 }
 
-// Load trả về指定风格对应资源集合.
+// Load trả về指定风格对应tài nguyêntập hợp.
 func Load(style string) Bundle {
 	return Bundle{
 		References: loadReferences(style),
-		Prompts:    loadPrompts(),
-		Styles:     loadStyles(),
-		RulesFS:    loadRulesFS(),
+		Prompts: loadPrompts(),
+		Styles: loadStyles(),
+		RulesFS: loadRulesFS(),
 	}
 }
 
-// loadRulesFS trả về assets/rules 子tệp系统;根thư mục直接chứa default.md.
-// fs.Sub 失败时（理论không应发生）trả về nil，rules.Load 据此跳过内置来源.
+// loadRulesFS trả về assets/rules 子tệp系统;根thư mụctrực tiếpchứa default.md.
+// fs.Sub thất bại时(lý thuyếtkhông应发生)trả về nil，rules.Load 据此bỏ qua内置来源.
 func loadRulesFS() fs.FS {
 	sub, err := fs.Sub(rulesFS, "rules")
 	if err != nil {
@@ -69,18 +69,18 @@ func loadReferences(style string) tools.References {
 		style = "default"
 	}
 	refs := tools.References{
-		ChapterGuide:      mustRead(referencesFS, "references/chapter-guide.md"),
-		HookTechniques:    mustRead(referencesFS, "references/hook-techniques.md"),
-		QualityChecklist:  mustRead(referencesFS, "references/quality-checklist.md"),
-		OutlineTemplate:   mustRead(referencesFS, "references/outline-template.md"),
+		ChapterGuide: mustRead(referencesFS, "references/chapter-guide.md"),
+		HookTechniques: mustRead(referencesFS, "references/hook-techniques.md"),
+		QualityChecklist: mustRead(referencesFS, "references/quality-checklist.md"),
+		OutlineTemplate: mustRead(referencesFS, "references/outline-template.md"),
 		CharacterTemplate: mustRead(referencesFS, "references/character-template.md"),
-		ChapterTemplate:   mustRead(referencesFS, "references/chapter-template.md"),
-		Consistency:       mustRead(referencesFS, "references/consistency.md"),
-		ContentExpansion:  mustRead(referencesFS, "references/content-expansion.md"),
-		DialogueWriting:   mustRead(referencesFS, "references/dialogue-writing.md"),
-		LongformPlanning:  mustRead(referencesFS, "references/longform-planning.md"),
-		Differentiation:   mustRead(referencesFS, "references/differentiation.md"),
-		AntiAITone:        mustRead(referencesFS, "references/anti-ai-tone.md"),
+		ChapterTemplate: mustRead(referencesFS, "references/chapter-template.md"),
+		Consistency: mustRead(referencesFS, "references/consistency.md"),
+		ContentExpansion: mustRead(referencesFS, "references/content-expansion.md"),
+		DialogueWriting: mustRead(referencesFS, "references/dialogue-writing.md"),
+		LongformPlanning: mustRead(referencesFS, "references/longform-planning.md"),
+		Differentiation: mustRead(referencesFS, "references/differentiation.md"),
+		AntiAITone: mustRead(referencesFS, "references/anti-ai-tone.md"),
 	}
 	if style != "" && style != "default" {
 		genreDir := "references/genres/" + style + "/"
@@ -96,15 +96,15 @@ func loadReferences(style string) tools.References {
 
 func loadPrompts() Prompts {
 	return Prompts{
-		Coordinator:      withSimulationGuidance(mustRead(promptsFS, "prompts/coordinator.md"), "coordinator"),
-		ArchitectShort:   withSimulationGuidance(mustRead(promptsFS, "prompts/architect-short.md"), "architect"),
-		ArchitectLong:    withSimulationGuidance(mustRead(promptsFS, "prompts/architect-long.md"), "architect"),
-		Writer:           withSimulationGuidance(mustRead(promptsFS, "prompts/writer.md"), "writer"),
-		Editor:           withSimulationGuidance(mustRead(promptsFS, "prompts/editor.md"), "editor"),
+		Coordinator: withSimulationGuidance(mustRead(promptsFS, "prompts/coordinator.md"), "coordinator"),
+		ArchitectShort: withSimulationGuidance(mustRead(promptsFS, "prompts/architect-short.md"), "architect"),
+		ArchitectLong: withSimulationGuidance(mustRead(promptsFS, "prompts/architect-long.md"), "architect"),
+		Writer: withSimulationGuidance(mustRead(promptsFS, "prompts/writer.md"), "writer"),
+		Editor: withSimulationGuidance(mustRead(promptsFS, "prompts/editor.md"), "editor"),
 		ImportFoundation: mustRead(promptsFS, "prompts/import-foundation.md"),
-		ImportAnalyzer:   mustRead(promptsFS, "prompts/import-chapter-analyzer.md"),
+		ImportAnalyzer: mustRead(promptsFS, "prompts/import-chapter-analyzer.md"),
 		SimulationSource: mustRead(promptsFS, "prompts/simulation-source.md"),
-		SimulationMerge:  mustRead(promptsFS, "prompts/simulation-merge.md"),
+		SimulationMerge: mustRead(promptsFS, "prompts/simulation-merge.md"),
 	}
 }
 
@@ -114,9 +114,9 @@ func withSimulationGuidance(prompt, role string) string {
 
 const simulationGuidance = `## 仿写画像
 
-当 novel_context 返回 simulation_profile 时，必须把它视为当前作品的仿写方向约束。{{role}} 应读取其中的 style、lexicon、plot_design、hook_design、pacing_density、reader_engagement 和 role_guidance。
+当 novel_context trở về simulation_profile 时，phải把它视为hiện tạitác phẩm的仿写方向ràng buộc.{{role}} 应đọc其中的 style,lexicon,plot_design,hook_design,pacing_density,reader_engagement 和 role_guidance.
 
-使用原则：借鉴结构、节奏、钩子、信息释放和吸引读者的手法；不要复制原文句子、人物、地名、专有设定或固定桥段。若 simulation_profile 与用户显式要求冲突，优先服从用户要求。`
+使用原则:vay mượncấu trúc,节奏,móc nối,信息giải和吸引độc giả的手法;不要复制原文句子,人物,地名,专有设定或固定桥đoạn.若 simulation_profile 与用户rõ要求xung đột，ưu tiên服从用户要求.`
 
 func loadStyles() map[string]string {
 	styles := make(map[string]string)

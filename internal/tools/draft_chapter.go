@@ -13,8 +13,8 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// DraftChapterTool ghi整章草稿，替代旧 write_scene + polish_chapter 流水线.
-// Agent 自主决定一次写完还是分批续写.
+// DraftChapterTool ghi toàn bộ chương, thay thế quy trình write_scene + polish_chapter cũ.
+// Agent tự quyết định ghi một lần hay ghi tiếp theo từng lô.
 type DraftChapterTool struct {
 	store *store.Store
 }
@@ -25,30 +25,30 @@ func NewDraftChapterTool(store *store.Store) *DraftChapterTool {
 
 func (t *DraftChapterTool) Name() string { return "draft_chapter" }
 func (t *DraftChapterTool) Description() string {
-	return "ghichương正文.mode=write 覆盖ghi整章，mode=append 追加到现有草稿（续写/修改）"
+	return "ghi chương mode=write ghi đè toàn bộ chương, mode=append thêm vào bản nháp hiện có (tiếp tục ghi/chỉnh sửa)"
 }
-func (t *DraftChapterTool) Label() string { return "ghichương" }
+func (t *DraftChapterTool) Label() string { return "ghi chương" }
 
-// 写công cụ，禁止đồng thời（读-改-写竞态）.
+// Ghi công cụ, cấm đồng thời (đọc-sửa-ghi race condition).
 func (t *DraftChapterTool) ReadOnly(_ json.RawMessage) bool        { return false }
 func (t *DraftChapterTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *DraftChapterTool) Schema() map[string]any {
-	// mode 标 required 是为了兼容 OpenAI strict tool calling——strict 模式
-	// 要求所有 properties 都在 required 列表trong.原来"省略 mode 走 write
-	// mặc định"行为现在cầnmodel显式传 mode="write"，Execute  default 分支không变.
+	// mode trường required là để tương thích với OpenAI strict tool calling — strict mode
+	// yêu cầu tất cả properties đều trong danh sách required. Hành vi "bỏ qua mode
+	// thì mặc định write" giờ cần model truyền rõ ràng mode="write", nhánh default của Execute không thay đổi.
 	return schema.Object(
-		schema.Property("chapter", schema.Int("chương号")).Required(),
-		schema.Property("content", schema.String("chương正文")).Required(),
-		schema.Property("mode", schema.Enum("ghi模式", "write", "append")).Required(),
+		schema.Property("chapter", schema.Int("số chương")).Required(),
+		schema.Property("content", schema.String("nội dung chương")).Required(),
+		schema.Property("mode", schema.Enum("chế độ ghi", "write", "append")).Required(),
 	)
 }
 
-// StrictSchema 启用 OpenAI  strict tool calling，让modelphải严格遵守
-// schema:所有 required 字段必填，arguments không能"提trước EOT"出现空对象.
-// litellm 透传 strict 字段;OpenAI / xAI 等支持sau端会强制thực thi，其他sau端
-// 按 HTTP/JSON 惯例忽略chưa知字段.Anthropic/Gemini/Bedrock 走各自转换链路
-// 自然không会看到这个字段.
+// StrictSchema bật OpenAI strict tool calling, bắt model phải tuân thủ nghiêm ngặt
+// schema: tất cả required fields phải điền, arguments không thể "rút trước EOT" xuất hiện object rỗng.
+// litellm truyền thẳng strict field; OpenAI / xAI và các backend hỗ trợ sẽ thực thi, các backend khác
+// theo HTTP/JSON quy ước bỏ qua trường chưa biết. Anthropic/Gemini/Bedrock đi qua chuỗi chuyển đổi riêng
+// nên tự nhiên không thấy trường này.
 func (t *DraftChapterTool) StrictSchema() bool { return true }
 
 func (t *DraftChapterTool) Execute(_ context.Context, args json.RawMessage) (json.RawMessage, error) {
@@ -73,7 +73,7 @@ func (t *DraftChapterTool) Execute(_ context.Context, args json.RawMessage) (jso
 		return nil, err
 	}
 	if t.store.Progress.IsChapterCompleted(a.Chapter) {
-		// 打磨/重写đường dẫn:chương虽đãhoàn thành，但仍在 pending_rewrites trong，允许覆盖草稿
+		// Đường dẫn chỉnh sửa/ghi đè: chương đã hoàn thành nhưng vẫn trong pending_rewrites, cho phép ghi đè bản nháp
 		progress, _ := t.store.Progress.Load()
 		inRewriteQueue := progress != nil && slices.Contains(progress.PendingRewrites, a.Chapter)
 		if !inRewriteQueue {
@@ -81,7 +81,7 @@ func (t *DraftChapterTool) Execute(_ context.Context, args json.RawMessage) (jso
 				"chapter":   a.Chapter,
 				"skipped":   true,
 				"completed": true,
-				"reason":    fmt.Sprintf("第 %d 章đãnộphoàn thành，không能覆盖", a.Chapter),
+				"reason":    fmt.Sprintf("chương %d đã hoàn thành, không thể ghi đè", a.Chapter),
 			})
 		}
 	}
@@ -109,7 +109,7 @@ func (t *DraftChapterTool) Execute(_ context.Context, args json.RawMessage) (jso
 			"chapter":    a.Chapter,
 			"mode":       "append",
 			"word_count": utf8.RuneCountInString(full),
-			"next_step":  "先 read_chapter(source=draft) 回读草稿，再调用 check_consistency，最sau commit_chapter",
+			"next_step":  "trước tiên read_chapter(source=draft) đọc lại bản nháp, sau đó gọi check_consistency, cuối cùng commit_chapter",
 		})
 	default: // write
 		if err := t.store.Drafts.SaveDraft(a.Chapter, a.Content); err != nil {
@@ -126,7 +126,7 @@ func (t *DraftChapterTool) Execute(_ context.Context, args json.RawMessage) (jso
 			"chapter":    a.Chapter,
 			"mode":       "write",
 			"word_count": utf8.RuneCountInString(a.Content),
-			"next_step":  "先 read_chapter(source=draft) 回读草稿，再调用 check_consistency，最sau commit_chapter",
+			"next_step":  "trước tiên read_chapter(source=draft) đọc lại bản nháp, sau đó gọi check_consistency, cuối cùng commit_chapter",
 		})
 	}
 }

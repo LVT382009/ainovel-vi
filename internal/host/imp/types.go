@@ -1,48 +1,48 @@
-// Package imp 实现bên ngoài小说chương导入với反推.
+// Package imp thực hiện bên ngoài tiểu thuyết chương nhập với suy ngược.
 //
-// 核心思路:用 LLM 反推 foundation + 每章事实，复用现有 save_foundation /
-// commit_chapter công cụnguyên tử三件套ghi xuống.导入hoàn thànhsau store trạng thái等同于"写完 N 章
-// sau崩溃"，调用方调 host.Resume() 即可không có缝续写.
+// Ý chính: dùng LLM suy ngược foundation + sự thực mỗi chương, tái sử dụng hiện có save_foundation /
+// commit_chapter công cụ nguyên tử bộ ba ghi xuống. Nhập hoàn thành sau store trạng thái tương đương "viết xong N chương
+// sausập"，调用方调 host.Resume() 即可không có缝tiếp viết.
 //
-// không走 Coordinator:导入是确定性回放，không属于 LLM 决策范畴;让 Coordinator
-// 介入只会引入không确定性.本包直接调 LLM 客户端 + 调công cụ.
+// không走 Coordinator:nhập vào是确定性回放，không属于 LLM quyết định范畴;让 Coordinator
+// 介入只会引入không确定性.本包trực tiếp调 LLM máy khách + 调công cụ.
 package imp
 
 import "time"
 
 // Chapter 是切分sau单个chương.
 type Chapter struct {
-	Title   string
+	Title string
 	Content string
 }
 
-// Options 控制导入行为.
+// Options 控制nhập vào行为.
 type Options struct {
 	// SourcePath 必填.单个 txt/md tệpđường dẫn.
 	SourcePath string
 
-	// ResumeFrom 可选.từ第 N 章bắt đầu导入;0 / 1 表示từ头.
-	// 若 > 1，会跳过 Foundation 反推（认为đãghi xuống）.
+	// ResumeFrom tùy chọn.từ第 N 章bắt đầunhập vào;0 / 1 表示từ头.
+	// 若 > 1，会bỏ qua Foundation 反推(认为đãghi xuống).
 	ResumeFrom int
 }
 
-// Stage 表示导入流程hiện tại阶段.
+// Stage 表示nhập vàoquy trìnhhiện tạiphễu.
 type Stage string
 
 const (
-	StageSplitting  Stage = "splitting"
+	StageSplitting Stage = "splitting"
 	StageFoundation Stage = "foundation"
-	StageChapter    Stage = "chapter"
-	StageDone       Stage = "done"
-	StageError      Stage = "error"
+	StageChapter Stage = "chapter"
+	StageDone Stage = "done"
+	StageError Stage = "error"
 )
 
-// Event 是导入流程对外发出进度sự kiện.
+// Event 是nhập vàoquy trình对外发出tiến độsự kiện.
 type Event struct {
-	Time    time.Time
-	Stage   Stage
-	Current int    // chapter 阶段hiện tại章号;其它阶段为 0
-	Total   int    // 总章数
+	Time time.Time
+	Stage Stage
+	Current int // chapter phễuhiện tại章号;其它phễu为 0
+	Total int // 总章数
 	Message string // 人类可读mô tả
-	Err     error  // StageError 时携带
+	Err error // StageError 时携带
 }

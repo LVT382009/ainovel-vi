@@ -11,7 +11,7 @@ import (
 )
 
 // TestSessionStore_MetaInjected_AssistantWithUsage xác minh只有"assistant + has Usage"
-// 消息才được附加 _meta，这是 replay đường dẫn精确算价trước提.
+// 消息才được附加 _meta，这是 replay đường dẫnchính xác算价trước提.
 func TestSessionStore_MetaInjected_AssistantWithUsage(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSessionStore(newIO(dir))
@@ -21,7 +21,7 @@ func TestSessionStore_MetaInjected_AssistantWithUsage(t *testing.T) {
 	logger := s.SubAgentLogger(lookup)
 
 	logger("writer", "写第 1 章", agentcore.Message{
-		Role:  agentcore.RoleUser,
+		Role: agentcore.RoleUser,
 		Usage: nil,
 	})
 	logger("writer", "写第 1 章", agentcore.Message{
@@ -31,8 +31,8 @@ func TestSessionStore_MetaInjected_AssistantWithUsage(t *testing.T) {
 		},
 	})
 	logger("writer", "写第 1 章", agentcore.Message{
-		Role:  agentcore.RoleAssistant,
-		Usage: nil, // assistant 但không có usage（流式chưa带 final usage chunk）
+		Role: agentcore.RoleAssistant,
+		Usage: nil, // assistant 但không có usage(流式chưa带 final usage chunk)
 	})
 
 	entries := readJSONL(t, filepath.Join(dir, "meta/sessions/agents/writer-ch01.jsonl"))
@@ -54,8 +54,8 @@ func TestSessionStore_MetaInjected_AssistantWithUsage(t *testing.T) {
 	}
 }
 
-// TestSessionStore_MetaModelSwitch xác minh运行trong切换modelsau，tiếp theo消息 _meta 也跟着变.
-// 这是 B 方案对"同进程内 /model 切换"精确支持.
+// TestSessionStore_MetaModelSwitch xác minhđang chạytrongchuyểnmodelsau，tiếp theo消息 _meta 也跟着变.
+// 这是 B 方案对"同tiến trình内 /model chuyển"chính xácủng hộ.
 func TestSessionStore_MetaModelSwitch(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSessionStore(newIO(dir))
@@ -67,7 +67,7 @@ func TestSessionStore_MetaModelSwitch(t *testing.T) {
 	logger := s.SubAgentLogger(lookup)
 
 	logger("writer", "写第 1 章", makeAssistantWithUsage())
-	current = "model-b" // 模拟 /model 切换
+	current = "model-b" // giả lập /model chuyển
 	logger("writer", "写第 1 章", makeAssistantWithUsage())
 
 	entries := readJSONL(t, filepath.Join(dir, "meta/sessions/agents/writer-ch01.jsonl"))
@@ -85,8 +85,8 @@ func TestSessionStore_MetaModelSwitch(t *testing.T) {
 	}
 }
 
-// TestSessionStore_NilLookup xác minh lookup=nil 时（如 cocreate đường dẫn）ghi仍然正常，
-// 只是không带 _meta，保持向sau兼容.
+// TestSessionStore_NilLookup xác minh lookup=nil 时(如 cocreate đường dẫn)ghi仍然正常，
+// 只是không带 _meta，保持向sautương thích.
 func TestSessionStore_NilLookup(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSessionStore(newIO(dir))
@@ -100,7 +100,7 @@ func TestSessionStore_NilLookup(t *testing.T) {
 	if _, has := entries[0]["_meta"]; has {
 		t.Errorf("nil lookup should not produce _meta")
 	}
-	// 但其他字段（role/usage）phải正常
+	// 但其他trường(role/usage)phải正常
 	if entries[0]["role"] != "assistant" {
 		t.Errorf("role lost: %v", entries[0]["role"])
 	}
@@ -108,7 +108,7 @@ func TestSessionStore_NilLookup(t *testing.T) {
 
 func makeAssistantWithUsage() agentcore.Message {
 	return agentcore.Message{
-		Role:  agentcore.RoleAssistant,
+		Role: agentcore.RoleAssistant,
 		Usage: &agentcore.Usage{Input: 1000, Output: 200, TotalTokens: 1200},
 	}
 }

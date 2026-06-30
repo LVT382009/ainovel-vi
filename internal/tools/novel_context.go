@@ -14,56 +14,56 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// References 嵌入参考资料.
+// References nhúng tài liệu tham khảo.
 type References struct {
 	// V0
-	ChapterGuide      string
-	HookTechniques    string
-	QualityChecklist  string
-	OutlineTemplate   string
+	ChapterGuide string
+	HookTechniques string
+	QualityChecklist string
+	OutlineTemplate string
 	CharacterTemplate string
-	ChapterTemplate   string
+	ChapterTemplate string
 	// V1
-	Consistency      string
+	Consistency string
 	ContentExpansion string
-	DialogueWriting  string
+	DialogueWriting string
 	// V2
-	StyleReference   string // 风格补充参考（可为空）
-	LongformPlanning string // 通用长篇规划参考
-	Differentiation  string // 通用差异化设计参考
-	ArcTemplates     string // 题材弧型模板（按 style tải，可为空）
-	AntiAITone       string // 去 AI 味判据库（writer/editor 共用，全程注入）
+	StyleReference string // phong cách bổ sung tham khảo(có thể trống)
+	LongformPlanning string // thông dụng tiểu thuyết dài kỳ quy hoạch tham khảo
+	Differentiation string // thông dụng khác biệt hóa thiết kế tham khảo
+	ArcTemplates string // đề tài chuỗi loại bản mẫu(theo style tải, có thể trống)
+	AntiAITone string // khử AI vịng判据库(writer/editor共用, toàn trình chèn)
 }
 
-// ContextTool 组装hiện tạichương所需上下文.
+// ContextTool lắp ráp hiện tại chương cần ngữ cảnh.
 type ContextTool struct {
-	store     *store.Store
-	refs      References
-	style     string
+	store *store.Store
+	refs References
+	style string
 	rulesOpts rules.LoadOptions
 }
 
-// NewContextTool tạo上下文công cụ.rulesOpts 控制 user_rules tải来源;
-// 空 LoadOptions 仍然an toàn，loader 会跳过所有chưacấu hình来源，user_rules 注入空 Bundle.
+// NewContextTool tạo ngữ cảnh công cụ.rulesOpts điều khiển user_rules tải nguồn;
+// LoadOptions trống vẫn an toàn, loader sẽ bỏ qua tất cả chưa cấu hình nguồn, user_rules chèn Bundle trống.
 func NewContextTool(store *store.Store, refs References, style string, rulesOpts rules.LoadOptions) *ContextTool {
 	return &ContextTool{store: store, refs: refs, style: style, rulesOpts: rulesOpts}
 }
 
 func (t *ContextTool) Name() string { return "novel_context" }
 func (t *ContextTool) Description() string {
-	return "获取小说hiện tạitrạng thái和创作上下文." +
-		"không传 chapter:trả về progress_status（phase/flow/next_chapter/pending_rewrites 等进度字段）+ cơ bản设定，用于判断下一步该做什么." +
-		"传 chapter=N:额外trả về该章trước情tóm tắt,tiềm ẩn,nhân vậttrạng thái,风格规则等写作上下文"
+	return "lấy tiểu thuyết hiện tại trạng thái và sáng tác ngữ cảnh." +
+		"không truyền chapter: trả về progress_status(phase/flow/next_chapter/pending_rewrites v.v. tiến độ trường)+ cơ bản thiết lập, dùng để phán đoán bước tiếp theo nên làm gì." +
+		"truyền chapter=N: thêm trả về chương đó trước tình tóm tắt, tiềm ẩn, nhân vật trạng thái, phong cách quy tắc v.v. sáng tác ngữ cảnh"
 }
-func (t *ContextTool) Label() string { return "tải上下文" }
+func (t *ContextTool) Label() string { return "tảingữ cảnh" }
 
-// 纯读công cụ，可đượcđồng thời调度.
-func (t *ContextTool) ReadOnly(_ json.RawMessage) bool        { return true }
+// thuần đọc công cụ, có thể đồng thời lập lịch.
+func (t *ContextTool) ReadOnly(_ json.RawMessage) bool { return true }
 func (t *ContextTool) ConcurrencySafe(_ json.RawMessage) bool { return true }
 
 func (t *ContextTool) Schema() map[string]any {
 	return schema.Object(
-		schema.Property("chapter", schema.Int("chương号.không传则trả về进度trạng thái和cơ bản设定（Coordinator 用于判断下一步）;传入则额外trả về该章写作上下文（Writer 用）")),
+		schema.Property("chapter", schema.Int("chương số. không truyền thì trả về tiến độ trạng thái và cơ bản thiết lập(Coordinator dùng để phán đoán bước tiếp theo); truyền vào thì thêm trả về chương đó sáng tác ngữ cảnh(Writer dùng)")),
 	)
 }
 
@@ -82,7 +82,7 @@ func (t *ContextTool) Execute(_ context.Context, args json.RawMessage) (json.Raw
 		if err == nil || os.IsNotExist(err) {
 			return
 		}
-		msg := fmt.Sprintf("%s đọc失败: %v", scope, err)
+		msg := fmt.Sprintf("%s đọcthất bại: %v", scope, err)
 		if _, ok := seenWarnings[msg]; ok {
 			return
 		}
@@ -91,26 +91,26 @@ func (t *ContextTool) Execute(_ context.Context, args json.RawMessage) (json.Raw
 	}
 
 	if a.Chapter > 0 {
-		// Writer đường dẫn:tải全量cơ bảndữ liệu + chương上下文
+		// Writer đường dẫn: tạo toàn bộ cơ bản dữ liệu + chương ngữ cảnh
 		t.buildBaseContext(result, warn)
 		seed := newChapterContextEnvelope()
 		state := t.prepareChapterContext(a.Chapter, &seed, warn)
 		seed.apply(result)
 		t.buildChapterContext(result, state, warn)
-		// dữ liệu语义标注（治复读交代）:episodic 是đãghi正文备忘，không是待写素材.
-		// 只挂容器内，không进顶层镜像.
+		// dữ liệu ngữ nghĩa chú thích(trị phục đọc giao đãi): episodic là đã ghi nội dung chính bị quên, không là chờ viết tài liệu.
+		// chỉ gắn trong container, không đưa vào tầng phản chiếu.
 		if epi, ok := result["episodic_memory"].(map[string]any); ok && len(epi) > 0 {
-			epi["_usage"] = "本容器为đãghi正文事实备忘（供一致性với衔接对照）;在新章正文trong原样复述这些内容属于lặp lại缺陷"
+			epi["_usage"] = "本container为đãghinội dung chính事实备忘(供nhất quánvới衔接đối chiếu);在新章nội dung chínhtrong原样复述这些内容属于lặp lạikhuyết tật"
 		}
 	} else {
-		// Coordinator/Architect đường dẫn:只trả vềtrạng thái + cấu trúc化dữ liệu，khôngtải全量原文
+		// Coordinator/Architect đường dẫn: chỉ trả về trạng thái + cấu trúc hóa dữ liệu, không tạo toàn bộ nguyên văn
 		t.buildProgressStatus(result)
 		t.buildArchitectContext(result, warn)
 	}
 
-	// 注入 working_memory.user_rules（canonical đường dẫn）.架构师đường dẫn原本没有 working_memory，
-	// 由 buildUserRules 按需新建只装 user_rules 容器.rulesOpts 为空时 Bundle 是空对象，
-	// 但仍xuất，避免 LLM 看到 user_rules=null 走异常分支.
+	// chèn working_memory.user_rules(canonical đường dẫn). kiến trúc sư đường dẫn nguyên bản không có working_memory,
+	// 由 buildUserRules 按需新建只装 user_rules container.rulesOpts 为空时 Bundle 是空đối tượng，
+	// 但仍xuất，避免 LLM 看到 user_rules=null 走bất thường分支.
 	if a.Chapter > 0 {
 		t.buildSimulationProfile(result, "working_memory", warn)
 	} else {
@@ -124,7 +124,7 @@ func (t *ContextTool) Execute(_ context.Context, args json.RawMessage) (json.Raw
 		result["_warnings"] = warnings
 	}
 
-	// ưu tiên预算:总大小超过阈值时自动裁剪低ưu tiêndữ liệu
+	// ưu tiên ngân sách: tổng kích thước vượt ngưỡng thì tự động cắt bỏ thấp ưu tiên dữ liệu
 	if a.Chapter > 0 {
 		trimByBudget(result, 100*1024) // Writer: 100KB
 	} else {
@@ -135,7 +135,7 @@ func (t *ContextTool) Execute(_ context.Context, args json.RawMessage) (json.Raw
 	return json.Marshal(result)
 }
 
-// buildLoadingSummary từđã组装 result trong统计各项dữ liệu量，生成一行可读tóm tắt.
+// buildLoadingSummary từ đã lắp ráp result đếm các hạng dữ liệu lượng, tạo một dòng đọc được tóm tắt.
 func buildLoadingSummary(result map[string]any, chapter int) string {
 	var parts []string
 
@@ -148,7 +148,7 @@ func buildLoadingSummary(result map[string]any, chapter int) string {
 		parts = append(parts, fmt.Sprintf("tier=%s", tier))
 	}
 
-	// 卷弧位置
+	// tập chuỗi vị trí
 	if pos, ok := result["position"].(map[string]any); ok {
 		parts = append(parts, fmt.Sprintf("V%dA%d", pos["volume"], pos["arc"]))
 	}
@@ -159,7 +159,7 @@ func buildLoadingSummary(result map[string]any, chapter int) string {
 			if s, ok := v.([]domain.Character); ok {
 				return len(s)
 			}
-			// 通用 slice 反射
+			// thông dụng slice phản xạ
 			return sliceLen(v)
 		}
 		return 0
@@ -167,7 +167,7 @@ func buildLoadingSummary(result map[string]any, chapter int) string {
 
 	// nhân vật
 	if n := countSlice("character_snapshots"); n > 0 {
-		items = append(items, fmt.Sprintf("nhân vật:%d(快照)", n))
+		items = append(items, fmt.Sprintf("nhân vật:%d(ảnh chụp nhanh)", n))
 	} else if n := countSlice("characters"); n > 0 {
 		items = append(items, fmt.Sprintf("nhân vật:%d", n))
 	}
@@ -176,34 +176,34 @@ func buildLoadingSummary(result map[string]any, chapter int) string {
 		items = append(items, fmt.Sprintf("工作记忆:%d", len(working)))
 	}
 	if episodic, ok := result["episodic_memory"].(map[string]any); ok && len(episodic) > 0 {
-		items = append(items, fmt.Sprintf("情节记忆:%d", len(episodic)))
+		items = append(items, fmt.Sprintf("cốt truyện记忆:%d", len(episodic)))
 	}
 	if planning, ok := result["planning_memory"].(map[string]any); ok && len(planning) > 0 {
-		items = append(items, fmt.Sprintf("规划记忆:%d", len(planning)))
+		items = append(items, fmt.Sprintf("quy hoạch ký ức:%d", len(planning)))
 	}
 	if foundation, ok := result["foundation_memory"].(map[string]any); ok && len(foundation) > 0 {
-		items = append(items, fmt.Sprintf("cơ bản记忆:%d", len(foundation)))
+		items = append(items, fmt.Sprintf("cơ bản ký ức:%d", len(foundation)))
 	}
 
-	// 分层tóm tắt
+	// phân tầng tóm tắt
 	if n := countSlice("volume_summaries"); n > 0 {
-		items = append(items, fmt.Sprintf("卷tóm tắt:%d", n))
+		items = append(items, fmt.Sprintf("tập tóm tắt:%d", n))
 	}
 	if n := countSlice("arc_summaries"); n > 0 {
-		items = append(items, fmt.Sprintf("弧tóm tắt:%d", n))
+		items = append(items, fmt.Sprintf("chuỗi tóm tắt:%d", n))
 	}
 	if n := countSlice("recent_summaries"); n > 0 {
-		items = append(items, fmt.Sprintf("章tóm tắt:%d", n))
+		items = append(items, fmt.Sprintf("chương tóm tắt:%d", n))
 	}
 
-	// 分层đại cương
+	// phân tầng đại cương
 	if n := countSlice("layered_outline"); n > 0 {
-		items = append(items, fmt.Sprintf("分层đại cương:%d卷", n))
+		items = append(items, fmt.Sprintf("phân tầng đại cương:%d tập", n))
 	}
 
-	// trạng tháidữ liệu
+	// trạng thái dữ liệu
 	if n := countSlice("timeline"); n > 0 {
-		items = append(items, fmt.Sprintf("时间线:%d", n))
+		items = append(items, fmt.Sprintf("dòng thời gian:%d", n))
 	}
 	if n := countSlice("foreshadow_ledger"); n > 0 {
 		items = append(items, fmt.Sprintf("tiềm ẩn:%d", n))
@@ -212,44 +212,44 @@ func buildLoadingSummary(result map[string]any, chapter int) string {
 		items = append(items, fmt.Sprintf("quan hệ:%d", n))
 	}
 	if n := countSlice("recent_state_changes"); n > 0 {
-		items = append(items, fmt.Sprintf("trạng thái变化:%d", n))
+		items = append(items, fmt.Sprintf("trạng thái thay đổi:%d", n))
 	}
 	if _, ok := result["previous_tail"]; ok {
-		items = append(items, "trước章尾部:ok")
+		items = append(items, "trước chương phần cuối:ok")
 	}
 	if _, ok := result["style_rules"]; ok {
-		items = append(items, "风格规则:ok")
+		items = append(items, "phong cách quy tắc:ok")
 	}
 	if n := sliceLen(result["related_chapters"]); n > 0 {
-		items = append(items, fmt.Sprintf("相关章:%d", n))
+		items = append(items, fmt.Sprintf("chương liên quan:%d", n))
 	}
 	if selected, ok := result["selected_memory"].(map[string]any); ok && len(selected) > 0 {
 		if n := sliceLen(selected["story_threads"]); n > 0 {
-			items = append(items, fmt.Sprintf("线索召回:%d", n))
+			items = append(items, fmt.Sprintf("dây chuyền thu hồi:%d", n))
 		}
 		if n := sliceLen(selected["review_lessons"]); n > 0 {
-			items = append(items, fmt.Sprintf("评审召回:%d", n))
+			items = append(items, fmt.Sprintf("xem xét thu hồi:%d", n))
 		}
 	}
 
-	// 参考资料
+	// tham khảo tài liệu
 	if refs, ok := result["references"].(map[string]string); ok && len(refs) > 0 {
-		items = append(items, fmt.Sprintf("参考:%d项", len(refs)))
+		items = append(items, fmt.Sprintf("tham khảo:%d hạng", len(refs)))
 	}
 	if pack, ok := result["reference_pack"].(map[string]any); ok && len(pack) > 0 {
-		items = append(items, fmt.Sprintf("参考包:%d", len(pack)))
+		items = append(items, fmt.Sprintf("tham khảo gói:%d", len(pack)))
 	}
 	if _, ok := result["memory_policy"]; ok {
-		items = append(items, "记忆策略:ok")
+		items = append(items, "ký ức chiến lược:ok")
 	}
 	if _, ok := result["simulation_profile"]; ok {
-		items = append(items, "仿写画像:ok")
+		items = append(items, "mô phỏng chân dung:ok")
 	}
 	if warnings, ok := result["_warnings"].([]string); ok && len(warnings) > 0 {
-		items = append(items, fmt.Sprintf("告警:%d", len(warnings)))
+		items = append(items, fmt.Sprintf("cảnh báo:%d", len(warnings)))
 	}
 	if trimmed, ok := result["_trimmed"].([]string); ok && len(trimmed) > 0 {
-		items = append(items, fmt.Sprintf("裁剪:%s", strings.Join(trimmed, ",")))
+		items = append(items, fmt.Sprintf("cắt bỏ:%s", strings.Join(trimmed, ",")))
 	}
 
 	if len(items) > 0 {
@@ -258,7 +258,7 @@ func buildLoadingSummary(result map[string]any, chapter int) string {
 	return strings.Join(parts, " | ")
 }
 
-// sliceLen 对 any kiểu尝试取 slice 长度.
+// sliceLen đối với any kiểu thử lấy slice độ dài.
 func sliceLen(v any) int {
 	switch s := v.(type) {
 	case []domain.ChapterSummary:
@@ -290,8 +290,8 @@ func sliceLen(v any) int {
 	}
 }
 
-// loadFilteredCharacters 按 Tier 和cảnhxuất hiệnlọcnhân vật.
-// core/important 始终trả về;secondary/decorative 只在hiện tạichươngđại cương提及时trả về.
+// loadFilteredCharacters theo Tier và cảnh xuất hiện lọc nhân vật.
+// core/important luôn trả về; secondary/decorative chỉ trong hiện tại chương đại cương đề cập mới trả về.
 func (t *ContextTool) loadFilteredCharacters(result map[string]any, chapter int, warn func(string, error)) {
 	chars, err := t.store.Characters.Load()
 	if err != nil {
@@ -302,7 +302,7 @@ func (t *ContextTool) loadFilteredCharacters(result map[string]any, chapter int,
 		return
 	}
 
-	// 获取hiện tạichươngđại cươngcảnhmô tả，用于khớp次要nhân vật
+	// lấy hiện tại chương đại cương cảnh mô tả, dùng để khớp thứ yếu nhân vật
 	entry, err := t.store.Outline.GetChapterOutline(chapter)
 	if err != nil {
 		warn("current_chapter_outline", err)
@@ -318,14 +318,14 @@ func (t *ContextTool) loadFilteredCharacters(result map[string]any, chapter int,
 			if matchCharacter(sceneText, c) {
 				filtered = append(filtered, c)
 			}
-		default: // core, important, 或chưa设置
+		default: // core, important, hoặc chưa cài đặt
 			filtered = append(filtered, c)
 		}
 	}
 	result["characters"] = filtered
 }
 
-// matchCharacter kiểm tracảnhvăn bảntrong是否chứanhân vật正式名或任一别名.
+// matchCharacter kiểm tra cảnh văn bản trong có chứa nhân vật chính thức danh hoặc bất kỳ tên khác.
 func matchCharacter(text string, c domain.Character) bool {
 	if strings.Contains(text, c.Name) {
 		return true
@@ -338,12 +338,12 @@ func matchCharacter(text string, c domain.Character) bool {
 	return false
 }
 
-// loadLayeredSummaries 分层tóm tắttải:卷tóm tắt + hiện tại卷弧tóm tắt + 弧内章tóm tắt.
+// loadLayeredSummaries phân tầng tóm tắt tải: tập tóm tắt + hiện tại tập chuỗi tóm tắt + chuỗi nội chương tóm tắt.
 func (t *ContextTool) loadLayeredSummaries(result map[string]any, chapter, summaryWindow int, warn func(string, error)) {
 	vol, arc, err := t.store.Outline.LocateChapter(chapter)
 	if err != nil {
 		warn("layered_outline_position", err)
-		// quay lại到扁平模式
+		// quay lại đến phẳng mô hình
 		if summaries, err := t.store.Summaries.LoadRecentSummaries(chapter, summaryWindow); err == nil && len(summaries) > 0 {
 			result["recent_summaries"] = summaries
 		} else {
@@ -352,14 +352,14 @@ func (t *ContextTool) loadLayeredSummaries(result map[string]any, chapter, summa
 		return
 	}
 
-	// 1. đãhoàn thành卷卷tóm tắt
+	// 1. đãhoàn thànhtậptậptóm tắt
 	if volSummaries, err := t.store.Summaries.LoadAllVolumeSummaries(); err == nil && len(volSummaries) > 0 {
 		result["volume_summaries"] = volSummaries
 	} else {
 		warn("volume_summaries", err)
 	}
 
-	// 2. hiện tại卷内đãhoàn thành弧弧tóm tắt（không含hiện tại弧）
+	// 2. hiện tại tập nội đã hoàn thành chuỗi chuỗi tóm tắt(không chứa hiện tại chuỗi)
 	if arcSummaries, err := t.store.Summaries.LoadArcSummaries(vol); err == nil && len(arcSummaries) > 0 {
 		var prior []domain.ArcSummary
 		for _, s := range arcSummaries {
@@ -374,7 +374,7 @@ func (t *ContextTool) loadLayeredSummaries(result map[string]any, chapter, summa
 		warn("arc_summaries", err)
 	}
 
-	// 3. hiện tại弧内最近 N 章章tóm tắt
+	// 3. hiện tại chuỗi nội gần nhất N chương tóm tắt
 	if summaries, err := t.store.Summaries.LoadRecentSummaries(chapter, summaryWindow); err == nil && len(summaries) > 0 {
 		result["recent_summaries"] = summaries
 	} else {
@@ -382,21 +382,21 @@ func (t *ContextTool) loadLayeredSummaries(result map[string]any, chapter, summa
 	}
 }
 
-// loadLayeredCharacters Layered 模式下nhân vậttải:优先用最近快照，quay lại到原始设定 + Tier lọc.
+// loadLayeredCharacters Layered mô hình hạ nhân vật tải: ưu tiên dùng gần nhất ảnh chụp nhanh, quay lại đến gốc thiết lập + Tier lọc.
 func (t *ContextTool) loadLayeredCharacters(result map[string]any, chapter int, warn func(string, error)) {
 	snapshots, err := t.store.Characters.LoadLatestSnapshots()
 	if err == nil && len(snapshots) > 0 {
 		result["character_snapshots"] = snapshots
-		// 同时保留原始设定trong core/important nhân vật（快照可能không含新登场nhân vật）
+		// đồng thời giữ lại gốc thiết lập trong core/important nhân vật(ảnh chụp nhanh có thể không chứa mới xuất hiện nhân vật)
 		t.loadFilteredCharacters(result, chapter, warn)
 		return
 	}
 	warn("character_snapshots", err)
-	// không có快照时quay lại到原始设定
+	// không có ảnh chụp nhanh thì quay lại đến gốc thiết lập
 	t.loadFilteredCharacters(result, chapter, warn)
 }
 
-// writerReferences trả về写作参考资料.chương 1 trả về全量，tiếp theochương裁剪掉không再cần模板.
+// writerReferences trả về sáng tác tham khảo tài liệu. chương 1 trả về toàn bộ, tiếp theo chương cắt bỏ không còn cần bản mẫu.
 func (t *ContextTool) writerReferences(chapter int) map[string]string {
 	refs := map[string]string{}
 	add := func(k, v string) {
@@ -404,18 +404,18 @@ func (t *ContextTool) writerReferences(chapter int) map[string]string {
 			refs[k] = v
 		}
 	}
-	// 渐进式tải:始终保留核心参考，trước 3 章额外tải完整写作指南
+	// tiệm tiến tải: luôn giữ lại lõi tham khảo, trước 3 chương thêm tải đầy đủ sáng tác hướng dẫn
 	add("consistency", t.refs.Consistency)
 	add("hook_techniques", t.refs.HookTechniques)
 	add("quality_checklist", t.refs.QualityChecklist)
-	add("anti_ai_tone", t.refs.AntiAITone) // 去 AI 味判据全程注入，không随chương裁剪
+	add("anti_ai_tone", t.refs.AntiAITone) // khử AI vị判据 toàn trình chèn, không theo chương cắt bỏ
 	if chapter <= 3 {
 		add("chapter_guide", t.refs.ChapterGuide)
 		add("dialogue_writing", t.refs.DialogueWriting)
 		add("style_reference", t.refs.StyleReference)
 	}
 
-	// 仅首章tải补充参考
+	// chỉ chương đầu tải bổ sung tham khảo
 	if chapter <= 1 {
 		add("chapter_template", t.refs.ChapterTemplate)
 		add("content_expansion", t.refs.ContentExpansion)
@@ -436,14 +436,14 @@ func (t *ContextTool) architectReferences() map[string]string {
 	add("differentiation", t.refs.Differentiation)
 	add("style_reference", t.refs.StyleReference)
 	add("arc_templates", t.refs.ArcTemplates)
-	add("anti_ai_tone", t.refs.AntiAITone) // architect đại cương去 AI 腔;亦兜 editor 走 Chapter=0 đường dẫn
+	add("anti_ai_tone", t.refs.AntiAITone) // architect đại cương khử AI腔; cũng bao editor đi Chapter=0 đường dẫn
 	return refs
 }
 
-// foundationStatus kiểm tracơ bản设定đầy đủ性，trả về缺失项列表.
-// với save_foundation công cụ共用 store.FoundationMissing 判定logic，保证 LLM từ
-// novel_context 看到 ready/missing với save_foundation trả về foundation_ready
-// 永远一致（长篇 compass mục cần thiết等细节không会trôi dạt）.
+// foundationStatus kiểm tra cơ bản thiết lập đầy đủ tính, trả về thiếu hạng danh sách.
+// với save_foundation công cụ cộng dùng store.FoundationMissing phán đoán logic, bảo đảm LLM từ
+// novel_context nhìn thấy ready/missing với save_foundation trả về foundation_ready
+// vĩnh viễn nhất quán(tiểu thuyết dài compass mục cần thiết v.v. chi tiết không sẽ trôi dạt).
 func (t *ContextTool) foundationStatus() map[string]any {
 	missing := t.store.FoundationMissing()
 	status := map[string]any{"ready": len(missing) == 0}
@@ -453,7 +453,7 @@ func (t *ContextTool) foundationStatus() map[string]any {
 	return status
 }
 
-// ContextSummary trả vềhiện tạitrạng thái简要tóm tắt（供nhật ký使用）.
+// ContextSummary trả về hiện tại trạng thái giản lược tóm tắt(dành cho nhật ký sử dụng).
 func (t *ContextTool) ContextSummary() string {
 	var parts []string
 	if p, _ := t.store.Outline.LoadPremise(); p != "" {
@@ -471,20 +471,20 @@ func (t *ContextTool) ContextSummary() string {
 	return strings.Join(parts, ", ")
 }
 
-// trimByBudget 按ưu tiên裁剪 result，使 JSON 总大小không超过 budget 字节.
-// ưu tiên（từ低到高）:references < voice_samples < style_anchors < previous_tail < timeline
+// trimByBudget 按ưu tiên裁剪 result，使 JSON 总大小không超过 budget byte.
+// ưu tiên(từ低到高):references < voice_samples < style_anchors < previous_tail < timeline
 //
-//	< recent_state_changes < foreshadow_ledger < relationship_state < còn lại（không裁剪）
+//	< recent_state_changes < foreshadow_ledger < relationship_state < còn lại(không裁剪)
 //
 // 裁剪 key 会ghi chép到 result["_trimmed"] 供nhật ký排查.
 func trimByBudget(result map[string]any, budget int) {
-	// 先测量hiện tại大小
+	// trước đo hiện tại kích thước
 	data, err := json.Marshal(result)
 	if err != nil || len(data) <= budget {
 		return
 	}
 
-	// 按ưu tiêntừ低到高列出可裁剪 key
+	// theo ưu tiên từ thấp đến cao liệt kê có thể cắt bỏ key
 	trimOrder := []string{
 		"references",
 		"voice_samples",
@@ -532,9 +532,9 @@ func deleteContextKey(result map[string]any, key string) {
 	}
 }
 
-// buildRelatedChapters 根据cấu trúc化dữ liệutruy ngượcvớihiện tại章相关历史chương.
-// từtiềm ẩn,nhân vậtxuất hiện,trạng thái变化,quan hệbốn chiềuđề xuất，loại trùng lặpsautrả về tối đa 5 条.
-// 所有dữ liệu通过tham số传入，không做额外 IO.
+// buildRelatedChapters theo cấu trúc hóa dữ liệu truy ngược với hiện tại chương liên quan lịch sử chương.
+// từ tiềm ẩn, nhân vật xuất hiện, trạng thái thay đổi, quan hệ bốn chiều đề xuất, loại trùng lặp sau trả về tối đa 5 điều.
+// tất cả dữ liệu đi qua tham số truyền vào, không làm thêm IO.
 func (t *ContextTool) buildRelatedChapters(
 	chapter int,
 	entry *domain.OutlineEntry,
@@ -551,7 +551,7 @@ func (t *ContextTool) buildRelatedChapters(
 		if ch <= 0 || ch >= chapter {
 			return
 		}
-		// 最近几章太近，không đề xuất
+		// gần nhất vài chương quá gần, không đề xuất
 		if ch > chapter-recentWindow {
 			return
 		}
@@ -562,7 +562,7 @@ func (t *ContextTool) buildRelatedChapters(
 		results = append(results, domain.RelatedChapter{Chapter: ch, Reason: reason})
 	}
 
-	// nốiđại cươngvăn bản用于关键词khớp
+	// nốiđại cươngvăn bản用于th then chốt词khớp
 	outlineText := entry.Title + " " + entry.CoreEvent
 	for _, s := range entry.Scenes {
 		outlineText += " " + s
@@ -578,7 +578,7 @@ func (t *ContextTool) buildRelatedChapters(
 		}
 	}
 
-	// 2. nhân vậtxuất hiệntruy ngược:批量单次遍历，IO từ O(nhân vật数×chương数) 降为 O(chương数)
+	// 2. nhân vậtxuất hiệntruy ngược:批量单次duyệt，IO từ O(nhân vật数×chương数) 降为 O(chương数)
 	chars, _ := t.store.Characters.Load()
 	outlineChars := matchOutlineCharacters(outlineText, chars)
 	if len(outlineChars) > 0 {
@@ -593,18 +593,18 @@ func (t *ContextTool) buildRelatedChapters(
 		}
 	}
 
-	// 3. trạng thái变化truy ngược:在đãtải slice 上操作，零 IO
+	// 3. trạng tháithay đổitruy ngược:在đãtải slice 上操作，零 IO
 	for _, name := range outlineChars {
 		if len(results) >= maxResults {
 			break
 		}
 		ch := findLastStateChange(stateChanges, name, chapter)
 		if ch > 0 && ch <= chapter-recentWindow {
-			add(ch, fmt.Sprintf("'%s'trạng thái变化章", name))
+			add(ch, fmt.Sprintf("'%s'trạng tháithay đổi章", name))
 		}
 	}
 
-	// 4. quan hệtruy ngược:hiện tại章涉及nhân vật对之间quan hệ最sau变化
+	// 4. quan hệtruy ngược:hiện tại章涉及nhân vật对之间quan hệ最sauthay đổi
 	if len(relationships) > 0 && len(outlineChars) >= 2 {
 		charSet := make(map[string]struct{}, len(outlineChars))
 		for _, c := range outlineChars {
@@ -617,7 +617,7 @@ func (t *ContextTool) buildRelatedChapters(
 			_, aIn := charSet[r.CharacterA]
 			_, bIn := charSet[r.CharacterB]
 			if aIn && bIn {
-				add(r.Chapter, fmt.Sprintf("%s-%squan hệ变化", r.CharacterA, r.CharacterB))
+				add(r.Chapter, fmt.Sprintf("%s-%squan hệthay đổi", r.CharacterA, r.CharacterB))
 			}
 		}
 	}
@@ -625,7 +625,7 @@ func (t *ContextTool) buildRelatedChapters(
 	return results
 }
 
-// findLastStateChange 在đãtảitrạng thái变化列表trong查找实体最近一次变化chương号.
+// findLastStateChange 在đãtảitrạng tháithay đổi列表trong查找实体最近一次thay đổichương号.
 func findLastStateChange(changes []domain.StateChange, entity string, currentChapter int) int {
 	for i := len(changes) - 1; i >= 0; i-- {
 		if changes[i].Entity == entity && changes[i].Chapter < currentChapter {
@@ -653,7 +653,7 @@ func matchOutlineCharacters(text string, chars []domain.Character) []string {
 	return matched
 }
 
-// containsAny kiểm tra text 是否chứa words trong任一词（至少 2 字才khớp，避免噪音）.
+// containsAny kiểm tra text 是否chứa words trong任一词(至少 2 字才khớp，避免噪音).
 func containsAny(text string, words []string) bool {
 	for _, w := range words {
 		if len([]rune(w)) >= 2 && strings.Contains(text, w) {
@@ -685,7 +685,7 @@ func (t *ContextTool) selectStoryThreads(state contextBuildState) []domain.Recal
 		items = append(items, item)
 	}
 
-	// 1. 相关性召回:vớihiện tại章 focus 词重叠tiềm ẩn.
+	// 1. 相关性召回:vớihiện tại章 focus 词chồng lấptiềm ẩn.
 	focusTerms := recallFocusTerms(state.currentEntry, state.chapterPlan)
 	focusText := strings.Join(focusTerms, " ")
 	for _, entry := range state.foreshadow {
@@ -693,10 +693,10 @@ func (t *ContextTool) selectStoryThreads(state contextBuildState) []domain.Recal
 			continue
 		}
 		add(domain.RecallItem{
-			Kind:    "story_thread",
-			Key:     entry.ID,
+			Kind: "story_thread",
+			Key: entry.ID,
 			Chapter: entry.PlantedAt,
-			Reason:  "hiện tại章可能cần承接既有tiềm ẩn",
+			Reason: "hiện tại章可能cần承接既有tiềm ẩn",
 			Summary: fmt.Sprintf("tiềm ẩn“%s”埋于第%d章:%s", entry.ID, entry.PlantedAt, truncateRunes(entry.Description, 30)),
 		})
 		if len(items) >= maxThreads {
@@ -704,14 +704,14 @@ func (t *ContextTool) selectStoryThreads(state contextBuildState) []domain.Recal
 		}
 	}
 
-	// 2. 账龄回填:vớihiện tại章không có关,但久挂chưathu hồitiềm ẩn（最旧优先），补足剩余名额.
-	//    补是相关性召回天然盲区——独自悬挂太久,却没在本章撞上关键词那根线.
+	// 2. 账龄回填:vớihiện tại章không có关,但久挂chưathu hồitiềm ẩn(最旧ưu tiên)，补足còn lại名额.
+	// 补是相关性召回天然盲区 — — 独自悬挂太久,却没在本章撞上th then chốt词那根线.
 	for _, entry := range agingForeshadow(state.foreshadow, state.chapter, picked) {
 		add(domain.RecallItem{
-			Kind:    "story_thread",
-			Key:     entry.ID,
+			Kind: "story_thread",
+			Key: entry.ID,
 			Chapter: entry.PlantedAt,
-			Reason:  "tiềm ẩn久挂chưathu hồi，注意适时推进或thu hồi",
+			Reason: "tiềm ẩn久挂chưathu hồi，注意适时推进或thu hồi",
 			Summary: fmt.Sprintf("tiềm ẩn“%s”埋于第%d章，đã %d 章chưathu hồi:%s", entry.ID, entry.PlantedAt, state.chapter-entry.PlantedAt, truncateRunes(entry.Description, 30)),
 		})
 		if len(items) >= maxThreads {
@@ -722,8 +722,8 @@ func (t *ContextTool) selectStoryThreads(state contextBuildState) []domain.Recal
 	return items
 }
 
-// agingForeshadow trả về账龄 ≥ foreshadowAgingChapters chưathu hồitiềm ẩn，按最旧优先sắp xếp，
-// 跳过 picked trongđãđược相关性召回选trong.入参 all đã是 active（chưathu hồi）列表，nên không cần lọc nữatrạng thái.
+// agingForeshadow trả về账龄 ≥ foreshadowAgingChapters chưathu hồitiềm ẩn，按最旧ưu tiênsắp xếp，
+// bỏ qua picked trongđãđược相关性召回选trong.入参 all đã是 active(chưathu hồi)列表，nên không cần lọc nữatrạng thái.
 func agingForeshadow(all []domain.ForeshadowEntry, chapter int, picked map[string]struct{}) []domain.ForeshadowEntry {
 	var aging []domain.ForeshadowEntry
 	for _, e := range all {
@@ -763,10 +763,10 @@ func (t *ContextTool) selectReviewLessons(chapter int, warn func(string, error))
 		}
 		for i, miss := range review.ContractMisses {
 			add(domain.RecallItem{
-				Kind:    "review_lesson",
-				Key:     fmt.Sprintf("review-%d-contract-%d", review.Chapter, i),
+				Kind: "review_lesson",
+				Key: fmt.Sprintf("review-%d-contract-%d", review.Chapter, i),
 				Chapter: review.Chapter,
-				Reason:  "最近xem xét指出 contract 漏项",
+				Reason: "最近xem xét指出 contract 漏项",
 				Summary: fmt.Sprintf("第%d章 contract 漏项:%s", review.Chapter, miss),
 			})
 			if len(items) >= 3 {
@@ -777,11 +777,11 @@ func (t *ContextTool) selectReviewLessons(chapter int, warn func(string, error))
 			switch issue.Severity {
 			case "", "warning", "error", "critical":
 				add(domain.RecallItem{
-					Kind:    "review_lesson",
-					Key:     fmt.Sprintf("review-%d-issue-%d", review.Chapter, i),
+					Kind: "review_lesson",
+					Key: fmt.Sprintf("review-%d-issue-%d", review.Chapter, i),
 					Chapter: review.Chapter,
-					Reason:  "最近xem xét指出cần避免lặp lại问题",
-					Summary: fmt.Sprintf("第%d章xem xét提醒:%s", review.Chapter, truncateRunes(issue.Description, 36)),
+					Reason: "最近xem xét指出cần避免lặp lại问题",
+					Summary: fmt.Sprintf("第%d章xem xétnhắc nhở:%s", review.Chapter, truncateRunes(issue.Description, 36)),
 				})
 			}
 			if len(items) >= 3 {
@@ -880,9 +880,9 @@ const storyThreadRecallThreshold = 6
 const storyThreadRecallMinSelected = 2
 
 // foreshadowAgingChapters:一条tiềm ẩn自埋设起超过这么多章仍chưathu hồi，视为"久挂".
-// 这类tiềm ẩn即使vớihiện tại章关键词không có关，也回填进 story_threads，避免长篇里được彻底quên lãng
-// （相关性召回天然只看见với本章相关线，看không见独自悬挂太久那根）.
-// 账龄是纯代码派生事实（hiện tại章 - 埋设章），只陈述"đã挂 N 章chưathu hồi"，không下指令.
+// 这类tiềm ẩn即使vớihiện tại章th then chốt词không có关，也回填进 story_threads，避免长篇里được彻底quên lãng
+// (相关性召回天然只看见với本章相关线，看không见独自悬挂太久那根).
+// 账龄是纯代码派生事实(hiện tại章 - 埋设章)，只陈述"đã挂 N 章chưathu hồi"，không下指令.
 const foreshadowAgingChapters = 30
 
 func longestCommonSubstringRunes(a, b []rune) int {
@@ -907,7 +907,7 @@ func longestCommonSubstringRunes(a, b []rune) int {
 	return best
 }
 
-// truncateRunes 截断字符串到指定 rune 数.
+// truncateRunes 截断chuỗi ký tự到指定 rune 数.
 func truncateRunes(s string, maxRunes int) string {
 	runes := []rune(s)
 	if len(runes) <= maxRunes {

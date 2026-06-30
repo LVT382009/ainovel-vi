@@ -85,8 +85,8 @@ func (m Model) handleBlockingModalKey(msg tea.KeyMsg, next func(tea.KeyMsg) (tea
 		return m, tea.Tick(time.Second, func(time.Time) tea.Msg { return quitResetMsg{} }), true
 	}
 	m.quitPending = false
-	// 跨模态全局快捷键:modal mở期间也要能切鼠标上报，否则共创/help/report 等
-	// 锁屏式 modal 下用户không có法用原生拖拽选trong复制.
+	// 跨模态toàn cục快捷键:modal mở期间也要能切鼠标上报，否则共创/help/report 等
+	// 锁屏式 modal 下用户không có法用原生kéo thả选trong复制.
 	if msg.Type == tea.KeyCtrlR {
 		next, cmd := m.toggleMouseReporting()
 		return next, cmd, true
@@ -95,11 +95,11 @@ func (m Model) handleBlockingModalKey(msg tea.KeyMsg, next func(tea.KeyMsg) (tea
 	return model, cmd, true
 }
 
-// toggleMouseReporting 切换鼠标上报开关.开 → 关让用户原生拖拽选trong复制;
-// 关 → 开khôi phục点击切焦点 / 滚轮.base đường dẫnvới blocking modal đường dẫn共用.
+// toggleMouseReporting chuyển鼠标上报开关.开 → 关让用户原生kéo thả选trong复制;
+// 关 → 开khôi phụcnhấp切焦点 / 滚轮.base đường dẫnvới blocking modal đường dẫn共用.
 func (m Model) toggleMouseReporting() (Model, tea.Cmd) {
-	// 欢迎页(modeNew)本就không开鼠标上报，原生拖拽即可复制;此处忽略 Ctrl+R，
-	// 避免误开上报反而破坏原生复制.鼠标上报由 enterRunning 在进入工作台时mở.
+	// 欢迎页(modeNew)本就không开鼠标上报，原生kéo thả即可复制;此处phớt lờ Ctrl+R，
+	// 避免误开上报反而破坏原生复制.鼠标上报由 enterRunning 在vào工作台时mở.
 	if m.mode == modeNew {
 		return m, nil
 	}
@@ -110,8 +110,8 @@ func (m Model) toggleMouseReporting() (Model, tea.Cmd) {
 	return m, tea.EnableMouseCellMotion
 }
 
-// enterRunning 进入创作工作台:开启鼠标上报（工作台cần点击切面板 / 滚轮 /
-// 拖拽侧边栏）.trả về命令需由调用方 Batch 进最终trả về值.
+// enterRunning vàosáng tác工作台:开启鼠标上报(工作台cầnnhấp切面板 / 滚轮 /
+// kéo thả侧边栏).trả vềlệnh需由调用方 Batch 进cuối cùngtrả về值.
 func (m *Model) enterRunning() tea.Cmd {
 	m.mode = modeRunning
 	m.mouseOff = false
@@ -157,10 +157,10 @@ func (m Model) handleCommandPaletteKey(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool
 }
 
 func (m Model) handleBaseKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	// 节流防御:粘贴 \n 在không支持 bracketed paste 终端会退化成连续 KeyEnter;
-	// 真人按 Enter vớitrước一字符间隔通常 > 100ms，<50ms 极可能是粘贴流残片.
-	// 只记 KeyRunes（字符流）—— 功能键（↑↓/Tab/Ctrl-x）không应污染节流，
-	// 否则用户翻历史选定sau立刻按 Enter 会được误吞.
+	// 节流防御:粘贴 \n 在khôngủng hộ bracketed paste 终端会退化成liên tục KeyEnter;
+	// 真人按 Enter vớitrước一ký tựkhoảng cách通常 > 100ms，<50ms 极可能是粘贴流残片.
+	// 只记 KeyRunes(ký tự流) — — chức năng键(↑↓/Tab/Ctrl-x)không应污染节流，
+	// 否则用户翻lịch sử选定sau立刻按 Enter 会được误吞.
 	if msg.Type == tea.KeyRunes {
 		m.lastKeyAt = time.Now()
 	}
@@ -179,7 +179,7 @@ func (m Model) handleBaseKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.resetOutputPanels()
 		return m, nil
 	case tea.KeyCtrlU:
-		// 清空hiện tạinhập;同时退出历史浏览态.
+		// xóa sạchhiện tạinhập;同时thoátlịch sử浏览态.
 		m.textarea.Reset()
 		m.historyIdx = len(m.inputHistory)
 		m.historyDraft = ""
@@ -204,13 +204,13 @@ func (m Model) handleBaseKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.focusPane = (m.focusPane + 1) % focusPaneCount
 		return m, nil
 	case tea.KeyEnter:
-		// Alt+Enter 是主动换行，让 textarea.Update 接管（KeyMap.InsertNewline đã绑到此键）.
+		// Alt+Enter 是chủ độngxuống dòng，让 textarea.Update 接管(KeyMap.InsertNewline đã绑到此键).
 		if msg.Alt {
 			break
 		}
-		// với上一次非 Enter 按键间隔过短 → 视为粘贴流 \n 残片:
-		// 替换为空格保留视觉间隔，với cleanHumanKeyRunes đường dẫn语义一致（"abc\ndef" → "abc def"）.
-		// 防御 bracketed paste 失效终端环境（旧 SSH/某些 tmux cấu hình）.
+		// với上一次非 Enter 按键khoảng cách过短 → 视为粘贴流 \n 残片:
+		// thay thế为空格保留视觉khoảng cách，với cleanHumanKeyRunes đường dẫn语义nhất quán("abc\ndef" → "abc def").
+		// 防御 bracketed paste 失效终端môi trường(旧 SSH/某些 tmux cấu hình).
 		if !m.lastKeyAt.IsZero() && time.Since(m.lastKeyAt) < 50*time.Millisecond {
 			var cmd tea.Cmd
 			m.textarea, cmd = m.textarea.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
@@ -219,11 +219,11 @@ func (m Model) handleBaseKeyMsg(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m.handleEnterKey()
 	case tea.KeyUp:
-		// 多行nhập:让 textarea 接管光标行内移动（落到 switch sau textarea.Update）
+		// 多行nhập:让 textarea 接管光标行内移动(落到 switch sau textarea.Update)
 		if m.textareaIsMultiline() {
 			break
 		}
-		// 单行:优先翻历史，没有可用历史时quay lại到sự kiện流滚动
+		// 单行:ưu tiên翻lịch sử，没有khả dụnglịch sử时quay lại到sự kiện流cuộn
 		if m.tryHistoryUp() {
 			return m, nil
 		}
@@ -292,9 +292,9 @@ func (m Model) handleEnterKey() (tea.Model, tea.Cmd) {
 		m.err = nil
 		if m.startupMode == startupModeQuick {
 			plan, err := startup.PrepareQuick(startup.Request{
-				Mode:        startup.ModeQuick,
-				UserPrompt:  text,
-				OutputDir:   m.runtime.Dir(),
+				Mode: startup.ModeQuick,
+				UserPrompt: text,
+				OutputDir: m.runtime.Dir(),
 				Interactive: true,
 			})
 			if err != nil {
@@ -306,17 +306,17 @@ func (m Model) handleEnterKey() (tea.Model, tea.Cmd) {
 		m.cocreate = newCoCreateState(text)
 		return m, m.sendCoCreate()
 	case modeRunning:
-		// không本地回显 USER sự kiện —— Host.Continue/Steer 入口đã emit "USER" sự kiện，
-		// 走 events channel 回流到 TUI.架构 §2.3:观察层只观察，không产生事实.
+		// khôngcục bộ回显 USER sự kiện — — Host.Continue/Steer 入口đã emit "USER" sự kiện，
+		// 走 events channel 回流到 TUI.kiến trúc §2.3:quan sát层只quan sát，không产生事实.
 		if !m.snapshot.IsRunning {
 			return m, continueRuntime(m.runtime, text)
 		}
 		return m, steerRuntime(m.runtime, text)
 	case modeDone:
-		// 完结sau用户nhập（返工/续写诉求）:唤醒新一轮 run.Continue 在停机态走 Inject
-		// 自动khôi phục，Coordinator 收到 [用户干预] sau按 coordinator.md 路由——要求返工đã写章
+		// 完结sau用户nhập(返工/tiếp viết诉求):唤醒新一轮 run.Continue 在停机态走 Inject
+		// tự độngkhôi phục，Coordinator 收到 [用户干预] sau按 coordinator.md định tuyến — — 要求返工đã写章
 		// 则调 reopen_book 把书重开进返工态.切回 modeRunning 重入工作台;本轮跑完
-		// doneMsg(complete) 会再置 modeDone.斜杠命令đã在上面提trướcxử lý，không经此分支.
+		// doneMsg(complete) 会再置 modeDone.斜杠lệnhđã在上面提trướcxử lý，không经此分支.
 		m.mode = modeRunning
 		return m, continueRuntime(m.runtime, text)
 	default:
@@ -359,9 +359,9 @@ func (m Model) handleVerticalScrollKey(msg tea.KeyMsg, upward bool) (tea.Model, 
 
 func (m Model) handleMouseMsg(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.cocreate != nil {
-		// 鼠标按 X 坐标分流:屏幕左半 = conv 面板，右半 = prompt 面板.
+		// 鼠标按 X tọa độ分流:屏幕左半 = conv 面板，右半 = prompt 面板.
 		// modal 居trong且 conv 占左 ~58%，用屏幕trong线判别足够准确.
-		// 用户在 conv 区滚轮自动dừng follow（让其能稳定停在某个历史位置）.
+		// 用户在 conv 区滚轮tự độngdừng follow(让其能ổn định停在某个lịch sửvị trí).
 		var cmd tea.Cmd
 		if msg.X < m.width/2 {
 			m.cocreate.convFollow = false
@@ -418,8 +418,8 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		m.refreshEventViewport()
 		return m, listenEvents(m.runtime), true
 	case bootstrapMsg:
-		// 先回放历史sự kiện再xử lýlỗi:Resume được拒（如预算上限）是常规đường dẫn，
-		// 用户cần在看得到历史trước提下读到拒绝原因，而không是面对空白sự kiện流.
+		// 先回放lịch sửsự kiện再xử lýlỗi:Resume được拒(如预算giới hạn trên)是常规đường dẫn，
+		// 用户cần在看得到lịch sửtrước提下读到từ chốinguyên nhân，而không是面对空白sự kiện流.
 		m.applyRuntimeReplay(msg.replay)
 		if msg.err != nil {
 			m.err = msg.err
@@ -436,7 +436,7 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		m.askState = newAskUserState(askUserRequest(msg))
 		m.textarea.Blur()
 		m.applyEvent(host.Event{
-			Time: time.Now(), Category: "SYSTEM", Summary: "chờ用户补充关键信息", Level: "info",
+			Time: time.Now(), Category: "SYSTEM", Summary: "chờ用户补充th then chốt信息", Level: "info",
 		})
 		m.refreshEventViewport()
 		return m, listenAskUser(m.askBridge), true
@@ -456,10 +456,10 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		if msg.complete {
 			m.abortPending = false
 			m.mode = modeDone
-			// hoàn thành态không锁nhập框:dừng自动续写，但用户仍可nhập返工要求（modeDone nhập经
-			// Continue 唤醒新一轮 run，Coordinator 路由到 reopen_book），/export,/model
-			// 等命令也需可用，nhập框phải保持聚焦（issue #27,#38）.
-			m.textarea.Placeholder = "创作đãhoàn thành · 可nhập返工要求(如\"重写第3章\"),/export 导出，或nhập / 看命令"
+			// hoàn thành态không锁nhập框:dừngtự độngtiếp viết，但用户仍可nhập返工要求(modeDone nhập经
+			// Continue 唤醒新一轮 run，Coordinator định tuyến到 reopen_book)，/export,/model
+			// 等lệnh也需khả dụng，nhập框phải保持聚焦(issue #27,#38).
+			m.textarea.Placeholder = "sáng tácđãhoàn thành · 可nhập返工要求(如\"重写第3章\"),/export xuất，或nhập / 看lệnh"
 			return m, tea.Batch(fetchSnapshot(m.runtime), listenDone(m.runtime), m.textarea.Focus()), true
 		}
 		if m.abortPending {
@@ -467,13 +467,13 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			m.snapshot.RuntimeState = "paused"
 			m.syncRuntimePlaceholder()
 		} else {
-			m.textarea.Placeholder = "运行trong断，nhập任意内容khôi phục创作"
+			m.textarea.Placeholder = "đang chạytrong断，nhập任意内容khôi phụcsáng tác"
 		}
 		return m, tea.Batch(fetchSnapshot(m.runtime), listenDone(m.runtime)), true
 	case abortResultMsg:
 		if msg.stopped {
 			m.abortPending = true
-			m.textarea.Placeholder = "正在tạm dừng创作..."
+			m.textarea.Placeholder = "正在tạm dừngsáng tác..."
 		}
 		return m, nil, true
 	case reportLoadedMsg:
@@ -493,9 +493,9 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		if msg.ev.Stage == imp.StageDone {
-			// 导入成功 → 自动接力续写:Resume 会启用 Router 并派发首条指令，
-			// 走với"重开项目khôi phục"完全一致续写流程（补上同会话导入→续写衔接）.
-			// 随sau bootstrapMsg xử lý会 enterRunning() 切到创作态.
+			// nhập vàothành công → tự động接力tiếp viết:Resume 会启用 Router 并派发首条指令，
+			// 走với"重开dự ánkhôi phục"完全nhất quántiếp viếtquy trình(补上同会话nhập vào→tiếp viết衔接).
+			// 随sau bootstrapMsg xử lý会 enterRunning() 切到sáng tác态.
 			return m, bootstrapRuntime(m.runtime), true
 		}
 		return m, listenImportEvent(msg.reqID, msg.ch), true
@@ -512,7 +512,7 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case exportDoneMsg:
 		if msg.err != nil {
 			m.applyEvent(host.Event{
-				Time: time.Now(), Category: "ERROR", Summary: "导出失败:" + msg.err.Error(), Level: "error",
+				Time: time.Now(), Category: "ERROR", Summary: "xuấtthất bại:" + msg.err.Error(), Level: "error",
 			})
 		} else if msg.result != nil {
 			m.applyEvent(host.Event{
@@ -550,15 +550,15 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case spinnerTickMsg:
 		m.spinnerIdx = (m.spinnerIdx + 1) % len(spinnerFrames)
 		if m.snapshot.IsRunning {
-			// 星星 / 顶栏 spinner 视觉刷新都走这里（350ms）
+			// 星星 / 顶栏 spinner 视觉làm mới都走这里(350ms)
 			m.refreshEventViewport()
 		}
 		return m, tickSpinner(), true
 	case toolSpinnerTickMsg:
 		m.toolSpinnerIdx = (m.toolSpinnerIdx + 1) % len(toolSpinnerFrames)
-		// sự kiện流"进行trong"行 spinner 刷新（150ms，独立节奏）.
-		// spinner 帧只影响 running sự kiện行，đãhoàn thành行渲染xuất byte-for-byte 相同;
-		// 没有 running sự kiện时整个重渲是không có意义，跳过.
+		// sự kiện流"进行trong"行 spinner làm mới(150ms，độc lập节奏).
+		// spinner 帧只tác động running sự kiện行，đãhoàn thành行渲染xuất byte-for-byte giống;
+		// 没有 running sự kiện时整个重渲是không cóý nghĩa，bỏ qua.
 		if m.snapshot.IsRunning && m.hasRunningEvent() {
 			m.refreshEventViewport()
 		}
@@ -566,7 +566,7 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case cursorTickMsg:
 		m.cursorIdx++
 		if m.snapshot.IsRunning {
-			// cursor 闪烁cần全量重渲流式面板（光标位于 content 末尾）;
+			// cursor 闪烁cầntoàn bộ重渲流式面板(光标位于 content 末尾);
 			// 顺便把 dirty 一并清掉，flush tick 紧跟着không必lặp lại刷.
 			m.refreshStreamViewport()
 			m.streamDirty = false
@@ -577,12 +577,12 @@ func (m Model) handleRuntimeMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			m.streamRounds = append(m.streamRounds, "")
 		}
 		m.streamRounds[len(m.streamRounds)-1] += string(msg)
-		// không立即 refreshStreamViewport，由 streamFlushTick 60fps 合并刷新.
-		// LLM 高速流式期每秒数十 token，逐个刷新等于每秒数十次全量重渲 32 段.
+		// không立即 refreshStreamViewport，由 streamFlushTick 60fps hợp nhấtlàm mới.
+		// LLM 高速流式期每秒数十 token，逐个làm mới等于每秒数十次toàn bộ重渲 32 đoạn.
 		m.streamDirty = true
 		return m, listenStream(m.runtime), true
 	case streamClearMsg:
-		// round 边界:先把累积 delta 刷出去，新 round 才能视觉对齐
+		// round biên giới:先把累积 delta 刷出去，新 round 才能视觉căn
 		if m.flushStreamIfDirty() && m.streamScroll {
 			m.streamVP.GotoBottom()
 		}
@@ -668,9 +668,9 @@ func (m Model) handleTextareaMsg(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // applyEvent 把一条sự kiện应用到 m.events:
-// - 带 ID 且đã存在 → 原地cập nhật（合并hoàn thành态字段，保留首次 Time / Summary）
-// - 新sự kiện → 追加，必要时ghi chép到 eventIndex
-// - 超过 maxEvents 时做滑动截断并重建索引
+// - 带 ID 且đã存在 → 原地cập nhật(hợp nhấthoàn thành态trường，保留首次 Time / Summary)
+// - 新sự kiện → thêm vào，必要时ghi chép到 eventIndex
+// - 超过 maxEvents 时做vuốt截断并重建chỉ dẫn
 func (m *Model) applyEvent(ev host.Event) {
 	if ev.ID != "" {
 		if idx, ok := m.eventIndex[ev.ID]; ok && idx >= 0 && idx < len(m.events) {
@@ -687,7 +687,7 @@ func (m *Model) applyEvent(ev host.Event) {
 			if ev.Level != "" {
 				existing.Level = ev.Level
 			}
-			// Summary 非空时允许覆盖（kết thúc态可能带补充信息）;否则保留首次
+			// Summary 非空时cho phép覆盖(kết thúc态可能带补充信息);否则保留首次
 			if ev.Summary != "" {
 				existing.Summary = ev.Summary
 			}
@@ -706,8 +706,8 @@ func (m *Model) applyEvent(ev host.Event) {
 	}
 }
 
-// trimStreamRounds 把 streamRounds 截断到 maxStreamRounds 段;超出từ头丢弃.
-// 调用时机:每次 streamClear 新开轮次sau,replay 灌完所有历史项sau.
+// trimStreamRounds 把 streamRounds 截断到 maxStreamRounds đoạn;超出từ头丢弃.
+// 调用时机:每次 streamClear 新开轮次sau,replay 灌完所有lịch sử项sau.
 func (m *Model) trimStreamRounds() {
 	if len(m.streamRounds) <= maxStreamRounds {
 		return
@@ -742,7 +742,7 @@ func (m *Model) applyRuntimeReplay(items []domain.RuntimeQueueItem) {
 		switch item.Kind {
 		case domain.RuntimeQueueUIEvent:
 			// sự kiện流không做回放:hàng đợi里只有hoàn thành态sự kiện，且 Agent/Depth/Duration/Level
-			// 等渲染所需字段chưa随 replay 还原，出来行残缺không齐.宁可空面板也không要半截dữ liệu.
+			// 等渲染所需trườngchưa随 replay hoàn nguyên，出来行khuyếtkhông齐.宁可空面板也không要半截dữ liệu.
 			continue
 		case domain.RuntimeQueueStreamClear:
 			if len(m.streamRounds) == 0 {

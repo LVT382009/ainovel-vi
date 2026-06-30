@@ -8,11 +8,11 @@ import (
 	"sync"
 )
 
-// IO 封装tệp系统读写操作，提供加锁和nguyên tửghi.
-// 每个子lưu trữ持有独立 IO 实例，拥有各自 sync.RWMutex.
+// IO đóng góitệp系统读写操作，提供加锁和nguyên tửghi.
+// 每个子lưu trữ持有độc lập IO thể hiện，拥有各自 sync.RWMutex.
 type IO struct {
 	dir string
-	mu  sync.RWMutex
+	mu sync.RWMutex
 }
 
 func newIO(dir string) *IO {
@@ -84,7 +84,7 @@ func (io *IO) WriteJSON(rel string, v any) error {
 }
 
 func (io *IO) WriteJSONUnlocked(rel string, v any) error {
-	data, err := json.MarshalIndent(v, "", "  ")
+	data, err := json.MarshalIndent(v, "", " ")
 	if err != nil {
 		return err
 	}

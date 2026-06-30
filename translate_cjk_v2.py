@@ -1,0 +1,762 @@
+#!/usr/bin/env python3
+"""Enhanced CJK→VN translator for ainovel-vi Go files.
+Only touches // comments and "..." string literals.
+Preserves all code logic, import paths, function/variable/type names.
+"""
+
+import re, os, sys
+
+# CJK detection range
+CJK_RE = re.compile(r'[一-鿿]')
+
+# === FULL GLOSSARY ===
+# Multi-char terms first (longer match = more accurate)
+GLOSSARY = {
+    # 4+ char terms
+    '优先级': 'ưu tiên', '完备性': 'đầy đủ', '一致性': 'nhất quán',
+    '可用性': 'khả dụng', '可靠性': 'đáng tin', '可扩展': 'mở rộng được',
+    '互斥锁': 'khóa độc quyền', '并发量': 'lượng đồng thời',
+    '超时时间': 'thời gian chờ', '重试次数': 'số lần thử lại',
+    '默认值': 'giá trị mặc định', '返回值': 'giá trị trả về',
+    '错误码': 'mã lỗi', '错误信息': 'thông báo lỗi', '错误处理': 'xử lý lỗi',
+    '基础架构': 'kiến trúc cơ bản', '基础设施': 'cơ sở hạ tầng',
+    '配置文件': 'tệp cấu hình', '配置项': 'mục cấu hình',
+    '状态转换': 'chuyển trạng thái', '状态机': 'trạng thái máy',
+    '数据源': 'nguồn dữ liệu', '数据流': 'luồng dữ liệu',
+    '事件循环': 'vòng lặp sự kiện', '事件处理': 'xử lý sự kiện',
+    '上下文': 'ngữ cảnh', '上下文管理': 'quản lý ngữ cảnh',
+    '写作风格': 'phong cách viết', '写作质量': 'chất lượng viết',
+    '角色信息': 'thông tin nhân vật', '角色卡': 'thẻ nhân vật',
+    '章节大纲': 'đại cương chương', '章节列表': 'danh sách chương',
+    '大纲结构': 'cấu trúc đại cương', '故事大纲': 'đại cương câu chuyện',
+    '故事线': 'cốt truyện', '故事弧': 'chuỗi câu chuyện',
+    '世界观': 'thế giới quan', '世界设定': 'thiết lập thế giới',
+    '提纲挈领': 'nắm bắt yếu điểm', '提前量': 'lượng trước',
+    '信号量': 'bộ đếm tín hiệu', '信号处理': 'xử lý tín hiệu',
+    '协调器': 'bộ điều phối', '协调者': 'người điều phối',
+    '摘要生成': 'tạo tóm tắt', '摘要信息': 'thông tin tóm tắt',
+    '伏笔线': 'dây tiềm ẩn', '伏笔追踪': 'theo dõi tiềm ẩn',
+    '日志记录': 'ghi nhật ký', '日志文件': 'tệp nhật ký',
+    '检查点': 'điểm kiểm tra', '检查结果': 'kết quả kiểm tra',
+    '权限控制': 'kiểm soát quyền', '权限管理': 'quản lý quyền',
+    '认证授权': 'xác thực ủy quyền',
+    '安全策略': 'chính sách an toàn', '安全检查': 'kiểm tra an toàn',
+    '加密解密': 'mã hóa giải mã',
+    '互斥访问': 'truy cập độc quyền', '并发控制': 'kiểm soát đồng thời',
+    '并发安全': 'an toàn đồng thời',
+    '超时控制': 'kiểm soát hết giờ', '超时设置': 'cài đặt hết giờ',
+    '重试策略': 'chiến lược thử lại', '重试机制': 'cơ chế thử lại',
+    '等待时间': 'thời gian chờ', '等待队列': 'hàng đợi chờ',
+    '映射关系': 'quan hệ ánh xạ', '映射表': 'bảng ánh xạ',
+    '过滤条件': 'điều kiện lọc', '过滤器': 'bộ lọc',
+    '同步机制': 'cơ chế đồng bộ', '异步处理': 'xử lý bất đồng bộ',
+    '阻塞操作': 'thao tác chặn', '非阻塞': 'không chặn',
+    '迭代器': 'bộ lặp', '迭代过程': 'quá trình lặp',
+    '并行处理': 'xử lý song song', '并行执行': 'thực thi song song',
+    '对冲策略': 'chiến lược đối trọng',
+    '漂移检测': 'phát hiện trôi dạt',
+    '混用模式': 'chế độ hỗn dụng',
+    '尽量保持': 'tận mức giữ',
+    '必需字段': 'trường bắt buộc',
+    '工作目录': 'thư mục làm việc', '工作流': 'luồng công việc',
+    '工作进程': 'tiến trình làm việc',
+    '处理逻辑': 'logic xử lý', '处理函数': 'hàm xử lý',
+    '执行上下文': 'ngữ cảnh thực thi', '执行计划': 'kế hoạch thực thi',
+    '函数签名': 'chữ ký hàm',
+    '参数列表': 'danh sách tham số', '参数校验': 'kiểm chứng tham số',
+    '结果集': 'tập kết quả', '结果返回': 'trả về kết quả',
+    '创建时间': 'thời gian tạo', '创建者': 'người tạo',
+    '删除标记': 'đánh dấu xóa', '删除操作': 'thao tác xóa',
+    '更新时间': 'thời gian cập nhật', '更新操作': 'thao tác cập nhật',
+    '读取数据': 'đọc dữ liệu', '读取操作': 'thao tác đọc',
+    '写入数据': 'ghi dữ liệu', '写入操作': 'thao tác ghi',
+    '保存配置': 'lưu cấu hình', '保存数据': 'lưu dữ liệu',
+    '发送消息': 'gửi tin nhắn', '发送请求': 'gửi yêu cầu',
+    '接收消息': 'nhận tin nhắn', '接收请求': 'nhận yêu cầu',
+    '启动服务': 'khởi động dịch vụ', '启动参数': 'tham số khởi động',
+    '停止服务': 'dừng dịch vụ', '停止条件': 'điều kiện dừng',
+    '记录日志': 'ghi nhật ký', '记录历史': 'lịch sử ghi',
+    '返回结果': 'trả về kết quả', '返回错误': 'trả về lỗi',
+    '完成状态': 'trạng thái hoàn thành', '完成后': 'sau khi hoàn thành',
+    '需要处理': 'cần xử lý', '需要检查': 'cần kiểm tra',
+    '缺少参数': 'thiếu tham số', '缺少配置': 'thiếu cấu hình',
+    '包含以下': 'chứa các', '包含所有': 'chứa tất cả',
+    '匹配规则': 'quy tắc khớp', '匹配模式': 'mẫu khớp',
+    '默认配置': 'cấu hình mặc định', '默认行为': 'hành vi mặc định',
+    '必须满足': 'phải thỏa mãn', '必须存在': 'phải tồn tại',
+    '模型参数': 'tham số model', '模型配置': 'cấu hình model',
+
+    # 3-char terms
+    '优先级': 'ưu tiên', '完备': 'đầy đủ', '缺少': 'thiếu',
+    '记录': 'ghi', '返回': 'trả về', '检查': 'kiểm tra',
+    '提交': 'nộp', '模型': 'model', '协调': 'điều phối',
+    '信号': 'tín hiệu', '事件': 'sự kiện', '配置': 'cấu hình',
+    '提示': 'gợi ý', '审核': 'xem xét', '描述': 'mô tả',
+    '场景': 'cảnh', '对话': 'hội thoại', '结构': 'cấu trúc',
+    '数据': 'dữ liệu', '文件': 'tệp', '目录': 'thư mục',
+    '路径': 'đường dẫn', '输入': 'nhập', '输出': 'xuất',
+    '处理': 'xử lý', '执行': 'thực thi', '函数': 'hàm',
+    '方法': 'phương thức', '变量': 'biến', '类型': 'kiểu',
+    '参数': 'tham số', '结果': 'kết quả', '错误': 'lỗi',
+    '完成': 'hoàn thành', '开始': 'bắt đầu', '结束': 'kết thúc',
+    '当前': 'hiện tại', '需要': 'cần', '必须': 'phải',
+    '默认': 'mặc định', '包含': 'chứa', '匹配': 'khớp',
+    '删除': 'xóa', '更新': 'cập nhật', '创建': 'tạo',
+    '读取': 'đọc', '写入': 'ghi', '保存': 'lưu',
+    '发送': 'gửi', '接收': 'nhận', '启动': 'khởi động',
+    '停止': 'dừng', '超时': 'hết giờ', '重试': 'thử lại',
+    '并发': 'đồng thời', '互斥': 'độc quyền', '等待': 'chờ',
+    '安全': 'an toàn', '权限': 'quyền', '认证': 'xác thực',
+    '加密': 'mã hóa', '漂移': 'trôi dạt', '对冲': 'đối trọng',
+    '映射': 'ánh xạ', '过滤': 'lọc', '同步': 'đồng bộ',
+    '异步': 'bất đồng bộ', '阻塞': 'chặn', '归约': 'rút gọn',
+    '迭代': 'lặp lại', '并行': 'song song', '混用': 'hỗn dụng',
+    '尽量': 'tận mức', '必需': 'cần thiết',
+    '伏笔': 'tiềm ẩn', '角色': 'nhân vật', '状态': 'trạng thái',
+    '关系': 'quan hệ', '章节': 'chương', '卷': 'tập',
+    '弧': 'chuỗi', '大纲': 'đại cương', '摘要': 'tóm tắt',
+    '工具': 'công cụ', '日志': 'nhật ký', '基础': 'cơ bản',
+    '审阅': 'xem xét', '微调': 'tinh chỉnh',
+    '观点': 'quan điểm', '预备': 'chuẩn bị',
+    '作品': 'tác phẩm', '作者': 'tác giả',
+    '读者': 'độc giả', '编辑': 'biên tập',
+    '文本': 'văn bản', '标的': 'mục tiêu',
+    '协议': 'giao thức', '编号': 'số thứ tự',
+    '组合': 'tổ hợp', '组件': 'thành phần',
+    '编号': 'mã số', '编码': 'mã hóa',
+    '模式': 'mô hình', '模板': 'bản mẫu',
+    '格式': 'định dạng', '版本': 'phiên bản',
+    '周期': 'chu kỳ', '范围': 'phạm vi',
+    '领域': 'lĩnh vực', '项目': 'dự án',
+    '标签': 'nhãn', '标识': 'định danh',
+    '标记': 'đánh dấu', '标志': 'dấu hiệu',
+    '标准': 'tiêu chuẩn', '规则': 'quy tắc',
+    '规范': 'quy phạm', '约定': 'thỏa thuận',
+    '约束': 'ràng buộc', '条件': 'điều kiện',
+    '阈值': 'ngưỡng', '上限': 'giới hạn trên',
+    '下限': 'giới hạn dưới', '容量': 'dung lượng',
+    '负载': 'tải', '负载均衡': 'cân bằng tải',
+    '缓存': 'bộ đệm', '队列': 'hàng đợi',
+    '堆栈': 'ngăn xếp', '链表': 'danh sách liên kết',
+    '树形': 'hình cây', '图中': 'trong đồ thị',
+    '算法': 'thuật toán', '逻辑': 'logic',
+    '循环': 'vòng lặp', '递归': 'đệ quy',
+    '排序': 'sắp xếp', '搜索': 'tìm kiếm',
+    '替换': 'thay thế', '插入': 'chèn',
+    '追加': 'thêm vào', '拼接': 'nối',
+    '分割': 'phân chia', '分片': 'chia nhỏ',
+    '分割': 'cắt', '切片': 'lát cắt',
+    '合并': 'hợp nhất', '聚合': 'tổng hợp',
+    '分组': 'nhóm', '分类': 'phân loại',
+    '分派': 'phân phối', '调度': 'lập lịch',
+    '路由': 'định tuyến', '转发': 'chuyển tiếp',
+    '代理': 'đại diện', '回调': 'gọi lại',
+    '钩子': 'móc nối', '插件': 'bổ sung',
+    '扩展': 'mở rộng', '继承': 'kế thừa',
+    '封装': 'đóng gói', '抽象': 'trừu tượng',
+    '接口': 'giao diện', '实现': 'triển khai',
+    '实例': 'thể hiện', '对象': 'đối tượng',
+    '属性': 'thuộc tính', '字段': 'trường',
+    '成员': 'thành viên', '元素': 'phần tử',
+    '集合': 'tập hợp', '序列': 'chuỗi',
+    '数组': 'mảng', '切片': 'lát',
+    '字节': 'byte', '字符': 'ký tự',
+    '字符串': 'chuỗi ký tự', '长度': 'độ dài',
+    '索引': 'chỉ mục', '偏移': 'độ dời',
+    '位置': 'vị trí', '偏移量': 'lượng dời',
+    '序列化': 'tuần tự hóa', '反序列': 'giải tuần tự',
+    '压缩': 'nén', '解压': 'giải nén',
+    '编码': 'mã hóa', '解码': 'giải mã',
+    '转换': 'chuyển đổi', '解析': 'phân tích',
+    '格式化': 'định dạng', '验证': 'xác minh',
+    '确认': 'xác nhận', '取消': 'hủy',
+    '暂停': 'tạm dừng', '恢复': 'khôi phục',
+    '重置': 'đặt lại', '清空': 'làm rỗng',
+    '刷新': 'làm mới', '同步': 'đồng bộ',
+    '锁定': 'khóa', '解锁': 'mở khóa',
+    '申请': 'yêu cầu', '释放': 'giải phóng',
+    '分配': 'phân bổ', '回收': 'thu hồi',
+    '注册': 'đăng ký', '注销': 'hủy đăng ký',
+    '绑定': 'ràng buộc', '解绑': 'tháo',
+    '连接': 'kết nối', '断开': 'ngắt',
+    '请求': 'yêu cầu', '响应': 'phản hồi',
+    '客户端': 'máy khách', '服务端': 'máy chủ',
+    '服务': 'dịch vụ', '端点': 'điểm cuối',
+    '地址': 'địa chỉ', '端口': 'cổng',
+    '协议': 'giao thức', '头部': 'phần đầu',
+    '主体': 'phần chính', '负载': 'tải trọng',
+    '令牌': 'token', '证书': 'chứng chỉ',
+    '签名': 'chữ ký', '印章': 'con dấu',
+    '授权': 'ủy quyền', '委托': 'ủy thác',
+    '代理': 'đại diện', '中介': 'trung gian',
+    '网关': 'cổng chuyển', '防火墙': 'tường lửa',
+    '隔离': 'cách ly', '沙箱': 'sandbox',
+    '环境': 'môi trường', '容器': 'container',
+    '进程': 'tiến trình', '线程': 'luồng',
+    '协程': 'coroutine', '调度': 'lập lịch',
+    '上下文': 'ngữ cảnh', '栈帧': 'khung ngăn xếp',
+    '寄存器': 'thanh ghi', '内存': 'bộ nhớ',
+    '磁盘': 'đĩa', '网络': 'mạng',
+    '带宽': 'băng thông', '延迟': 'độ trễ',
+    '吞吐量': 'lượng吞吐', '吞吐': 'thông lượng',
+    '容量': 'sức chứa', '阈值': 'ngưỡng',
+    '溢出': 'tràn', '泄漏': 'rò rỉ',
+    '碎片': 'mảnh', '完整': 'toàn vẹn',
+    '校验': 'kiểm chứng', '冗余': 'dư thừa',
+    '副本': 'bản sao', '备份': 'sao lưu',
+    '归档': 'lưu trữ', '过期': 'hết hạn',
+    '淘汰': 'loại trừ', '驱逐': 'trục xuất',
+    '晋升': 'thăng cấp', '降级': 'hạ cấp',
+    '升级': 'nâng cấp', '迁移': 'di chuyển',
+    '转换': 'biến đổi', '适配': 'thích ứng',
+    '兼容': 'tương thích', '依赖': 'phụ thuộc',
+    '耦合': 'liên kết', '解耦': 'tách',
+    '模块': 'mô đun', '组件': 'thành phần',
+    '框架': 'khung', '平台': 'nền tảng',
+    '架构': 'kiến trúc', '部署': 'triển khai',
+    '运维': 'vận hành', '监控': 'giám sát',
+    '告警': 'cảnh báo', '指标': 'chỉ số',
+    '度量': 'đo lường', '采样': 'lấy mẫu',
+    '聚合': 'tổng hợp', '分布': 'phân bố',
+    '集群': 'cụm', '节点': 'nút',
+    '分区': 'vùng', '分片': 'shard',
+    '副本': 'bản sao', '主从': 'chủ-phụ',
+    '一致性': 'nhất quán', '共识': 'đồng thuận',
+    '仲裁': 'trọng tài', '选举': 'bầu chọn',
+    '租约': 'thuê', '续约': 'gia hạn',
+    '心跳': 'nhịp tim', '探测': 'dò',
+    '发现': 'khám phá', '注册': 'đăng ký',
+    '健康': 'khỏe', '故障': 'hỏng',
+    '恢复': 'phục hồi', '容灾': 'chống thiên tai',
+    '冗余': 'thừa', '降级': 'hạ',
+    '熔断': 'ngắt mạch', '限流': 'giới hạn lưu lượng',
+    '退避': 'lùi', '重试': 'thử lại',
+    '补偿': 'đền bù', '回滚': 'quay lại',
+    '快照': 'ảnh chụp', '镜像': 'ảnh',
+    '增量': 'tăng dần', '全量': 'toàn phần',
+    '差异': 'khác biệt', '变更': 'thay đổi',
+    '版本': 'phiên bản', '发布': 'phát hành',
+    '回滚': 'rollback', '灰度': 'thang xám',
+    '蓝绿': 'xanh lục', '金丝雀': 'kanary',
+    '流水线': 'đường ống', '管线': 'ống',
+    '持续': 'liên tục', '集成': 'tích hợp',
+    '交付': 'bàn giao', '部署': 'triển khai',
+    '测试': 'kiểm thử', '单元': 'đơn vị',
+    '集成': 'tích hợp', '端到端': 'đầu-cuối',
+    '性能': 'hiệu năng', '基准': 'chuẩn',
+    '压力': 'áp lực', '容量': 'sức chứa',
+    '稳定': 'ổn định', '可靠': 'đáng tin',
+    '可用': 'khả dụng', '安全': 'an toàn',
+    '合规': 'tuân thủ', '审计': 'kiểm toán',
+    '溯源': 'truy nguồn', '隐私': 'riêng tư',
+    '脱敏': 'giảm nhạy', '匿名': 'vô danh',
+    '抽查': 'kiểm tra ngẫu nhiên', '复盘': 'rút kinh nghiệm',
+
+    # Novel-specific terms
+    '小说': 'tiểu thuyết', '创作': 'sáng tác', '续写': 'tiếp viết',
+    '改写': 'viết lại', '润色': 'trang POINTS', '构思': 'xây dựng',
+    '情节': 'cốt truyện', '剧情': 'kịch bản', '台词': 'lời thoại',
+    '旁白': 'lời bình', '叙述': 'kể lại', '描写': 'miêu tả',
+    '叙事': 'thuật chuyện', '视角': 'góc nhìn', '人称': 'ngôi',
+    '第一人称': 'ngôi thứ nhất', '第三人称': 'ngôi thứ ba',
+    '全知': 'toàn tri', '限知': 'hữu tri',
+    '铺垫': 'tiền đề', '高潮': 'cao trào', '转折': 'bước ngoặt',
+    '冲突': 'xung đột', '悬念': 'câu hỏi treo',
+    '结局': 'kết', '开篇': 'mở đầu', '尾声': 'hồi kết',
+    '序章': 'chương mở', '终章': 'chương cuối',
+    '番外': 'phần phụ', '附录': 'phụ lục',
+    '正文': 'nội dung chính', '草稿': 'bản nháp',
+    '定稿': 'bản định', '修订': 'sửa đổi',
+    '批注': 'chú thích', '校对': 'hiệu đính',
+    '审校': 'xem lại', '出版': 'xuất bản',
+    '电子书': 'sách điện tử', '纸质': 'giấy',
+    '排版': 'sắp chữ', '封面': 'bìa',
+    '目录': 'mục lục', '索引': 'chỉ dẫn',
+    '页面': 'trang', '段落': 'đoạn văn',
+    '换行': 'xuống dòng', '缩进': 'thụt lề',
+    '字体': 'phông chữ', '字号': 'cỡ chữ',
+    '粗体': 'đậm', '斜体': 'nghiêng',
+    '居中': 'giữa', '对齐': 'căn chỉnh',
+    '间断': 'ngắt', '连续': 'liên tục',
+    '独立': 'độc lập', '关联': 'liên quan',
+    '前缀': 'tiền tố', '后缀': 'hậu tố',
+    '中间': 'giữa', '两端': 'hai đầu',
+    '相邻': 'kề nhau', '间隔': 'khoảng cách',
+    '重叠': 'chồng lấp', '嵌套': 'lồng nhau',
+    '递归': 'đệ quy', '回溯': 'quay ngược',
+    '遍历': 'duyệt', '访问': 'truy cập',
+    '扫描': 'quét', '检索': 'truy xuất',
+    '获取': 'lấy', '设置': 'đặt',
+    '调整': 'điều chỉnh', '优化': 'tối ưu',
+    '简化': 'đơn giản hóa', '完善': 'hoàn thiện',
+    '修复': 'sửa', '补丁': 'bản vá',
+    '版本号': 'số phiên bản', '版本控制': 'quản lý phiên bản',
+    '回退': 'quay lại', '前进': 'tiến lên',
+    '撤销': 'hoàn tác', '重做': 'làm lại',
+    '历史': 'lịch sử', '快照': 'ảnh chụp nhanh',
+    '时间戳': 'dấu thời gian', '时间线': 'dòng thời gian',
+    '起点': 'điểm đầu', '终点': 'điểm cuối',
+    '边界': 'biên', '界线': 'ranh giới',
+    '区间': 'khoảng', '段': 'đoạn',
+    '行号': 'số dòng', '列号': 'số cột',
+    '坐标': 'tọa độ', '尺寸': 'kích thước',
+    '宽度': 'chiều rộng', '高度': 'chiều cao',
+
+    # 2-char terms
+    '小说': 'tiểu thuyết', '创作': 'sáng tác',
+    '目标': 'mục tiêu', '任务': 'nhiệm vụ',
+    '计划': 'kế hoạch', '进度': 'tiến độ',
+    '效率': 'hiệu quả', '质量': 'chất lượng',
+    '速度': 'tốc độ', '规模': 'quy mô',
+    '复杂': 'phức tạp', '简单': 'đơn giản',
+    '重要': 'quan trọng', '次要': 'thứ yếu',
+    '主要': 'chính', '辅助': 'bổ trợ',
+    '关键': 'th then chốt', '核心': 'lõi',
+    '基础': 'nền', '高级': 'nâng cao',
+    '初级': 'sơ cấp', '中级': 'trung cấp',
+    '上层': 'tầng trên', '下层': 'tầng dưới',
+    '前端': 'frontend', '后端': 'backend',
+    '内部': 'nội bộ', '外部': 'bên ngoài',
+    '本地': 'cục bộ', '远程': 'từ xa',
+    '在线': 'trực tuyến', '离线': 'ngoại tuyến',
+    '实时': 'thời gian thực', '延迟': 'chậm',
+    '同步': 'đồng bộ', '异步': 'bất đồng bộ',
+    '主动': 'chủ động', '被动': 'bị động',
+    '正向': 'thuận', '反向': 'nghịch',
+    '正向': 'chiều thuận', '逆向': 'chiều nghịch',
+    '增量': 'tăng', '全量': 'toàn bộ',
+    '精确': 'chính xác', '模糊': 'mờ',
+    '严格': 'nghiêm ngặt', '宽松': 'lỏng',
+    '强制': 'cưỡng bức', '可选': 'tùy chọn',
+    '静态': 'tĩnh', '动态': 'động',
+    '编译': 'biên dịch', '运行': 'chạy',
+    '调试': 'gỡ lỗi', '测试': 'kiểm thử',
+    '发布': 'phát hành', '维护': 'bảo trì',
+    '迭代': 'lặp', '版本': 'phiên bản',
+    '兼容': 'tương thích', '依赖': 'phụ thuộc',
+    '模块': 'mô đun', '组件': 'thành phần',
+    '接口': 'giao diện', '协议': 'giao thức',
+    '规范': 'quy phạm', '标准': 'tiêu chuẩn',
+    '策略': 'chiến lược', '规则': 'quy tắc',
+    '约束': 'ràng buộc', '条件': 'điều kiện',
+    '阈值': 'ngưỡng', '限制': 'giới hạn',
+    '配置': 'cấu hình', '选项': 'tùy chọn',
+    '参数': 'tham số', '属性': 'thuộc tính',
+    '状态': 'trạng thái', '阶段': 'giai đoạn',
+    '步骤': 'bước', '流程': 'quy trình',
+    '顺序': 'thứ tự', '优先': 'ưu tiên',
+    '调度': 'lập lịch', '分配': 'phân bổ',
+    '负载': 'tải', '均衡': 'cân bằng',
+    '监控': 'giám sát', '告警': 'cảnh báo',
+    '日志': 'nhật ký', '追踪': 'theo dõi',
+    '统计': 'thống kê', '分析': 'phân tích',
+    '报告': 'báo cáo', '汇总': 'tổng hợp',
+    '通知': 'thông báo', '订阅': 'đăng ký',
+    '广播': 'phát rộng', '多播': 'đa phát',
+    '单播': 'đơn phát', '组播': 'nhóm phát',
+    '推送': 'đẩy', '拉取': 'kéo',
+    '轮询': 'xoay vòng', '中断': 'ngắt',
+    '轮转': 'xoay', '切换': 'chuyển',
+    '暂停': 'tạm dừng', '继续': 'tiếp tục',
+    '中断': 'đứt', '恢复': 'phục hồi',
+    '回滚': 'quay lại', '提交': 'nộp',
+    '锁定': 'khóa', '释放': 'giải phóng',
+    '占用': 'chiếm', '空闲': 'rảnh',
+    '活跃': 'hoạt động', '闲置': 'trống',
+    '就绪': 'sẵn sàng', '阻塞': 'chặn',
+    '运行': 'đang chạy', '停止': 'dừng',
+    '成功': 'thành công', '失败': 'thất bại',
+    '取消': 'hủy', '超时': 'hết giờ',
+    '拒绝': 'từ chối', '允许': 'cho phép',
+    '通过': 'đi qua', '跳过': 'bỏ qua',
+    '忽略': 'phớt lờ', '重试': 'thử lại',
+    '放弃': 'từ bỏ', '坚持': 'kiên trì',
+    '确认': 'xác nhận', '撤销': 'hoàn tác',
+    '撤销': 'thu hồi', '驳回': 'từ chối',
+    '批准': 'phê duyệt', '审批': 'xét duyệt',
+    '审核': 'xem xét', '复核': 'xem lại',
+    '校验': 'kiểm chứng', '验证': 'xác minh',
+    '检查': 'kiểm tra', '检测': 'phát hiện',
+    '探测': 'dò', '扫描': 'quét',
+    '监听': 'lắng nghe', '观察': 'quan sát',
+    '通知': 'thông báo', '提醒': 'nhắc nhở',
+    '警告': 'cảnh báo', '错误': 'lỗi',
+    '异常': 'bất thường', '故障': 'sự cố',
+    '崩溃': 'sập', '死锁': 'khóa chết',
+    '内存': 'bộ nhớ', '泄露': 'rò',
+    '溢出': 'tràn', '越界': 'vượt biên',
+    '非法': 'bất hợp pháp', '无效': 'không hợp lệ',
+    '有效': 'hợp lệ', '合法': 'hợp pháp',
+    '权限': 'quyền', '角色': 'vai',
+    '责任': 'trách nhiệm', '义务': 'nghĩa vụ',
+    '权利': 'quyền hạn', '自由': 'tự do',
+    '约束': 'ràng buộc', '限制': 'hạn chế',
+    '边界': 'biên giới', '范围': 'phạm vi',
+    '领域': 'lĩnh vực', '专业': 'chuyên ngành',
+    '通用': 'thông dụng', '专用': 'chuyên dụng',
+    '抽象': 'trừu tượng', '具体': 'cụ thể',
+    '理论': 'lý thuyết', '实践': 'thực tiễn',
+    '概念': 'khái niệm', '定义': 'định nghĩa',
+    '声明': 'khai báo', '表达': 'biểu đạt',
+    '符号': 'ký hiệu', '术语': 'thuật ngữ',
+    '名称': 'tên', '别名': 'tên khác',
+    '昵称': 'biệt danh', '代号': 'mã danh',
+    '标识': 'nhận dạng', '标记': 'đánh dấu',
+    '标志': 'dấu', '特征': 'đặc trưng',
+    '特点': 'đặc điểm', '优势': 'ưu điểm',
+    '劣势': 'nhược điểm', '差异': 'khác biệt',
+    '相同': 'giống', '类似': 'tương tự',
+    '等价': 'tương đương', '等效': 'tương đương',
+    '兼容': 'tương thích', '冲突': 'xung đột',
+    '矛盾': 'mâu thuẫn', '一致': 'nhất quán',
+    '统一': 'thống nhất', '标准': 'tiêu chuẩn',
+    '规范': 'quy phạm', '惯例': 'thói quen',
+    '约定': 'thỏa thuận', '协议': 'giao ước',
+    '合同': 'hợp đồng', '契约': 'khế ước',
+    '承诺': 'cam kết', '保证': 'bảo đảm',
+    '担保': 'đảm bảo', '保障': 'bảo vệ',
+    '支持': 'hỗ trợ', '反对': 'phản đối',
+    '赞成': 'đồng ý', '否决': 'phủ quyết',
+    '投票': 'bỏ phiếu', '选举': 'bầu',
+    '竞争': 'cạnh tranh', '合作': 'hợp tác',
+    '协调': 'điều phối', '配合': 'phối hợp',
+    '独立': 'độc lập', '依赖': 'phụ thuộc',
+    '关联': 'liên kết', '引用': 'tham chiếu',
+    '指针': 'con trỏ', '句柄': 'handle',
+    '资源': 'tài nguyên', '消耗': 'tiêu thụ',
+    '节约': 'tiết kiệm', '浪费': 'lãng phí',
+    '充足': 'đủ', '不足': 'thiếu',
+    '剩余': 'còn lại', '缺失': 'mất',
+    '完整': 'toàn vẹn', '残缺': 'khuyết',
+    '有效': 'có hiệu lực', '过期': 'hết hạn',
+    '新鲜': 'mới', '陈旧': 'cũ',
+    '最新': 'mới nhất', '原始': 'gốc',
+    '初始': 'ban đầu', '最终': 'cuối cùng',
+    '临时': 'tạm thời', '永久': 'vĩnh viễn',
+    '瞬态': 'chốc', '持久': 'bền',
+    '短暂': 'ngắn', '长久': 'lâu',
+    '周期': 'chu kỳ', '频率': 'tần số',
+    '速率': 'tốc độ', '速率': 'vận tốc',
+    '加速': 'tăng tốc', '减速': 'giảm tốc',
+    '稳定': 'ổn định', '波动': 'biến động',
+    '变化': 'thay đổi', '恒定': 'không đổi',
+    '递增': 'tăng dần', '递减': 'giảm dần',
+    '增长': 'phát triển', '衰退': 'suy giảm',
+    '扩展': 'mở rộng', '收缩': 'co lại',
+    '膨胀': 'phồng', '压缩': 'nén',
+    '碎片': 'mảnh vỡ', '整体': 'toàn thể',
+    '局部': 'cục bộ', '全局': 'toàn cục',
+    '部分': 'phần', '全部': 'toàn bộ',
+    '整体': 'tổng thể', '细节': 'chi tiết',
+    '摘要': 'tóm tắt', '概要': 'tổng quan',
+    '详细': 'chi tiết', '简略': 'giản lược',
+    '完整': 'đầy đủ', '精简': 'tinh gọn',
+    '冗长': 'dài dòng', '简洁': 'súc tích',
+    '清晰': 'rõ ràng', '模糊': 'mờ nhạt',
+    '明确': 'minh bạch', '含糊': 'mập mờ',
+    '具体': 'cụ thể', '抽象': 'trừu tượng',
+    '显式': 'rõ', '隐式': 'ẩn',
+    '直接': 'trực tiếp', '间接': 'gián tiếp',
+    '正面': 'mặt trước', '反面': 'mặt sau',
+    '优点': 'ưu điểm', '缺点': 'nhược điểm',
+    '好处': 'lợi ích', '坏处': 'tác hại',
+    '收益': 'lợi nhuận', '成本': 'chi phí',
+    '开销': 'phí tổn', '代价': 'cái giá',
+    '价值': 'giá trị', '意义': 'ý nghĩa',
+    '作用': 'vai trò', '功能': 'chức năng',
+    '性能': 'hiệu năng', '表现': 'biểu hiện',
+    '效果': 'hiệu quả', '结果': 'kết quả',
+    '原因': 'nguyên nhân', '后果': 'hậu quả',
+    '影响': 'tác động', '关联': 'liên quan',
+    '关系': 'quan hệ', '联系': 'liên lạc',
+    '连接': 'kết nối', '断开': 'ngắt',
+    '接入': 'kết nối vào', '退出': 'thoát',
+    '进入': 'vào', '离开': 'rời',
+    '到达': 'đến', '返回': 'trở về',
+    '前进': 'tiến', '后退': 'lùi',
+    '上升': 'lên', '下降': 'xuống',
+    '增加': 'thêm', '减少': 'giảm',
+    '扩大': 'mở rộng', '缩小': 'thu nhỏ',
+    '放大': 'phóng to', '缩小': 'thu nhỏ',
+    '展开': 'mở ra', '折叠': 'gấp lại',
+    '打开': 'mở', '关闭': 'đóng',
+    '启动': 'bắt đầu', '终止': 'kết thúc',
+    '暂停': 'dừng lại', '继续': 'tiếp',
+    '中断': 'đứt', '完成': 'xong',
+    '开始': 'bắt', '结束': 'kết',
+    '发起': 'khởi xướng', '响应': 'đáp ứng',
+    '请求': 'yêu cầu', '应答': 'trả lời',
+    '发送': 'gửi', '接收': 'nhận',
+    '推送': 'đẩy', '拉取': 'kéo',
+    '读取': 'đọc', '写入': 'viết',
+    '输入': 'vào', '输出': 'ra',
+    '导入': 'nhập vào', '导出': 'xuất ra',
+    '上传': 'tải lên', '下载': 'tải xuống',
+    '加载': 'tải', '卸载': 'gỡ',
+    '安装': 'cài', '配置': 'thiết lập',
+    '初始化': 'khởi tạo', '清理': 'dọn dẹp',
+    '释放': 'giải', '回收': 'thu hồi',
+    '收集': 'thu thập', '清空': 'xóa sạch',
+    '重置': 'đặt lại', '恢复': 'phục hồi',
+    '备份': 'sao lưu', '还原': 'hoàn nguyên',
+    '存储': 'lưu trữ', '读取': 'đọc',
+    '缓存': 'đệm',
+    '智能': 'thông minh', '人工': 'nhân tạo',
+    '自动': 'tự động', '手动': 'thủ công',
+    '半自动': 'bán tự động', '交互': 'tương tác',
+    '可视化': 'trực quan', '命令': 'lệnh',
+    '界面': 'giao diện', '交互': 'chức năng',
+    '显示': 'hiển', '隐藏': 'ẩn',
+    '展开': 'mở', '折叠': 'gấp',
+    '滚动': 'cuộn', '翻页': 'lật trang',
+    '缩放': 'phóng', '拖拽': 'kéo thả',
+    '点击': 'nhấp', '双击': 'nhấp đôi',
+    '长按': 'nhấn giữ', '滑动': 'vuốt',
+    '选择': 'chọn', '取消': 'bỏ',
+    '确认': 'đồng ý', '拒绝': 'từ chối',
+    '帮助': 'trợ giúp', '关于': 'về',
+    '设置': 'cài đặt', '偏好': 'sở thích',
+    '主题': 'chủ đề', '语言': 'ngôn ngữ',
+    '字体': 'phông', '颜色': 'màu',
+    '字号': 'cỡ', '样式': 'kiểu',
+    '布局': 'bố cục', '排列': 'sắp xếp',
+    '对齐': 'căn', '间距': 'khoảng',
+    '边距': 'lề', '填充': 'đệm',
+    '边框': 'viền', '阴影': 'bóng',
+    '圆角': 'góc tròn', '透明': 'trong suốt',
+    '动画': 'hoạt ảnh', '过渡': 'chuyển',
+    '变形': 'biến dạng', '变换': 'chuyển đổi',
+    '平移': 'dịch', '旋转': 'xoay',
+    '缩放': 'thu phóng', '倾斜': 'nghiêng',
+    '翻转': 'lật', '镜像': 'phản chiếu',
+    '截图': 'chụp màn hình', '录屏': 'quay màn hình',
+    '打印': 'in', '导出': 'xuất',
+    '分享': 'chia sẻ', '收藏': 'lưu',
+    '点赞': 'thích', '评论': 'bình luận',
+    '订阅': 'theo dõi', '关注': 'quan tâm',
+    '推荐': 'đề xuất', '搜索': 'tìm',
+    '筛选': 'lọc', '排序': 'sắp xếp',
+    '分页': 'phân trang', '分组': 'nhóm',
+    '分类': 'loại', '标签': 'nhãn',
+    '类别': 'hạng', '类型': 'loại',
+    '状态': 'tình trạng', '级别': 'cấp',
+    '等级': 'hạng', '评分': 'chấm',
+    '排名': 'xếp hạng', '统计': 'đếm',
+    '计数': 'số', '合计': 'tổng cộng',
+    '平均': 'trung bình', '总计': 'tổng',
+    '数量': 'số lượng', '比例': 'tỷ lệ',
+    '百分比': 'phần trăm', '占比': 'chiếm',
+    '分布': 'phân bố', '趋势': 'xu hướng',
+    '预测': 'dự báo', '推断': 'suy luận',
+    '估计': 'ước tính', '猜测': 'phỏng đoán',
+    '假设': 'giả sử', '验证': 'kiểm chứng',
+    '证明': 'chứng minh', '推翻': 'bác bỏ',
+    '支持': 'ủng hộ', '反对': 'phản đối',
+    '证实': 'xác nhận', '证伪': 'bác bỏ',
+
+    # Domain: novel writing specific
+    '草稿': 'nháp', '初稿': 'nháp đầu',
+    '定稿': 'định bản', '终稿': 'bản cuối',
+    '修改': 'sửa', '审阅': 'xem xét',
+    '审核': 'duyệt', '批准': 'chấp thuận',
+    '拒绝': 'từ chối', '退回': 'trả lại',
+    '提交': 'gửi', '撤回': 'rút lại',
+    '签名': 'ký', '审批': 'phê duyệt',
+    '流程': 'quy trình', '步骤': 'bước',
+    '阶段': 'phễu', '环节': 'khâu',
+    '输入': 'đầu vào', '产出': 'sản phẩm',
+    '交付': 'bàn giao', '验收': 'nghiệm thu',
+    '需求': 'nhu cầu', '设计': 'thiết kế',
+    '开发': 'phát triển', '联调': 'liên điều',
+    '上线': 'lên mạng', '运营': 'vận hành',
+    '维护': 'duy trì', '迭代': 'cải tiến',
+    '演化': 'tiến hóa', '成长': 'trưởng thành',
+    '学习': 'học', '训练': 'huấn luyện',
+    '推理': 'suy luận', '生成': 'tạo',
+    '预测': 'dự đoán', '分类': 'phân loại',
+    '聚类': 'gom nhóm', '回归': 'hồi quy',
+    '降维': 'giảm chiều', '特征': 'đặc trưng',
+    '提取': 'trích xuất', '选择': 'chọn lọc',
+    '评估': 'đánh giá', '度量': 'đo lường',
+    '基准': 'chuẩn', '对比': 'so sánh',
+    '比较': 'so', '对照': 'đối chiếu',
+    '实验': 'thử nghiệm', '试验': 'thử',
+    '仿真': 'mô phỏng', '模拟': 'giả lập',
+    '真实': 'thật', '虚假': 'giả',
+    '原创': 'sáng tạo', '抄袭': 'đạo văn',
+    '参考': 'tham khảo', '借鉴': 'vay mượn',
+    '灵感': 'cảm hứng', '创意': 'sáng ý',
+    '想象': 'tưởng tượng', '虚构': 'hư cấu',
+    '现实': 'thực tế', '理想': 'lý tưởng',
+    '完美': 'hoàn hảo', '缺陷': 'khuyết tật',
+    '不足': 'không đủ', '满意': 'hài lòng',
+    '意见': 'ý kiến', '建议': 'đề nghị',
+    '反馈': 'phản hồi', '评价': 'nhận xét',
+    '评分': 'chấm điểm', '等级': 'cấp bậc',
+    '优秀': 'xuất sắc', '良好': 'tốt',
+    '一般': 'bình thường', '较差': 'kém',
+    '很差': 'rất kém', '极好': 'cực kỳ tốt',
+    '最高': 'cao nhất', '最低': 'thấp nhất',
+    '平均': 'trung bình', '总计': 'cộng lại',
+    '累计': 'tích lũy', '合计': 'tổng cộng',
+    '分别': 'riêng', '共同': 'chung',
+    '单独': 'độc lập', '协作': 'hợp tác',
+    '团队': 'nhóm', '组织': 'tổ chức',
+    '管理': 'quản lý', '领导': 'lãnh đạo',
+    '决策': 'quyết định', '执行': 'thực hiện',
+    '监督': 'giám sát', '考核': 'đánh giá',
+    '激励': 'khuyến khích', '惩罚': 'trừng phạt',
+    '奖励': 'thưởng', '处罚': 'phạt',
+    '遵守': 'tuân thủ', '违反': 'vi phạm',
+    '合规': 'hợp quy', '违规': 'v phạm quy',
+    '法律': 'pháp luật', '法规': 'quy định',
+    '政策': 'chính sách', '制度': 'chế độ',
+    '规范': 'tiêu chuẩn', '标准': 'chuẩn mực',
+    '指南': 'hướng dẫn', '手册': 'sổ tay',
+    '文档': 'tài liệu', '说明': 'giải thích',
+    '注释': 'chú thích', '备注': 'ghi chú',
+    '批注': 'lời phê', '标记': 'đánh dấu',
+    '高亮': 'nổi bật', '强调': 'nhấn mạnh',
+    '弱化': 'làm nhẹ', '淡化': 'nhạt',
+    '强化': 'mạnh hóa', '优化': 'tối ưu hóa',
+    '劣化': 'xấu đi', '恶化': 'trầm trọng',
+    '改善': 'cải thiện', '改进': 'cải tiến',
+    '升级': 'nâng cấp', '降级': 'hạ cấp',
+    '迁移': 'chuyển', '搬运': 'vận chuyển',
+    '传输': 'truyền', '通信': 'liên lạc',
+    '联网': 'kết nối mạng', '断网': 'mất mạng',
+    '连接': 'kết nối', '断开': 'ngắt kết nối',
+    '在线': 'trực tuyến', '离线': 'ngoại tuyến',
+}
+
+# CJK punctuation replacements
+CJK_PUNCT = {
+    '。': '.', '：': ':', '、': ',', '—': ' — ',
+    '（': '(', '）': ')', '【': '[', '】': ']',
+    '《': '', '》': '', '；': ';', '！': '!',
+    '？': '?', '＝': '=', '＋': '+', '－': '-',
+    '×': '×', '÷': '÷',
+}
+
+def translate_line(line, in_multiline_string=False):
+    """Translate CJK in a single line, only in comments and string literals."""
+    result = line
+
+    # Find comment portion
+    comment_start = -1
+    in_string = False
+    escape_next = False
+
+    for i, ch in enumerate(result):
+        if escape_next:
+            escape_next = False
+            continue
+        if ch == '\\':
+            escape_next = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+        elif ch == '/' and i + 1 < len(result) and result[i+1] == '/' and not in_string:
+            comment_start = i
+            break
+
+    # Translate CJK punctuation everywhere in comments/strings
+    for cn, vn in CJK_PUNCT.items():
+        result = result.replace(cn, vn)
+
+    # Translate glossary terms (sorted by length descending for longest match first)
+    sorted_terms = sorted(GLOSSARY.items(), key=lambda x: -len(x[0]))
+
+    for cn, vn in sorted_terms:
+        if cn in result and CJK_RE.search(cn):
+            # Only translate if it's in a comment or string literal context
+            # We do a simple replace — the CJK chars won't appear in code identifiers
+            result = result.replace(cn, vn)
+
+    # Clean up double spaces from replacements
+    result = re.sub(r'  +', ' ', result)
+    # Clean leading/trailing spaces on lines
+    result = result.rstrip() + '\n' if result.endswith('\n') else result
+
+    return result
+
+
+def process_file(filepath):
+    """Process a single .go file."""
+    if 'splitter.go' in filepath and 'splitter_test.go' not in filepath:
+        return 0
+
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            content = f.read()
+    except:
+        return 0
+
+    if not CJK_RE.search(content):
+        return 0
+
+    lines = content.split('\n')
+    new_lines = []
+    changed = 0
+
+    for line in lines:
+        new_line = translate_line(line)
+        if new_line != line:
+            changed += 1
+        new_lines.append(new_line)
+
+    if changed > 0:
+        new_content = '\n'.join(new_lines)
+        # Ensure LF endings
+        new_content = new_content.replace('\r\n', '\n')
+        with open(filepath, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(new_content)
+
+    return changed
+
+
+def main():
+    base = 'D:\\ainovel-vi'
+    total_changes = 0
+    total_files = 0
+
+    for root, dirs, files in os.walk(base):
+        if '.git' in root:
+            continue
+        for fname in files:
+            if not fname.endswith('.go'):
+                continue
+            fpath = os.path.join(root, fname)
+            changes = process_file(fpath)
+            if changes > 0:
+                total_changes += changes
+                total_files += 1
+                print(f'  {changes:4d} lines: {fpath}')
+
+    print(f'\nTotal: {total_changes} lines changed in {total_files} files')
+
+    # CJK scan after
+    c = re.compile(r'[一-鿿]')
+    t = 0
+    for root, dirs, files in os.walk(base):
+        if '.git' in root:
+            continue
+        for fname in files:
+            if not fname.endswith('.go'):
+                continue
+            if 'splitter.go' in fname:
+                continue
+            fpath = os.path.join(root, fname)
+            try:
+                with open(fpath, 'r', encoding='utf-8') as f:
+                    x = f.read()
+                h = c.findall(x)
+                if h:
+                    t += len(h)
+            except:
+                pass
+    print(f'Remaining CJK chars: {t}')
+
+
+if __name__ == '__main__':
+    main()

@@ -10,17 +10,17 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// DraftStore 管理chương构思,草稿和终稿.
+// DraftStore quản lýchươngxây dựng,nháp和bản cuối.
 type DraftStore struct{ io *IO }
 
 func NewDraftStore(io *IO) *DraftStore { return &DraftStore{io: io} }
 
-// SaveChapterPlan lưuchương构思到 drafts/{ch}.plan.json.
+// SaveChapterPlan lưuchươngxây dựng到 drafts/{ch}.plan.json.
 func (s *DraftStore) SaveChapterPlan(plan domain.ChapterPlan) error {
 	return s.io.WriteJSON(fmt.Sprintf("drafts/%02d.plan.json", plan.Chapter), plan)
 }
 
-// LoadChapterPlan đọcchương构思.
+// LoadChapterPlan đọcchươngxây dựng.
 func (s *DraftStore) LoadChapterPlan(chapter int) (*domain.ChapterPlan, error) {
 	var plan domain.ChapterPlan
 	if err := s.io.ReadJSON(fmt.Sprintf("drafts/%02d.plan.json", chapter), &plan); err != nil {
@@ -32,12 +32,12 @@ func (s *DraftStore) LoadChapterPlan(chapter int) (*domain.ChapterPlan, error) {
 	return &plan, nil
 }
 
-// SaveDraft lưu整章草稿到 drafts/{ch}.draft.md.
+// SaveDraft lưu整章nháp到 drafts/{ch}.draft.md.
 func (s *DraftStore) SaveDraft(chapter int, content string) error {
 	return s.io.WriteMarkdown(fmt.Sprintf("drafts/%02d.draft.md", chapter), content)
 }
 
-// AppendDraft 追加内容到现有草稿（续写模式）.
+// AppendDraft thêm vào内容到现有nháp(tiếp viếtmô hình).
 func (s *DraftStore) AppendDraft(chapter int, content string) error {
 	rel := fmt.Sprintf("drafts/%02d.draft.md", chapter)
 	return s.io.WithWriteLock(func() error {
@@ -55,7 +55,7 @@ func (s *DraftStore) AppendDraft(chapter int, content string) error {
 	})
 }
 
-// LoadDraft đọc整章草稿.
+// LoadDraft đọc整章nháp.
 func (s *DraftStore) LoadDraft(chapter int) (string, error) {
 	data, err := s.io.ReadFile(fmt.Sprintf("drafts/%02d.draft.md", chapter))
 	if os.IsNotExist(err) {
@@ -67,7 +67,7 @@ func (s *DraftStore) LoadDraft(chapter int) (string, error) {
 	return string(data), nil
 }
 
-// LoadChapterContent tảichương草稿正文及字数.
+// LoadChapterContent tảichươngnhápnội dung chính及字数.
 func (s *DraftStore) LoadChapterContent(chapter int) (string, int, error) {
 	draft, err := s.LoadDraft(chapter)
 	if err != nil {
@@ -79,12 +79,12 @@ func (s *DraftStore) LoadChapterContent(chapter int) (string, int, error) {
 	return "", 0, nil
 }
 
-// SaveFinalChapter lưu最终chương正文到 chapters/{ch}.md.
+// SaveFinalChapter lưucuối cùngchươngnội dung chính到 chapters/{ch}.md.
 func (s *DraftStore) SaveFinalChapter(chapter int, content string) error {
 	return s.io.WriteMarkdown(fmt.Sprintf("chapters/%02d.md", chapter), content)
 }
 
-// LoadChapterText đọcđãnộp终稿原文.
+// LoadChapterText đọcđãnộpbản cuối原文.
 func (s *DraftStore) LoadChapterText(chapter int) (string, error) {
 	data, err := s.io.ReadFile(fmt.Sprintf("chapters/%02d.md", chapter))
 	if os.IsNotExist(err) {
@@ -96,7 +96,7 @@ func (s *DraftStore) LoadChapterText(chapter int) (string, error) {
 	return string(data), nil
 }
 
-// LoadChapterRange đọc指定范围终稿原文片段.
+// LoadChapterRange đọc指定phạm vibản cuối原文片đoạn.
 func (s *DraftStore) LoadChapterRange(from, to, maxRunes int) (map[int]string, error) {
 	result := make(map[int]string)
 	for ch := from; ch <= to; ch++ {
@@ -120,8 +120,8 @@ func (s *DraftStore) LoadChapterRange(from, to, maxRunes int) (map[int]string, e
 
 var dialogueRe = regexp.MustCompile(`"[^"]*"`)
 
-// ExtractDialogue từđãnộpchươngtrong提取指定nhân vậthội thoại片段.
-// maxCompletedChapter 由调用方传入，避免liên miền依赖.
+// ExtractDialogue từđãnộpchươngtrongtrích xuất指定nhân vậthội thoại片đoạn.
+// maxCompletedChapter 由调用方传入，避免liên miềnphụ thuộc.
 func (s *DraftStore) ExtractDialogue(characterName string, aliases []string, maxSamples, maxCompletedChapter int) []string {
 	if maxSamples <= 0 {
 		maxSamples = 5
@@ -163,8 +163,8 @@ func (s *DraftStore) ExtractDialogue(characterName string, aliases []string, max
 	return samples
 }
 
-// ExtractStyleAnchors từđãnộpchươngtrong提取代表性段落作为风格锚点.
-// maxCompletedChapter 由调用方传入，避免liên miền依赖.
+// ExtractStyleAnchors từđãnộpchươngtrongtrích xuất代表性đoạn văn作为风格锚点.
+// maxCompletedChapter 由调用方传入，避免liên miềnphụ thuộc.
 func (s *DraftStore) ExtractStyleAnchors(maxAnchors, maxCompletedChapter int) []string {
 	if maxAnchors <= 0 {
 		maxAnchors = 5

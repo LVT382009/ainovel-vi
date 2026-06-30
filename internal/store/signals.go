@@ -6,17 +6,17 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// SignalStore 管理一次性tín hiệutệp（commit/review kết quả,待khôi phụctrạng thái）.
+// SignalStore quản lý tín hiệu tệp một lần (kết quả commit/review, chờ khôi phục trạng thái).
 type SignalStore struct{ io *IO }
 
 func NewSignalStore(io *IO) *SignalStore { return &SignalStore{io: io} }
 
-// SaveLastCommit lưu最近一次 commit kết quả到 meta/last_commit.json.
+// SaveLastCommit lưu kết quả commit lần gần nhất vào meta/last_commit.json.
 func (s *SignalStore) SaveLastCommit(result domain.CommitResult) error {
 	return s.io.WriteJSON("meta/last_commit.json", result)
 }
 
-// LoadLastCommit đọc最近一次 commit kết quả.
+// LoadLastCommit đọc kết quả commit lần gần nhất.
 func (s *SignalStore) LoadLastCommit() (*domain.CommitResult, error) {
 	var r domain.CommitResult
 	if err := s.io.ReadJSON("meta/last_commit.json", &r); err != nil {
@@ -28,7 +28,7 @@ func (s *SignalStore) LoadLastCommit() (*domain.CommitResult, error) {
 	return &r, nil
 }
 
-// LoadAndClearLastCommit nguyên tử性đọc并清除 commit tín hiệu，防止 TOCTOU 竞态.
+// LoadAndClearLastCommit nguyên tử đọc và xóa tín hiệu commit, ngăn ngừa TOCTOU race condition.
 func (s *SignalStore) LoadAndClearLastCommit() (*domain.CommitResult, error) {
 	s.io.mu.Lock()
 	defer s.io.mu.Unlock()
@@ -43,17 +43,17 @@ func (s *SignalStore) LoadAndClearLastCommit() (*domain.CommitResult, error) {
 	return &r, nil
 }
 
-// ClearLastCommit 清除 commit tín hiệutệp.
+// ClearLastCommit xóa tệp tín hiệu commit.
 func (s *SignalStore) ClearLastCommit() error {
 	return s.io.RemoveFile("meta/last_commit.json")
 }
 
-// SavePendingCommit lưu待khôi phụcchươngnộptrạng thái.
+// SavePendingCommit lưu trạng thái nội dung chương chờ khôi phục.
 func (s *SignalStore) SavePendingCommit(pending domain.PendingCommit) error {
 	return s.io.WriteJSON("meta/pending_commit.json", pending)
 }
 
-// LoadPendingCommit đọc待khôi phụcchươngnộptrạng thái.
+// LoadPendingCommit đọc trạng thái nội dung chương chờ khôi phục.
 func (s *SignalStore) LoadPendingCommit() (*domain.PendingCommit, error) {
 	var pending domain.PendingCommit
 	if err := s.io.ReadJSON("meta/pending_commit.json", &pending); err != nil {
@@ -65,17 +65,17 @@ func (s *SignalStore) LoadPendingCommit() (*domain.PendingCommit, error) {
 	return &pending, nil
 }
 
-// ClearPendingCommit 清除待khôi phụcchươngnộptrạng thái.
+// ClearPendingCommit xóa trạng thái nội dung chương chờ khôi phục.
 func (s *SignalStore) ClearPendingCommit() error {
 	return s.io.RemoveFile("meta/pending_commit.json")
 }
 
-// SaveLastReview lưu最近一次xem xétkết quả到 meta/last_review.json.
+// SaveLastReview lưu kết quả xem xét lần gần nhất vào meta/last_review.json.
 func (s *SignalStore) SaveLastReview(r domain.ReviewEntry) error {
 	return s.io.WriteJSON("meta/last_review.json", r)
 }
 
-// LoadLastReviewSignal đọcxem xéttín hiệutệp.
+// LoadLastReviewSignal đọc tệp tín hiệu xem xét.
 func (s *SignalStore) LoadLastReviewSignal() (*domain.ReviewEntry, error) {
 	var r domain.ReviewEntry
 	if err := s.io.ReadJSON("meta/last_review.json", &r); err != nil {
@@ -87,12 +87,12 @@ func (s *SignalStore) LoadLastReviewSignal() (*domain.ReviewEntry, error) {
 	return &r, nil
 }
 
-// ClearLastReview 清除xem xéttín hiệutệp.
+// ClearLastReview xóa tệp tín hiệu xem xét.
 func (s *SignalStore) ClearLastReview() error {
 	return s.io.RemoveFile("meta/last_review.json")
 }
 
-// LoadAndClearLastReview nguyên tử性đọc并清除xem xéttín hiệu.
+// LoadAndClearLastReview nguyên tử đọc và xóa tín hiệu xem xét.
 func (s *SignalStore) LoadAndClearLastReview() (*domain.ReviewEntry, error) {
 	s.io.mu.Lock()
 	defer s.io.mu.Unlock()
@@ -107,7 +107,7 @@ func (s *SignalStore) LoadAndClearLastReview() (*domain.ReviewEntry, error) {
 	return &r, nil
 }
 
-// ClearStaleSignals 清理残留tín hiệutệp（进程重启时调用）.
+// ClearStaleSignals dọn dẹp tệp tín hiệu còn sót (gọi khi tiến trình khởi động lại).
 func (s *SignalStore) ClearStaleSignals() {
 	_ = s.io.RemoveFile("meta/last_commit.json")
 	_ = s.io.RemoveFile("meta/last_review.json")

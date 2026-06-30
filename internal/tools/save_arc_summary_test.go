@@ -17,16 +17,16 @@ func TestSaveArcSummaryPersistsStyleRulesDialogueObjects(t *testing.T) {
 
 	tool := NewSaveArcSummaryTool(s)
 	args, err := json.Marshal(map[string]any{
-		"volume":     1,
-		"arc":        2,
-		"title":      "入山",
-		"summary":    "主角hoàn thành入山试炼，确认tiếp theo追索方向.",
-		"key_events": []string{"通过试炼", "发现旧案线索"},
+		"volume": 1,
+		"arc": 2,
+		"title": "入山",
+		"summary": "主角hoàn thành入山试炼，đồng ýtiếp theo追索方向.",
+		"key_events": []string{"đi qua试炼", "khám phá旧案线索"},
 		"character_snapshots": []map[string]any{
 			{"name": "沈渊", "status": "存活", "motivation": "追查旧案"},
 		},
 		"style_rules": map[string]any{
-			"prose": []string{"环境描写优先触觉和嗅觉", "动作戏用短句推进", "心理描写không解释结论"},
+			"prose": []string{"môi trườngmiêu tảưu tiên触觉和嗅觉", "动作戏用短句推进", "心理miêu tảkhông解释结论"},
 			"dialogue": []map[string]any{
 				{"name": "沈渊", "rules": []string{"hội thoại极简", "少用疑问句"}},
 			},
@@ -61,14 +61,14 @@ func TestSaveArcSummaryRejectsDialogueStringArray(t *testing.T) {
 
 	tool := NewSaveArcSummaryTool(s)
 	args, err := json.Marshal(map[string]any{
-		"volume":              1,
-		"arc":                 2,
-		"title":               "入山",
-		"summary":             "主角hoàn thành入山试炼，确认tiếp theo追索方向.",
-		"key_events":          []string{"通过试炼"},
+		"volume": 1,
+		"arc": 2,
+		"title": "入山",
+		"summary": "主角hoàn thành入山试炼，đồng ýtiếp theo追索方向.",
+		"key_events": []string{"đi qua试炼"},
 		"character_snapshots": []map[string]any{},
 		"style_rules": map[string]any{
-			"prose":    []string{"环境描写优先触觉和嗅觉"},
+			"prose": []string{"môi trườngmiêu tảưu tiên触觉和嗅觉"},
 			"dialogue": []string{"沈渊hội thoại极简"},
 		},
 	})

@@ -25,16 +25,16 @@ func setupLayered(t *testing.T, volumes []domain.VolumeOutline) *Store {
 }
 
 func TestCheckArcBoundaryNeedsNewVolume(t *testing.T) {
-	// 只有 1 卷 1 弧 1 章，且非 Final → 应kích hoạt NeedsNewVolume
+	// 只有 1 tập 1 chuỗi 1 章，且非 Final → 应kích hoạt NeedsNewVolume
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "第一卷", Theme: "起步",
+		Index: 1, Title: "第一tập", Theme: "起步",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "首弧", Goal: "目标",
-			Chapters: []domain.OutlineEntry{{Title: "第一章", CoreEvent: "开局", Hook: "继续"}},
+			Index: 1, Title: "首chuỗi", Goal: "mục tiêu",
+			Chapters: []domain.OutlineEntry{{Title: "第一章", CoreEvent: "开局", Hook: "tiếp"}},
 		}},
 	}})
 
-	b, err := s.Outline.CheckArcBoundary(1) // 第 1 章 = 弧/卷最sau一章
+	b, err := s.Outline.CheckArcBoundary(1) // 第 1 章 = chuỗi/tập最sau一章
 	if err != nil {
 		t.Fatalf("CheckArcBoundary: %v", err)
 	}
@@ -53,13 +53,13 @@ func TestCheckArcBoundaryNeedsNewVolume(t *testing.T) {
 }
 
 func TestCheckArcBoundaryLastVolumeRequiresDecision(t *testing.T) {
-	// 单卷最sau一章 → kích hoạt NeedsNewVolume，让 Router 让架构师二选一:
-	// append_volume 续写 / complete_book 收尾.
+	// 单tập最sau一章 → kích hoạt NeedsNewVolume，让 Router 让kiến trúc师二选一:
+	// append_volume tiếp viết / complete_book 收尾.
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "唯一卷", Theme: "主题",
+		Index: 1, Title: "唯一tập", Theme: "chủ đề",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "唯一弧", Goal: "收束",
-			Chapters: []domain.OutlineEntry{{Title: "终章", CoreEvent: "结局", Hook: "không có"}},
+			Index: 1, Title: "唯一chuỗi", Goal: "收束",
+			Chapters: []domain.OutlineEntry{{Title: "chương cuối", CoreEvent: "kết", Hook: "không có"}},
 		}},
 	}})
 
@@ -76,12 +76,12 @@ func TestCheckArcBoundaryLastVolumeRequiresDecision(t *testing.T) {
 }
 
 func TestCheckArcBoundaryNextArcInSameVolume(t *testing.T) {
-	// 2 弧:第 1 弧kết thúc应指向第 2 弧，khôngkích hoạt NeedsNewVolume
+	// 2 chuỗi:第 1 chuỗikết thúc应指向第 2 chuỗi，khôngkích hoạt NeedsNewVolume
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "第一卷", Theme: "起步",
+		Index: 1, Title: "第一tập", Theme: "起步",
 		Arcs: []domain.ArcOutline{
-			{Index: 1, Title: "首弧", Goal: "目标", Chapters: []domain.OutlineEntry{{Title: "章一", CoreEvent: "sự kiện", Hook: "钩子"}}},
-			{Index: 2, Title: "次弧", Goal: "目标2", EstimatedChapters: 10},
+			{Index: 1, Title: "首chuỗi", Goal: "mục tiêu", Chapters: []domain.OutlineEntry{{Title: "章一", CoreEvent: "sự kiện", Hook: "móc nối"}}},
+			{Index: 2, Title: "次chuỗi", Goal: "mục tiêu2", EstimatedChapters: 10},
 		},
 	}})
 
@@ -108,51 +108,51 @@ func TestCheckArcBoundaryNextArcInSameVolume(t *testing.T) {
 
 func TestAppendVolumeValidation(t *testing.T) {
 	s := setupLayered(t, []domain.VolumeOutline{{
-		Index: 1, Title: "第一卷", Theme: "起步",
+		Index: 1, Title: "第一tập", Theme: "起步",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "首弧", Goal: "目标",
-			Chapters: []domain.OutlineEntry{{Title: "章", CoreEvent: "sự kiện", Hook: "钩子"}},
+			Index: 1, Title: "首chuỗi", Goal: "mục tiêu",
+			Chapters: []domain.OutlineEntry{{Title: "章", CoreEvent: "sự kiện", Hook: "móc nối"}},
 		}},
 	}})
 
 	validVol := domain.VolumeOutline{
-		Index: 2, Title: "第二卷", Theme: "nâng cấp",
+		Index: 2, Title: "第二tập", Theme: "nâng cấp",
 		Arcs: []domain.ArcOutline{{
-			Index: 1, Title: "弧一", Goal: "目标",
-			Chapters: []domain.OutlineEntry{{Title: "新章", CoreEvent: "推进", Hook: "钩子"}},
+			Index: 1, Title: "chuỗi一", Goal: "mục tiêu",
+			Chapters: []domain.OutlineEntry{{Title: "新章", CoreEvent: "推进", Hook: "móc nối"}},
 		}},
 	}
 
-	// 正常追加应成功
+	// 正常thêm vào应thành công
 	if err := s.AppendVolume(validVol); err != nil {
 		t.Fatalf("AppendVolume valid: %v", err)
 	}
 
-	// Index không递增 → 失败
+	// Index khôngtăng dần → thất bại
 	if err := s.AppendVolume(domain.VolumeOutline{
 		Index: 1, Title: "lặp lại", Theme: "x",
-		Arcs: []domain.ArcOutline{{Index: 1, Title: "弧", Goal: "g", Chapters: []domain.OutlineEntry{{Title: "ch", CoreEvent: "e", Hook: "h"}}}},
+		Arcs: []domain.ArcOutline{{Index: 1, Title: "chuỗi", Goal: "g", Chapters: []domain.OutlineEntry{{Title: "ch", CoreEvent: "e", Hook: "h"}}}},
 	}); err == nil {
 		t.Fatal("expected error for non-increasing index")
 	}
 
-	// không có弧 → 失败
+	// không cóchuỗi → thất bại
 	if err := s.AppendVolume(domain.VolumeOutline{Index: 3, Title: "空", Theme: "x"}); err == nil {
 		t.Fatal("expected error for volume with no arcs")
 	}
 
-	// 首弧không cóchương → 失败
+	// 首chuỗikhông cóchương → thất bại
 	if err := s.AppendVolume(domain.VolumeOutline{
 		Index: 3, Title: "骨架", Theme: "x",
-		Arcs: []domain.ArcOutline{{Index: 1, Title: "弧", Goal: "g", EstimatedChapters: 10}},
+		Arcs: []domain.ArcOutline{{Index: 1, Title: "chuỗi", Goal: "g", EstimatedChapters: 10}},
 	}); err == nil {
 		t.Fatal("expected error for first arc without chapters")
 	}
 }
 
-// 注:原先用 Final 卷拒绝 append 语义đã下沉到 save_foundation 层（Phase=Complete 拒绝），
+// 注:原先用 Final tậptừ chối append 语义đã下沉到 save_foundation 层(Phase=Complete từ chối)，
 // 见 save_foundation_test.go::TestSaveFoundationAppendVolumeRejectsAfterComplete.
-// store 层只保留cấu trúc性校验（Index 递增 / 首弧含chương等）.
+// store 层只保留cấu trúc性kiểm chứng(Index tăng dần / 首chuỗi含chương等).
 
 func TestSaveAndLoadCompass(t *testing.T) {
 	s := NewStore(t.TempDir())
@@ -160,17 +160,17 @@ func TestSaveAndLoadCompass(t *testing.T) {
 		t.Fatalf("Init: %v", err)
 	}
 
-	// 空 direction 应失败
-	if err := s.Outline.SaveCompass(domain.StoryCompass{EstimatedScale: "3 卷"}); err == nil {
+	// 空 direction 应thất bại
+	if err := s.Outline.SaveCompass(domain.StoryCompass{EstimatedScale: "3 tập"}); err == nil {
 		t.Fatal("expected error for empty ending_direction")
 	}
 
 	// 正常lưu
 	compass := domain.StoryCompass{
-		EndingDirection: "主角面对最终抉择",
-		OpenThreads:     []string{"线索A", "quan hệB"},
-		EstimatedScale:  "预计 4-6 卷",
-		LastUpdated:     12,
+		EndingDirection: "主角面对cuối cùng抉择",
+		OpenThreads: []string{"线索A", "quan hệB"},
+		EstimatedScale: "预计 4-6 tập",
+		LastUpdated: 12,
 	}
 	if err := s.Outline.SaveCompass(compass); err != nil {
 		t.Fatalf("SaveCompass: %v", err)
@@ -183,8 +183,8 @@ func TestSaveAndLoadCompass(t *testing.T) {
 	if loaded == nil {
 		t.Fatal("expected compass, got nil")
 	}
-	if loaded.EndingDirection != "主角面对最终抉择" {
-		t.Fatalf("expected direction %q, got %q", "主角面对最终抉择", loaded.EndingDirection)
+	if loaded.EndingDirection != "主角面对cuối cùng抉择" {
+		t.Fatalf("expected direction %q, got %q", "主角面对cuối cùng抉择", loaded.EndingDirection)
 	}
 	if len(loaded.OpenThreads) != 2 {
 		t.Fatalf("expected 2 threads, got %d", len(loaded.OpenThreads))

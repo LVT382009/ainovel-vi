@@ -15,28 +15,28 @@ import (
 
 const (
 	openRouterURL = "https://openrouter.ai/api/v1/models"
-	cacheTTL      = 24 * time.Hour
-	fetchTimeout  = 10 * time.Second
+	cacheTTL = 24 * time.Hour
+	fetchTimeout = 10 * time.Second
 	cacheFileName = "models-cache.json"
-	// maxModelAgeDays với gen_models.go 保持一致:超过这个年龄model视作过时,剔除.
+	// maxModelAgeDays với gen_models.go 保持nhất quán:超过这个年龄model视作过时,剔除.
 	maxModelAgeDays = 730
 )
 
-// providerMap 把 OpenRouter  vendor trước缀规范化成本地 provider 名.
-// chưa列入厂商会được忽略，避免拉回không có法使用条目.
+// providerMap 把 OpenRouter vendor trước缀tiêu chuẩn化成cục bộ provider 名.
+// chưa列入厂商会đượcphớt lờ，避免拉回không có法使用条目.
 var providerMap = map[string]string{
-	"anthropic":  "anthropic",
-	"openai":     "openai",
-	"google":     "gemini",
-	"deepseek":   "deepseek",
-	"qwen":       "qwen",
-	"x-ai":       "grok",
-	"z-ai":       "glm",
+	"anthropic": "anthropic",
+	"openai": "openai",
+	"google": "gemini",
+	"deepseek": "deepseek",
+	"qwen": "qwen",
+	"x-ai": "grok",
+	"z-ai": "glm",
 	"meta-llama": "meta-llama",
-	"mistralai":  "mistral",
+	"mistralai": "mistral",
 	"moonshotai": "moonshot",
-	"xiaomi":     "mimo",
-	"minimax":    "minimax",
+	"xiaomi": "mimo",
+	"minimax": "minimax",
 }
 
 type openRouterResponse struct {
@@ -44,18 +44,18 @@ type openRouterResponse struct {
 }
 
 type openRouterModel struct {
-	ID            string                 `json:"id"`
-	Name          string                 `json:"name"`
-	ContextLength int                    `json:"context_length"`
-	Created       int64                  `json:"created"`
-	Pricing       *openRouterPricing     `json:"pricing"`
-	TopProvider   *openRouterTopProvider `json:"top_provider"`
+	ID string `json:"id"`
+	Name string `json:"name"`
+	ContextLength int `json:"context_length"`
+	Created int64 `json:"created"`
+	Pricing *openRouterPricing `json:"pricing"`
+	TopProvider *openRouterTopProvider `json:"top_provider"`
 }
 
 type openRouterPricing struct {
-	Prompt          string `json:"prompt"`
-	Completion      string `json:"completion"`
-	InputCacheRead  string `json:"input_cache_read"`
+	Prompt string `json:"prompt"`
+	Completion string `json:"completion"`
+	InputCacheRead string `json:"input_cache_read"`
 	InputCacheWrite string `json:"input_cache_write"`
 }
 
@@ -64,27 +64,27 @@ type openRouterTopProvider struct {
 }
 
 type modelCache struct {
-	FetchedAt time.Time    `json:"fetched_at"`
-	Models    []ModelEntry `json:"models"`
+	FetchedAt time.Time `json:"fetched_at"`
+	Models []ModelEntry `json:"models"`
 }
 
-// StartPricingRefresh 起sau台 goroutine 刷新modeldữ liệu.
-// 先读磁盘bộ đệm（24h TTL），过期或không存在则拉新dữ liệu并ghi xuống.
-// cacheDir 为空时跳过磁盘bộ đệm，仍会尝试网络拉取.
+// StartPricingRefresh 起sau台 goroutine làm mớimodeldữ liệu.
+// 先读đĩabộ đệm(24h TTL)，hết hạn或không存在则拉新dữ liệu并ghi xuống.
+// cacheDir 为空时bỏ quađĩabộ đệm，仍会尝试mạngkéo.
 func StartPricingRefresh(registry *ModelRegistry, cacheDir string) {
 	go func() {
 		models := loadCache(cacheDir)
 		if models == nil {
 			fetched, err := fetchModels()
 			if err != nil {
-				slog.Warn("model元dữ liệu刷新失败", "module", "models", "err", err)
+				slog.Warn("model元dữ liệulàm mớithất bại", "module", "models", "err", err)
 				return
 			}
 			models = fetched
 			saveCache(models, cacheDir)
 		}
 		registry.MergeModels(models)
-		slog.Info("model元dữ liệuđã就绪", "module", "models", "count", len(models))
+		slog.Info("model元dữ liệuđãsẵn sàng", "module", "models", "count", len(models))
 	}()
 }
 
@@ -171,7 +171,7 @@ func convertModel(m openRouterModel) (ModelEntry, bool) {
 		return ModelEntry{}, false
 	}
 	modelID := parts[1]
-	// 忽略变体sau缀（如 :thinking / :free）
+	// phớt lờ变体sau缀(如 :thinking / :free)
 	if strings.Contains(modelID, ":") {
 		return ModelEntry{}, false
 	}
@@ -180,9 +180,9 @@ func convertModel(m openRouterModel) (ModelEntry, bool) {
 	}
 
 	entry := ModelEntry{
-		Provider:      prov,
-		ID:            modelID,
-		Name:          cleanModelName(m.Name),
+		Provider: prov,
+		ID: modelID,
+		Name: cleanModelName(m.Name),
 		ContextWindow: m.ContextLength,
 	}
 	if m.TopProvider != nil {
@@ -198,7 +198,7 @@ func convertModel(m openRouterModel) (ModelEntry, bool) {
 }
 
 // isStaleModel 按 maxModelAgeDays lọc过时model.
-// 0 或负值视为dữ liệu缺失，按"老model"xử lý直接剔除.
+// 0 或负值视为dữ liệumất，按"老model"xử lýtrực tiếp剔除.
 func isStaleModel(created int64) bool {
 	if created <= 0 {
 		return true

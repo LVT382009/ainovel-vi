@@ -5,7 +5,7 @@ import "testing"
 func TestCanTransitionPhase(t *testing.T) {
 	tests := []struct {
 		from Phase
-		to   Phase
+		to Phase
 		want bool
 	}{
 		{from: "", to: PhaseInit, want: true},
@@ -26,7 +26,7 @@ func TestCanTransitionPhase(t *testing.T) {
 func TestCanTransitionFlow(t *testing.T) {
 	tests := []struct {
 		from FlowState
-		to   FlowState
+		to FlowState
 		want bool
 	}{
 		{from: "", to: FlowRewriting, want: true},
@@ -46,11 +46,11 @@ func TestCanTransitionFlow(t *testing.T) {
 
 func TestExtractNovelNameFromPremise_Placeholder(t *testing.T) {
 	cases := []struct {
-		name    string
+		name string
 		premise string
-		want    string
+		want string
 	}{
-		{"真实书名", "# 长夜sẽ明\n\n## 题材", "长夜sẽ明"},
+		{"thật书名", "# 长夜sẽ明\n\n## 题材", "长夜sẽ明"},
 		{"带书名号", "# 星河彼岸\n## 题材", "星河彼岸"},
 		{"占位-书名", "# 书名\n## 题材", ""},
 		{"占位-示例书名", "# 示例书名\n## 题材", ""},

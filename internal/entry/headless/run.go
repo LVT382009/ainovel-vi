@@ -18,13 +18,13 @@ import (
 
 type Options struct {
 	Prompt string
-	Stdin  io.Reader
+	Stdin io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
 }
 
-// Run 以không có界面模式运行会话内核，直接消费 Engine sự kiệnvới流式xuất.
-// chưa来若新增“续写đã有小说”等共享khởi động方式，không应直接堆到这里，
+// Run 以không cógiao diệnmô hìnhđang chạy会话内核，trực tiếp消费 Engine sự kiệnvới流式xuất.
+// chưa来若新增“tiếp viếtđã有tiểu thuyết”等共享khởi động方式，không应trực tiếp堆到这里，
 // 而应先落到 internal/entry/startup，再由 headless 入口调用.
 func Run(cfg bootstrap.Config, bundle assets.Bundle, opts Options) error {
 	stdout := opts.Stdout
@@ -48,16 +48,16 @@ func Run(cfg bootstrap.Config, bundle assets.Bundle, opts Options) error {
 	cleanup := logger.SetupFile(eng.Dir(), "headless.log", false)
 	defer cleanup()
 	defer eng.Close()
-	// 运行kết thúc / 出错trả về时落一份脱敏诊断，方便 headless 用户贴 issue.
-	// （bên ngoài kill 挂死không走 defer，仍需在 TUI 里手动 /diag.）
+	// đang chạykết thúc / 出错trả về时落一份giảm nhạy诊断，方便 headless 用户贴 issue.
+	// (bên ngoài kill 挂死không走 defer，仍需在 TUI 里thủ công /diag.)
 	defer func() { _, _ = diag.Export(store.NewStore(eng.Dir())) }()
 
 	prompt := strings.TrimSpace(opts.Prompt)
 	if prompt != "" {
 		plan, err := startup.PrepareQuick(startup.Request{
-			Mode:        startup.ModeQuick,
-			UserPrompt:  prompt,
-			OutputDir:   eng.Dir(),
+			Mode: startup.ModeQuick,
+			UserPrompt: prompt,
+			OutputDir: eng.Dir(),
 			Interactive: true,
 		})
 		if err != nil {
@@ -81,7 +81,7 @@ func Run(cfg bootstrap.Config, bundle assets.Bundle, opts Options) error {
 			return err
 		}
 		if label == "" {
-			return fmt.Errorf("headless 模式cần --prompt，或xuấtthư mục %q 下đã有可khôi phục会话", eng.Dir())
+			return fmt.Errorf("headless mô hìnhcần --prompt，或xuấtthư mục %q 下đã有可khôi phục会话", eng.Dir())
 		}
 		fmt.Fprintf(stderr, "headless khôi phục: %s (%s)\n", eng.Dir(), label)
 		return consume(eng, stdout, stderr, roundHasContent)
@@ -181,9 +181,9 @@ func replayQueue(items []domain.RuntimeQueueItem, stdout, stderr io.Writer) (boo
 		switch item.Kind {
 		case domain.RuntimeQueueUIEvent:
 			writeEvent(stderr, host.Event{
-				Time:     item.Time,
+				Time: item.Time,
 				Category: item.Category,
-				Summary:  item.Summary,
+				Summary: item.Summary,
 			})
 		case domain.RuntimeQueueStreamClear:
 			if roundHasContent {

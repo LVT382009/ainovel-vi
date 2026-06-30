@@ -69,7 +69,7 @@ func TestCastMergeAppearances_IsIdempotent(t *testing.T) {
 	if err := s.Cast.MergeAppearances(5, []string{"老周"}, nil, nil); err != nil {
 		t.Fatalf("first merge: %v", err)
 	}
-	// 同一章 commit lặp lạikích hoạt（崩溃khôi phục或重写cảnh）
+	// 同一章 commit lặp lạikích hoạt(sậpkhôi phục或重写cảnh)
 	if err := s.Cast.MergeAppearances(5, []string{"老周"}, nil, nil); err != nil {
 		t.Fatalf("second merge: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestCastMergeAppearances_NoOverwriteBriefRole(t *testing.T) {
 	); err != nil {
 		t.Fatalf("first merge: %v", err)
 	}
-	// 第 8 章 Writer lỗi地传了không同 BriefRole（không应覆盖）
+	// 第 8 章 Writer lỗi地传了không同 BriefRole(không应覆盖)
 	if err := s.Cast.MergeAppearances(8,
 		[]string{"老周"},
 		[]domain.CastIntro{{Name: "老周", BriefRole: "赌坊打手"}},
@@ -160,7 +160,7 @@ func TestCastRecentActive_OrdersByLastSeen(t *testing.T) {
 func TestCastRecentActive_SkipsPromoted(t *testing.T) {
 	s := newCastTestStore(t)
 	if err := s.Cast.Save([]domain.CastEntry{
-		{Name: "đã升核心", LastSeenChapter: 20, AppearanceCount: 8, Promoted: true},
+		{Name: "đã升lõi", LastSeenChapter: 20, AppearanceCount: 8, Promoted: true},
 		{Name: "hoạt động配角", LastSeenChapter: 18, AppearanceCount: 3},
 		{Name: "另一配角", LastSeenChapter: 15, AppearanceCount: 2},
 	}); err != nil {

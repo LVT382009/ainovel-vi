@@ -14,9 +14,9 @@ func TestSaveAndLoadRunMeta(t *testing.T) {
 
 	meta := domain.RunMeta{
 		StartedAt: "2026-03-07T10:00:00+08:00",
-		Provider:  "openrouter",
-		Style:     "fantasy",
-		Model:     "gpt-4o",
+		Provider: "openrouter",
+		Style: "fantasy",
+		Model: "gpt-4o",
 	}
 	if err := store.RunMeta.Save(meta); err != nil {
 		t.Fatalf("SaveRunMeta: %v", err)
@@ -54,7 +54,7 @@ func TestAppendSteerEntry(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// 首次追加（meta/run.json không存在）
+	// 首次thêm vào(meta/run.json không存在)
 	e1 := domain.SteerEntry{Input: "主角改成女性", Timestamp: "2026-03-07T10:01:00+08:00"}
 	if err := store.RunMeta.AppendSteerEntry(e1); err != nil {
 		t.Fatalf("AppendSteerEntry 1: %v", err)
@@ -68,7 +68,7 @@ func TestAppendSteerEntry(t *testing.T) {
 		t.Errorf("input mismatch: %s", meta.SteerHistory[0].Input)
 	}
 
-	// 追加第二条
+	// thêm vào第二条
 	e2 := domain.SteerEntry{Input: "加入反转", Timestamp: "2026-03-07T10:02:00+08:00"}
 	_ = store.RunMeta.AppendSteerEntry(e2)
 
@@ -92,7 +92,7 @@ func TestAppendSteerEntryConcurrent(t *testing.T) {
 			defer wg.Done()
 			<-start
 			entry := domain.SteerEntry{
-				Input:     fmt.Sprintf("steer-%02d", i),
+				Input: fmt.Sprintf("steer-%02d", i),
 				Timestamp: fmt.Sprintf("ts-%02d", i),
 			}
 			if err := store.RunMeta.AppendSteerEntry(entry); err != nil {
@@ -131,12 +131,12 @@ func TestAppendSteerEntry_PreservesExistingMeta(t *testing.T) {
 	// 先lưu RunMeta
 	_ = store.RunMeta.Save(domain.RunMeta{
 		StartedAt: "2026-03-07T10:00:00+08:00",
-		Provider:  "openrouter",
-		Style:     "suspense",
-		Model:     "gpt-4o",
+		Provider: "openrouter",
+		Style: "suspense",
+		Model: "gpt-4o",
 	})
 
-	// 追加 Steer không应覆盖其他字段
+	// thêm vào Steer không应覆盖其他trường
 	_ = store.RunMeta.AppendSteerEntry(domain.SteerEntry{Input: "test", Timestamp: "now"})
 
 	meta, _ := store.RunMeta.Load()
@@ -158,13 +158,13 @@ func TestInitRunMeta_PreservesHistory(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// 先建立带历史 RunMeta
+	// 先建立带lịch sử RunMeta
 	_ = store.RunMeta.Save(domain.RunMeta{
-		StartedAt:    "old",
-		Provider:     "openai",
-		Style:        "fantasy",
-		Model:        "old-model",
-		SteerHistory: []domain.SteerEntry{{Input: "历史干预", Timestamp: "ts"}},
+		StartedAt: "old",
+		Provider: "openai",
+		Style: "fantasy",
+		Model: "old-model",
+		SteerHistory: []domain.SteerEntry{{Input: "lịch sử干预", Timestamp: "ts"}},
 		PendingSteer: "待xử lý",
 	})
 
@@ -181,7 +181,7 @@ func TestInitRunMeta_PreservesHistory(t *testing.T) {
 	if meta.Model != "new-model" {
 		t.Errorf("model should be updated, got %s", meta.Model)
 	}
-	if len(meta.SteerHistory) != 1 || meta.SteerHistory[0].Input != "历史干预" {
+	if len(meta.SteerHistory) != 1 || meta.SteerHistory[0].Input != "lịch sử干预" {
 		t.Errorf("steer history should be preserved, got %v", meta.SteerHistory)
 	}
 	if meta.PendingSteer != "待xử lý" {
@@ -193,7 +193,7 @@ func TestSetAndClearPendingSteer(t *testing.T) {
 	dir := t.TempDir()
 	store := NewStore(dir)
 
-	// 设置 PendingSteer
+	// cài đặt PendingSteer
 	if err := store.RunMeta.SetPendingSteer("主角改成女性"); err != nil {
 		t.Fatalf("SetPendingSteer: %v", err)
 	}

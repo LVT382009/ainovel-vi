@@ -5,53 +5,53 @@ import (
 	"unicode/utf8"
 )
 
-// toolDisplays cấu hình每个công cụ在流面板上展示策略.không在此表trongcông cụkhông参với流式
-// 渲染（observer 直接丢弃 DeltaToolCall）.
+// toolDisplays cấu hình每个công cụ在流面板上展示chiến lược.không在此表trongcông cụkhông参với流式
+// 渲染(observer trực tiếp丢弃 DeltaToolCall).
 //
-// 通用模式（nakedKey 为空）:tokenizer 把 LLM xuất args JSON 渲染成缩进式
-// "key: value" văn bản，嵌套对象/数组按层级缩进，string/number/bool 流式xuất.
-// với schema 完全解耦——LLM 多xuất一个字段就在面板上多一行，khôngcần任何代码改动.
+// thông dụngmô hình(nakedKey 为空):tokenizer 把 LLM xuất args JSON 渲染成thụt lề式
+// "key: value" văn bản，lồng nhauđối tượng/mảng按层级thụt lề，string/number/bool 流式xuất.
+// với schema 完全tách — — LLM 多xuất一个trường就在面板上多一行，khôngcần任何代码改动.
 //
-// 裸流模式（nakedKey 非空）:仅把目标顶层字段 string 值原样流出，其它字段
-// 全部跳过.给 draft_chapter 用，让整章 markdown khôngđược装饰成 "content: # …".
+// 裸流mô hình(nakedKey 非空):仅把mục tiêu顶层trường string 值原样流出，其它trường
+// toàn bộbỏ qua.给 draft_chapter 用，让整章 markdown khôngđược装饰成 "content: # …".
 // header 一律以 "✻ " 开头:这是 TUI renderStreamContent 走 renderAgentBlock
-// 高亮đường dẫn（金 ✻ + 青底蓝下划线 label + dim 横线）约定trước缀，跟 fallback
-// header（streamHeaderFallback）保持一致;改成普通文字会落到正文đường dẫn用终端
+// nổi bậtđường dẫn(金 ✻ + 青底蓝下划线 label + dim 横线)thỏa thuậntrước缀，跟 fallback
+// header(streamHeaderFallback)保持nhất quán;改成普通文字会落到nội dung chínhđường dẫn用终端
 // mặc định色画掉，title không再醒目.
 var toolDisplays = map[string]toolDisplay{
 	"draft_chapter": {nakedKey: "content"},
 
-	"plan_chapter":        {header: "✻ 规划"},
-	"edit_chapter":        {header: "✻ 打磨"},
-	"commit_chapter":      {header: "✻ chươngnộp"},
-	"save_review":         {header: "✻ xem xét"},
-	"save_arc_summary":    {header: "✻ 弧tóm tắt"},
-	"save_volume_summary": {header: "✻ 卷tóm tắt"},
-	"save_foundation":     {header: "✻ 设定"},
-	"read_chapter":        {header: "✻ 读chương"},
-	"check_consistency":   {header: "✻ 一致性kiểm tra"},
-	"novel_context":       {header: "✻ 查询上下文"},
+	"plan_chapter": {header: "✻ 规划"},
+	"edit_chapter": {header: "✻ 打磨"},
+	"commit_chapter": {header: "✻ chươngnộp"},
+	"save_review": {header: "✻ xem xét"},
+	"save_arc_summary": {header: "✻ chuỗitóm tắt"},
+	"save_volume_summary": {header: "✻ tậptóm tắt"},
+	"save_foundation": {header: "✻ 设定"},
+	"read_chapter": {header: "✻ 读chương"},
+	"check_consistency": {header: "✻ nhất quánkiểm tra"},
+	"novel_context": {header: "✻ 查询ngữ cảnh"},
 }
 
 type toolDisplay struct {
-	header   string
+	header string
 	nakedKey string
 }
 
-// jsonFieldExtractor 是流式 JSON tokenizer.逐字节驱动trạng thái机，把 LLM công cụ
-// args 流转成可读văn bản.同一实例只服务一次công cụ调用，顶层容器闭合sau Done()=true.
+// jsonFieldExtractor 是流式 JSON tokenizer.逐byte驱动trạng thái机，把 LLM công cụ
+// args 流转成可读văn bản.同一thể hiện只dịch vụ一次công cụ调用，顶层container闭合sau Done()=true.
 type jsonFieldExtractor struct {
 	cfg toolDisplay
 
 	state pState
-	stack []byte // 容器栈:'O' obj / 'A' arr
+	stack []byte // container栈:'O' obj / 'A' arr
 
 	keyBuf strings.Builder
 
 	escape bool
-	uHex   []byte
+	uHex []byte
 
-	started bool // 是否đã emit 过任何字符（用于 header với 第一个 key 之间换行）
+	started bool // 是否đã emit 过任何ký tự(用于 header với 第一个 key 之间xuống dòng)
 
 	done bool
 }
@@ -59,18 +59,18 @@ type jsonFieldExtractor struct {
 type pState int
 
 const (
-	psRoot         pState = iota
-	psBeforeKey           // obj 内:chờ下一个 key 或 }
-	psInKey               // obj 内:解析 key
-	psAfterKey            // obj 内:chờ :
-	psBeforeValue         // chờ value 起始字符
-	psStringStream        // string 值，流式 emit cooked 字符
-	psStringSkip          // string 值，跳过（裸流模式下非目标字段）
-	psNumberStream        // 数字，流式 emit
-	psNumberSkip          // 数字，跳过
-	psPrimStream          // true/false/null，流式 emit
-	psPrimSkip            // true/false/null，跳过
-	psDone                // 顶层容器đã闭合
+	psRoot pState = iota
+	psBeforeKey // obj 内:chờ下一个 key 或 }
+	psInKey // obj 内:phân tích key
+	psAfterKey // obj 内:chờ :
+	psBeforeValue // chờ value 起始ký tự
+	psStringStream // string 值，流式 emit cooked ký tự
+	psStringSkip // string 值，bỏ qua(裸流mô hình下非mục tiêutrường)
+	psNumberStream // 数字，流式 emit
+	psNumberSkip // 数字，bỏ qua
+	psPrimStream // true/false/null，流式 emit
+	psPrimSkip // true/false/null，bỏ qua
+	psDone // 顶层containerđã闭合
 )
 
 func newToolExtractor(tool string) *jsonFieldExtractor {
@@ -97,7 +97,7 @@ func (e *jsonFieldExtractor) Feed(chunk string) string {
 	return out.String()
 }
 
-// ── 容器栈 / 缩进 ──
+// ── container栈 / thụt lề ──
 
 func (e *jsonFieldExtractor) push(kind byte) {
 	e.stack = append(e.stack, kind)
@@ -117,11 +117,11 @@ func (e *jsonFieldExtractor) parent() byte {
 	return e.stack[len(e.stack)-1]
 }
 
-// writeIndent 写hiện tại缩进.深度 = 嵌套层数 = len(stack)-1（root 容器nội bộkhông缩进）.
+// writeIndent 写hiện tạithụt lề.深度 = lồng nhau层数 = len(stack)-1(root containernội bộkhôngthụt lề).
 func (e *jsonFieldExtractor) writeIndent(out *strings.Builder) {
 	depth := len(e.stack) - 1
 	for range depth {
-		out.WriteString("  ")
+		out.WriteString(" ")
 	}
 }
 
@@ -135,7 +135,7 @@ func (e *jsonFieldExtractor) step(c byte, out *strings.Builder) {
 			e.push('O')
 			e.state = psBeforeKey
 		case '[':
-			// 实际không会发生（tool args 总是 obj）;容忍:当 root arr
+			// 实际không会发生(tool args 总是 obj);容忍:当 root arr
 			e.push('A')
 			e.state = psBeforeValue
 		}
@@ -221,8 +221,8 @@ func (e *jsonFieldExtractor) step(c byte, out *strings.Builder) {
 
 // ── 行渲染 ──
 
-// emitKeyLine 在 obj 内 key 解析完毕时调用，写出 "<lf><indent>key:" trước缀.
-// 裸流模式下không写 key trước缀（key đượcghi chép在 keyBuf trong供 beginString 判断）.
+// emitKeyLine 在 obj 内 key phân tích完毕时调用，写出 "<lf><indent>key:" trước缀.
+// 裸流mô hình下không写 key trước缀(key đượcghi chép在 keyBuf trong供 beginString 判断).
 func (e *jsonFieldExtractor) emitKeyLine(out *strings.Builder, key string) {
 	if e.cfg.nakedKey != "" {
 		return
@@ -241,8 +241,8 @@ func (e *jsonFieldExtractor) emitKeyLine(out *strings.Builder, key string) {
 	out.WriteByte(':')
 }
 
-// emitArrayItem 在 arr 内每个元素起始时调用，写出 "<lf><indent>-".primitive
-// 元素紧跟空格再 emit 值;struct 元素由tiếp theo嵌套自然换行xử lý.
+// emitArrayItem 在 arr 内每个phần tử起始时调用，写出 "<lf><indent>-".primitive
+// phần tử紧跟空格再 emit 值;struct phần tử由tiếp theolồng nhau自然xuống dòngxử lý.
 func (e *jsonFieldExtractor) emitArrayItem(out *strings.Builder) {
 	if e.cfg.nakedKey != "" {
 		return
@@ -264,7 +264,7 @@ func (e *jsonFieldExtractor) emitArrayItem(out *strings.Builder) {
 
 func (e *jsonFieldExtractor) beginString(out *strings.Builder) {
 	if e.cfg.nakedKey != "" {
-		// 裸流:仅顶层 obj trong目标 key  string 值才xuất
+		// 裸流:仅顶层 obj trongmục tiêu key string 值才xuất
 		if e.cfg.nakedKey == e.keyBuf.String() && len(e.stack) == 1 && e.stack[0] == 'O' {
 			e.state = psStringStream
 		} else {
@@ -274,7 +274,7 @@ func (e *jsonFieldExtractor) beginString(out *strings.Builder) {
 		e.uHex = nil
 		return
 	}
-	// 通用:obj 字段紧跟 "key: "（đã emit "key:"，再补空格）;arr 元素紧跟 "- "
+	// thông dụng:obj trường紧跟 "key: "(đã emit "key:"，再补空格);arr phần tử紧跟 "- "
 	if e.parent() == 'A' {
 		e.emitArrayItem(out)
 		out.WriteByte(' ')
@@ -318,7 +318,7 @@ func (e *jsonFieldExtractor) beginPrim(first byte, out *strings.Builder) {
 
 func (e *jsonFieldExtractor) beginNested(kind byte, out *strings.Builder) {
 	if e.cfg.nakedKey != "" {
-		// 裸流模式không展开嵌套;用栈深度跟踪到khớp } / ]
+		// 裸流mô hìnhkhôngmởlồng nhau;用栈深度跟踪到khớp } / ]
 		e.push(kind)
 		if kind == 'O' {
 			e.state = psBeforeKey
@@ -327,8 +327,8 @@ func (e *jsonFieldExtractor) beginNested(kind byte, out *strings.Builder) {
 		}
 		return
 	}
-	// 通用模式:arr 元素是嵌套cấu trúc时，先 emit 单独一行 "<indent>-"
-	// （obj key  ":" 之saukhông có空格，让嵌套子 key 自然换行到下一行）
+	// thông dụngmô hình:arr phần tử是lồng nhaucấu trúc时，先 emit độc lập一行 "<indent>-"
+	// (obj key ":" 之saukhông có空格，让lồng nhau子 key 自然xuống dòng到下一行)
 	if e.parent() == 'A' {
 		e.emitArrayItem(out)
 	}
@@ -344,14 +344,14 @@ func (e *jsonFieldExtractor) beginNested(kind byte, out *strings.Builder) {
 func (e *jsonFieldExtractor) closeContainer(out *strings.Builder) {
 	e.pop()
 	if len(e.stack) == 0 {
-		// 空 args（如 novel_context không传参）phòng hờ:emitKeyLine 没机会xuất header，
+		// 空 args(如 novel_context không传参)phòng hờ:emitKeyLine 没机会xuất header，
 		// 这里补一次，避免落到"既没标题也没内容".
 		if !e.started && e.cfg.nakedKey == "" && e.cfg.header != "" {
 			out.WriteString(e.cfg.header)
 			out.WriteByte('\n')
 			e.started = true
 		}
-		// 收尾换行让面板với下一段xuất之间有清晰边界
+		// 收尾xuống dòng让面板với下一đoạnxuất之间有rõ ràngbiên giới
 		if e.started {
 			out.WriteByte('\n')
 		}
@@ -419,7 +419,7 @@ func writeEscapedByte(out *strings.Builder, c byte) {
 	case '/':
 		out.WriteByte('/')
 	case 'b', 'f':
-		// 退格 / 换页:忽略
+		// 退格 / 换页:phớt lờ
 	case 'u':
 		// 由调用方建立 uHex 缓冲;此处khôngxuất
 	default:
@@ -430,7 +430,7 @@ func writeEscapedByte(out *strings.Builder, c byte) {
 
 // ── 收尾 ──
 
-// afterValueDone string 闭合（读到结尾 `"`）sau转移到下一态.
+// afterValueDone string 闭合(读到结尾 `"`)sau转移到下一态.
 func (e *jsonFieldExtractor) afterValueDone() {
 	e.escape = false
 	e.uHex = nil
@@ -446,8 +446,8 @@ func (e *jsonFieldExtractor) afterValueDone() {
 	}
 }
 
-// afterValueChar number / primitive "kết thúc字符"đãđược读到时按字符决定下一态.
-// 这个字符可能是 , / } / ] / 空白，由本hàm转发分发.
+// afterValueChar number / primitive "kết thúcký tự"đãđược读到时按ký tự决定下一态.
+// 这个ký tự可能是 , / } / ] / 空白，由本hàmchuyển tiếp分发.
 func (e *jsonFieldExtractor) afterValueChar(c byte, out *strings.Builder) {
 	switch c {
 	case '}', ']':

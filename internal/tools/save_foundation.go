@@ -11,7 +11,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/store"
 )
 
-// SaveFoundationTool lưucơ bản设定（premise/outline/characters），Architect 专用.
+// SaveFoundationTool lưucơ bản设定(premise/outline/characters)，Architect chuyên dụng.
 type SaveFoundationTool struct {
 	store *store.Store
 }
@@ -22,33 +22,33 @@ func NewSaveFoundationTool(store *store.Store) *SaveFoundationTool {
 
 func (t *SaveFoundationTool) Name() string { return "save_foundation" }
 func (t *SaveFoundationTool) Description() string {
-	return "lưu小说cơ bản设定（premise/outline/characters/world_rules/compass 等）.**这是唯一持久化入口**:chưa经此công cụ调用lưu内容không会进入 store，只在消息里xuất Markdown/JSON 等于丢失.tham số固定为 {type, content, scale?, volume?, arc?}.type 可选 premise / outline / layered_outline / characters / world_rules / expand_arc / append_volume / update_compass / complete_book.premise 时 content phải是 Markdown 字符串;其他kiểu content 优先直接传 JSON 数组或对象.expand_arc 展开骨架弧详细chương（需 volume + arc）;append_volume 追加新卷（content 为完整 VolumeOutline JSON，含弧cấu trúc）;update_compass cập nhật终局方向（content 为 StoryCompass JSON）;complete_book 宣告全书完结（content 传空对象 {}，直接推 Phase=Complete;调用trướcphải先通过终卷判定清单，且không có返工hàng đợi）.scale 可选，仅允许 short / mid / long."
+	return "lưutiểu thuyếtcơ bản设定(premise/outline/characters/world_rules/compass 等).**这是唯一bền化入口**:chưa经此công cụ调用lưu内容không会vào store，只在消息里xuất Markdown/JSON 等于丢失.tham số固定为 {type, content, scale?, volume?, arc?}.type tùy chọn premise / outline / layered_outline / characters / world_rules / expand_arc / append_volume / update_compass / complete_book.premise 时 content phải是 Markdown chuỗi ký tự;其他kiểu content ưu tiêntrực tiếp传 JSON mảng或đối tượng.expand_arc mở骨架chuỗichi tiếtchương(需 volume + arc);append_volume thêm vào新tập(content 为đầy đủ VolumeOutline JSON，含chuỗicấu trúc);update_compass cập nhật终局方向(content 为 StoryCompass JSON);complete_book 宣告全书完结(content 传空đối tượng {}，trực tiếp推 Phase=Complete;调用trướcphải先đi qua终tập判定清单，且không có返工hàng đợi).scale tùy chọn，仅cho phép short / mid / long."
 }
 func (t *SaveFoundationTool) Label() string { return "lưu设定" }
 
-// 写công cụ（liên miềncập nhật Outline/Progress/Characters），禁止đồng thời.
-func (t *SaveFoundationTool) ReadOnly(_ json.RawMessage) bool        { return false }
+// 写công cụ(liên miềncập nhật Outline/Progress/Characters)，禁止đồng thời.
+func (t *SaveFoundationTool) ReadOnly(_ json.RawMessage) bool { return false }
 func (t *SaveFoundationTool) ConcurrencySafe(_ json.RawMessage) bool { return false }
 
 func (t *SaveFoundationTool) Schema() map[string]any {
 	return schema.Object(
 		schema.Property("type", schema.Enum("设定kiểu", "premise", "outline", "layered_outline", "characters", "world_rules", "expand_arc", "append_volume", "update_compass", "complete_book")).Required(),
 		schema.Property("content", map[string]any{
-			"description": "内容.premise 传 Markdown 字符串;其他kiểu直接传 JSON 数组或对象即可，也兼容传 JSON 字符串.expand_arc 时传chương数组.",
+			"description": "内容.premise 传 Markdown chuỗi ký tự;其他kiểutrực tiếp传 JSON mảng或đối tượng即可，也tương thích传 JSON chuỗi ký tự.expand_arc 时传chươngmảng.",
 		}).Required(),
-		schema.Property("scale", schema.Enum("规划级别", "short", "mid", "long")),
-		schema.Property("volume", schema.Int("目标卷序号（仅 expand_arc 时必传）")),
-		schema.Property("arc", schema.Int("目标弧序号（仅 expand_arc 时必传）")),
+		schema.Property("scale", schema.Enum("规划cấp", "short", "mid", "long")),
+		schema.Property("volume", schema.Int("mục tiêutập序号(仅 expand_arc 时必传)")),
+		schema.Property("arc", schema.Int("mục tiêuchuỗi序号(仅 expand_arc 时必传)")),
 	)
 }
 
 func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (json.RawMessage, error) {
 	var a struct {
-		Type    string          `json:"type"`
+		Type string `json:"type"`
 		Content json.RawMessage `json:"content"`
-		Scale   string          `json:"scale"`
-		Volume  int             `json:"volume"`
-		Arc     int             `json:"arc"`
+		Scale string `json:"scale"`
+		Volume int `json:"volume"`
+		Arc int `json:"arc"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("invalid args: %w: %w", errs.ErrToolArgs, err)
@@ -70,10 +70,10 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 
 	result := map[string]any{"saved": true, "type": a.Type, "scale": a.Scale}
 
-	// 写作阶段禁止全量覆盖đại cương，只允许增量操作（expand_arc / append_volume）
+	// 写作phễu禁止toàn bộ覆盖đại cương，只cho phéptăng操作(expand_arc / append_volume)
 	if (a.Type == "outline" || a.Type == "layered_outline") && t.isWriting() {
 		return nil, fmt.Errorf(
-			"写作阶段禁止使用 %s 全量覆盖đại cương.请使用 expand_arc 展开骨架弧，或 append_volume 追加新卷: %w", a.Type, errs.ErrToolPrecondition)
+			"写作phễu禁止使用 %s toàn bộ覆盖đại cương.请使用 expand_arc mở骨架chuỗi，或 append_volume thêm vào新tập: %w", a.Type, errs.ErrToolPrecondition)
 	}
 
 	decode := func(typeName string, out any) error {
@@ -168,7 +168,7 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 
 	case "append_volume":
 		if p, _ := t.store.Progress.Load(); p != nil && p.Phase == domain.PhaseComplete {
-			return nil, fmt.Errorf("全书đã完结（phase=complete），không允许追加新卷: %w", errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("全书đã完结(phase=complete)，khôngcho phépthêm vào新tập: %w", errs.ErrToolPrecondition)
 		}
 		var vol domain.VolumeOutline
 		if err := decode("append_volume", &vol); err != nil {
@@ -188,18 +188,18 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 		}
 
 	case "complete_book":
-		// 全书完结唯一入口:直接推 Phase=Complete.
-		// 仅 Writing 阶段允许，防止规划阶段误调跳过整本写作.
-		// 拒绝有返工hàng đợi时调用——保证 PendingRewrites 跑完才能kết thúc.
+		// 全书完结唯一入口:trực tiếp推 Phase=Complete.
+		// 仅 Writing phễucho phép，防止规划phễu误调bỏ qua整本写作.
+		// từ chối有返工hàng đợi时调用 — — bảo đảm PendingRewrites 跑完才能kết thúc.
 		progress, perr := t.store.Progress.Load()
 		if perr != nil {
 			return nil, fmt.Errorf("load progress: %w: %w", errs.ErrStoreRead, perr)
 		}
 		if progress == nil {
-			return nil, fmt.Errorf("progress chưa初始化: %w", errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("progress chưakhởi tạo: %w", errs.ErrToolPrecondition)
 		}
 		if progress.Phase != domain.PhaseWriting {
-			return nil, fmt.Errorf("complete_book 仅在 writing 阶段可调用（hiện tại phase=%s）: %w", progress.Phase, errs.ErrToolPrecondition)
+			return nil, fmt.Errorf("complete_book 仅在 writing phễu可调用(hiện tại phase=%s): %w", progress.Phase, errs.ErrToolPrecondition)
 		}
 		if len(progress.PendingRewrites) > 0 {
 			return nil, fmt.Errorf("还有 %d 章在返工hàng đợitrong，xử lý完再调 complete_book: %w", len(progress.PendingRewrites), errs.ErrToolPrecondition)
@@ -215,8 +215,8 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 		if err := decode("compass", &compass); err != nil {
 			return nil, err
 		}
-		// công cụ层强制覆盖 LastUpdated 为hiện tạiđãhoàn thànhchương数，không信任 LLM 自填.
-		// LLM 通常忘填或留 0，会让 diag.CompassDrift 误报,Router 路由失真.
+		// công cụ层cưỡng bức覆盖 LastUpdated 为hiện tạiđãhoàn thànhchương数，không信任 LLM 自填.
+		// LLM 通常忘填或留 0，会让 diag.CompassDrift 误报,Router định tuyến失真.
 		if p, _ := t.store.Progress.Load(); p != nil {
 			compass.LastUpdated = p.LatestCompleted()
 		}
@@ -241,7 +241,7 @@ func (t *SaveFoundationTool) Execute(_ context.Context, args json.RawMessage) (j
 		return nil, fmt.Errorf("checkpoint foundation %s: %w: %w", a.Type, errs.ErrStoreWrite, err)
 	}
 
-	// trả về剩余chưahoàn thành项，引导 Architect 继续或kết thúc;
+	// trả vềcòn lạichưahoàn thành项，引导 Architect tiếp或kết thúc;
 	// 齐全时一次性把 phase 推进到 writing，避免 Coordinator 再回来派单.
 	remaining := t.store.FoundationMissing()
 	ready := len(remaining) == 0
@@ -278,14 +278,14 @@ func foundationArtifact(t string) string {
 	}
 }
 
-// decodeFoundationJSON 解析 save_foundation  content 字段，失败时附上行列位置
-// 和最常见修复gợi ý，让 LLM 下一次thử lại能直接定位而không是盲猜.
+// decodeFoundationJSON phân tích save_foundation content trường，thất bại时附上行列vị trí
+// 和最常见sửagợi ý，让 LLM 下一次thử lại能trực tiếp定位而không是盲猜.
 func decodeFoundationJSON(typeName, content string, out any) error {
 	err := json.Unmarshal([]byte(content), out)
 	if err == nil {
 		return nil
 	}
-	hint := `常见原因：字符串值中的双引号未转义为 \", 换行chưa转义为 \n, 或对象字段间漏了逗号.请整段重新生成一次.`
+	hint := `常见nguyên nhân:chuỗi ký tự值中的双引号未转义为 \", xuống dòngchưa转义为 \n, 或đối tượngtrường间漏了逗号.请整đoạn重新tạo一次.`
 	if se, ok := err.(*json.SyntaxError); ok {
 		line, col := offsetToLineCol(content, int(se.Offset))
 		return fmt.Errorf("parse %s JSON (line %d col %d): %w — %s", typeName, line, col, err, hint)

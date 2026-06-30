@@ -8,61 +8,61 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// Store 是trạng thái管理组合根，持有所有子lưu trữ.
+// Store la trang thai quan ly goc, giu tat ca cay con luu tru.
 type Store struct {
 	dir string
 
-	Progress    *ProgressStore
-	Outline     *OutlineStore
-	Drafts      *DraftStore
-	Summaries   *SummaryStore
-	RunMeta     *RunMetaStore
-	Directives  *DirectivesStore
-	Signals     *SignalStore
-	Runtime     *RuntimeStore
-	Characters  *CharacterStore
-	Cast        *CastStore
-	World       *WorldStore
+	Progress *ProgressStore
+	Outline *OutlineStore
+	Drafts *DraftStore
+	Summaries *SummaryStore
+	RunMeta *RunMetaStore
+	Directives *DirectivesStore
+	Signals *SignalStore
+	Runtime *RuntimeStore
+	Characters *CharacterStore
+	Cast *CastStore
+	World *WorldStore
 	Checkpoints *CheckpointStore
-	Sessions    *SessionStore
-	Usage       *UsageStore
-	Simulation  *SimulationStore
+	Sessions *SessionStore
+	Usage *UsageStore
+	Simulation *SimulationStore
 
-	crossMu sync.Mutex // 保护liên miềnnguyên tử操作
+	crossMu sync.Mutex // bao ve thao tac lien mien nguyen tu
 }
 
-// NewStore tạotrạng thái管理器，dir 为小说xuất根thư mục.
+// NewStore tao bo quan ly trang thai, dir la thu muc goc xuat truyen.
 func NewStore(dir string) *Store {
 	io := newIO(dir)
 	outline := NewOutlineStore(io)
 	return &Store{
-		dir:         dir,
-		Progress:    NewProgressStore(newIO(dir)),
-		Outline:     outline,
-		Drafts:      NewDraftStore(newIO(dir)),
-		Summaries:   NewSummaryStore(newIO(dir), outline),
-		RunMeta:     NewRunMetaStore(newIO(dir)),
-		Directives:  NewDirectivesStore(newIO(dir)),
-		Signals:     NewSignalStore(newIO(dir)),
-		Runtime:     NewRuntimeStore(newIO(dir)),
-		Characters:  NewCharacterStore(newIO(dir), outline),
-		Cast:        NewCastStore(newIO(dir)),
-		World:       NewWorldStore(newIO(dir)),
+		dir: dir,
+		Progress: NewProgressStore(newIO(dir)),
+		Outline: outline,
+		Drafts: NewDraftStore(newIO(dir)),
+		Summaries: NewSummaryStore(newIO(dir), outline),
+		RunMeta: NewRunMetaStore(newIO(dir)),
+		Directives: NewDirectivesStore(newIO(dir)),
+		Signals: NewSignalStore(newIO(dir)),
+		Runtime: NewRuntimeStore(newIO(dir)),
+		Characters: NewCharacterStore(newIO(dir), outline),
+		Cast: NewCastStore(newIO(dir)),
+		World: NewWorldStore(newIO(dir)),
 		Checkpoints: NewCheckpointStore(io),
-		Sessions:    NewSessionStore(newIO(dir)),
-		Usage:       NewUsageStore(newIO(dir)),
-		Simulation:  NewSimulationStore(newIO(dir)),
+		Sessions: NewSessionStore(newIO(dir)),
+		Usage: NewUsageStore(newIO(dir)),
+		Simulation: NewSimulationStore(newIO(dir)),
 	}
 }
 
-// Dir trả vềxuất根thư mục.
+// Dir tra ve thu muc goc xuat truyen.
 func (s *Store) Dir() string { return s.dir }
 
-// CheckConsistency 对事实层做一次浅层校验，用于khởi động/khôi phục时生成 warning.
-// 纯只读:không修正dữ liệu，仅trả về可读问题mô tả.调用方决定如何展示（log / UI）.
-// 为避免扫全thư mục带来 IO 开销，只校验 Progress 关键点:
-//   - 最sau一个hoàn thànhchươngphải在 chapters/ 下存在终稿
-//   - Layered 模式下，hiện tại Volume/Arc phải能在 layered_outline trong找到
+// CheckConsistency kiem tra ngam lop su thuc mot lan, dung khi khoi dong/khoi phuc de tao canh bao.
+// Chi doc thoi: khong sua du lieu, chi tra ve mo ta van de co the doc. Bo goi quyet dinh cach hien thi (log / UI).
+// De tranh quet toan thu muc gay tang IO, chi kiem tra cac diem quan trong cua Progress:
+// - Chuong hoan thanh cuoi cung phai ton tai ban chinh trong chapters/
+// - Trong che do Layered, Volume/Arc hien tai phai tim thay trong layered_outline
 func (s *Store) CheckConsistency() []string {
 	var warnings []string
 	progress, err := s.Progress.Load()
@@ -72,7 +72,7 @@ func (s *Store) CheckConsistency() []string {
 	if n := len(progress.CompletedChapters); n > 0 {
 		lastCh := progress.CompletedChapters[n-1]
 		if text, err := s.Drafts.LoadChapterText(lastCh); err == nil && text == "" {
-			warnings = append(warnings, fmt.Sprintf("progress 标记第 %d 章đãhoàn thành，但 chapters/%02d.md không存在或为空", lastCh, lastCh))
+			warnings = append(warnings, fmt.Sprintf("progress danh dau chuong %d da hoan thanh, nhung chapters/%02d.md khong ton tai hoac trong", lastCh, lastCh))
 		}
 	}
 	if progress.Layered && progress.CurrentVolume > 0 && progress.CurrentArc > 0 {
@@ -92,15 +92,15 @@ func (s *Store) CheckConsistency() []string {
 				break
 			}
 			if !found {
-				warnings = append(warnings, fmt.Sprintf("progress hiện tại V%d A%d 在分层đại cươngtrong找không到对应条目", progress.CurrentVolume, progress.CurrentArc))
+				warnings = append(warnings, fmt.Sprintf("progress hien tai V%d A%d khong tim thay muc tuong ung trong dai cuong phan lop", progress.CurrentVolume, progress.CurrentArc))
 			}
 		}
 	}
 	return warnings
 }
 
-// FoundationMissing trả vềcơ bản设定trong尚缺项，按用于 Prompt/Reminder 稳定顺序排列.
-// 长篇模式（đã有 layered_outline）额外要求 compass.
+// FoundationMissing tra ve cac muc con thieu trong co ban, sap xep theo thu tu on dinh dung cho Prompt/Reminder.
+// Che do truyen dai (da co layered_outline) yeu cau them compass.
 func (s *Store) FoundationMissing() []string {
 	var missing []string
 	if p, _ := s.Outline.LoadPremise(); p == "" {
@@ -123,7 +123,7 @@ func (s *Store) FoundationMissing() []string {
 	return missing
 }
 
-// Init tạo所需子thư mụccấu trúc.
+// Init tao cau truc thu muc con can thiet.
 func (s *Store) Init() error {
 	return s.Progress.io.EnsureDirs([]string{
 		"chapters", "summaries", "drafts", "reviews", "meta", "meta/runtime", "meta/runtime/tasks", "meta/sessions", "meta/sessions/agents",
@@ -132,7 +132,7 @@ func (s *Store) Init() error {
 
 // ── liên miềnđiều phốiphương thức ──
 
-// ExpandArc sẽ骨架弧展开为详细chương（Outline + Progress 联动）.
+// ExpandArc sẽ骨架chuỗimở为chi tiếtchương(Outline + Progress 联动).
 func (s *Store) ExpandArc(volumeIdx, arcIdx int, chapters []domain.OutlineEntry) error {
 	s.crossMu.Lock()
 	defer s.crossMu.Unlock()
@@ -159,7 +159,7 @@ func (s *Store) ExpandArc(volumeIdx, arcIdx int, chapters []domain.OutlineEntry)
 	return s.Progress.saveUnlocked(p)
 }
 
-// AppendVolume 追加新卷到分层đại cương末尾（Outline + Progress 联动）.
+// AppendVolume thêm vào新tập到分层đại cương末尾(Outline + Progress 联动).
 func (s *Store) AppendVolume(vol domain.VolumeOutline) error {
 	s.crossMu.Lock()
 	defer s.crossMu.Unlock()
@@ -186,8 +186,8 @@ func (s *Store) AppendVolume(vol domain.VolumeOutline) error {
 	return s.Progress.saveUnlocked(p)
 }
 
-// ClearHandledSteer nguyên tử性清除 PendingSteer 并重置 FlowSteering trạng thái
-// （RunMeta + Progress 联动）.
+// ClearHandledSteer nguyên tử性清除 PendingSteer 并đặt lại FlowSteering trạng thái
+// (RunMeta + Progress 联动).
 func (s *Store) ClearHandledSteer() error {
 	s.crossMu.Lock()
 	defer s.crossMu.Unlock()

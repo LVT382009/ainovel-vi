@@ -8,11 +8,11 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// CastStore 管理配角名册（meta/cast_ledger.json）.
+// CastStore quản lý配角名册(meta/cast_ledger.json).
 //
-// 配角名册ghi chép"出现过有名字次要nhân vật"，với characters.json（核心nhân vật档案）正交:
-//   - characters.json:Architect 显式设计主角 + 关键配角，写作期không修改
-//   - cast_ledger.json:commit_chapter công cụ自动累加，所有有名字非核心配角
+// 配角名册ghi chép"出现过有名字thứ yếunhân vật"，với characters.json(lõinhân vật档案)正交:
+// - characters.json:Architect rõthiết kế主角 + th then chốt配角，写作期khôngsửa
+// - cast_ledger.json:commit_chapter công cụtự động累加，所有有名字非lõi配角
 //
 // MergeAppearances 是幂等:同一章lặp lại commit không会lặp lại累加 AppearanceCount.
 type CastStore struct{ io *IO }
@@ -21,7 +21,7 @@ func NewCastStore(io *IO) *CastStore { return &CastStore{io: io} }
 
 const castLedgerPath = "meta/cast_ledger.json"
 
-// Load đọc配角名册.tệpkhông存在时trả về空切片.
+// Load đọc配角名册.tệpkhông存在时trả về空lát.
 func (s *CastStore) Load() ([]domain.CastEntry, error) {
 	var entries []domain.CastEntry
 	if err := s.io.ReadJSON(castLedgerPath, &entries); err != nil {
@@ -33,25 +33,25 @@ func (s *CastStore) Load() ([]domain.CastEntry, error) {
 	return entries, nil
 }
 
-// Save 整体lưu配角名册（nguyên tửghi）.
+// Save tổng thểlưu配角名册(nguyên tửghi).
 func (s *CastStore) Save(entries []domain.CastEntry) error {
 	return s.io.WriteJSON(castLedgerPath, entries)
 }
 
-// MergeAppearances 把本章xuất hiệnghi chép合并进名册.
+// MergeAppearances 把本章xuất hiệnghi chéphợp nhất进名册.
 //
 // tham số:
-//   - chapter: 本章号
-//   - characters: 本章xuất hiện名字数组（来自 commit_chapter.Characters）
-//   - intros: Writer 显式声明新nhân vật简介（首次xuất hiện或bổ sung BriefRole）
-//   - knownCore: characters.json trongđã有核心nhân vật名集合（这些跳过 ledger ghi）
+// - chapter: 本章号
+// - characters: 本章xuất hiện名字mảng(来自 commit_chapter.Characters)
+// - intros: Writer rõkhai báo新nhân vật简介(首次xuất hiện或bổ sung BriefRole)
+// - knownCore: characters.json trongđã有lõinhân vật名tập hợp(这些bỏ qua ledger ghi)
 //
 // 行为:
-//   - 名字在 knownCore trong:跳过（核心nhân vật档案是其唯一ghi chép入口）
-//   - 名字đã在 ledger 且 chapter đã在 AppearanceChapters:完全跳过（幂等）
-//   - 名字đã在 ledger 但 chapter 是新:cập nhật LastSeenChapter + 追加 chapter + count++
-//   - 名字chưa在 ledger:新增条目
-//   - intros trong BriefRole 仅在 ledger 条目 BriefRole 仍为空时采用，避免覆盖更早简介
+// - 名字在 knownCore trong:bỏ qua(lõinhân vật档案是其唯一ghi chép入口)
+// - 名字đã在 ledger 且 chapter đã在 AppearanceChapters:完全bỏ qua(幂等)
+// - 名字đã在 ledger 但 chapter 是新:cập nhật LastSeenChapter + thêm vào chapter + count++
+// - 名字chưa在 ledger:新增条目
+// - intros trong BriefRole 仅在 ledger 条目 BriefRole 仍为空时采用，避免覆盖更早简介
 func (s *CastStore) MergeAppearances(
 	chapter int,
 	characters []string,
@@ -111,11 +111,11 @@ func (s *CastStore) MergeAppearances(
 				continue
 			}
 			entries = append(entries, domain.CastEntry{
-				Name:               name,
-				BriefRole:          introMap[name],
-				FirstSeenChapter:   chapter,
-				LastSeenChapter:    chapter,
-				AppearanceCount:    1,
+				Name: name,
+				BriefRole: introMap[name],
+				FirstSeenChapter: chapter,
+				LastSeenChapter: chapter,
+				AppearanceCount: 1,
 				AppearanceChapters: []int{chapter},
 			})
 		}
@@ -123,10 +123,10 @@ func (s *CastStore) MergeAppearances(
 	})
 }
 
-// RecentActive trả về最近hoạt động N 条配角条目（按 LastSeenChapter 倒序）.
+// RecentActive trả về最近hoạt động N 条配角条目(按 LastSeenChapter 倒序).
 // 用于 novel_context 召回 Writer 写下一章时可能cần"近期xuất hiện配角".
 //
-// đã升格到 characters.json 条目（Promoted=true）会được跳过，避免với核心档案lặp lại召回.
+// đã升格到 characters.json 条目(Promoted=true)会đượcbỏ qua，避免vớilõi档案lặp lại召回.
 func (s *CastStore) RecentActive(limit int) ([]domain.CastEntry, error) {
 	if limit <= 0 {
 		return nil, nil

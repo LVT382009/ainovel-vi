@@ -7,17 +7,17 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// SummaryStore 管理chương,弧,卷tóm tắt.
+// SummaryStore quản lý tóm tắt chương, chuỗi, tập.
 type SummaryStore struct {
-	io      *IO
-	outline *OutlineStore // 只读依赖，用于获取弧/卷数量
+	io *IO
+	outline *OutlineStore // phụ thuộc chỉ đọc, dùng để lấy số lượng chuỗi/tập
 }
 
 func NewSummaryStore(io *IO, outline *OutlineStore) *SummaryStore {
 	return &SummaryStore{io: io, outline: outline}
 }
 
-// SaveSummary lưuchươngtóm tắt到 summaries/{ch}.json.
+// SaveSummary lưu tóm tắt chương vào summaries/{ch}.json.
 func (s *SummaryStore) SaveSummary(sum domain.ChapterSummary) error {
 	return s.io.WriteJSON(fmt.Sprintf("summaries/%02d.json", sum.Chapter), sum)
 }
@@ -50,24 +50,24 @@ func (s *SummaryStore) LoadRecentSummaries(current, count int) ([]domain.Chapter
 	return result, nil
 }
 
-// SaveArcSummary lưu弧级tóm tắt.
+// SaveArcSummary lưuchuỗi级tóm tắt.
 func (s *SummaryStore) SaveArcSummary(sum domain.ArcSummary) error {
 	return s.io.WriteJSON(fmt.Sprintf("summaries/arc-v%02da%02d.json", sum.Volume, sum.Arc), sum)
 }
 
-// HasArcSummary kiểm tra指定弧是否đãlưutóm tắt.读失败按"chưalưu"xử lý.
+// HasArcSummary kiểm tra指定chuỗi是否đãlưutóm tắt.读thất bại按"chưalưu"xử lý.
 func (s *SummaryStore) HasArcSummary(volume, arc int) bool {
 	sum, err := s.LoadArcSummary(volume, arc)
 	return err == nil && sum != nil
 }
 
-// HasVolumeSummary kiểm tra指定卷是否đãlưutóm tắt.读失败按"chưalưu"xử lý.
+// HasVolumeSummary kiểm tra指定tập是否đãlưutóm tắt.读thất bại按"chưalưu"xử lý.
 func (s *SummaryStore) HasVolumeSummary(volume int) bool {
 	sum, err := s.LoadVolumeSummary(volume)
 	return err == nil && sum != nil
 }
 
-// LoadArcSummary đọc指定弧tóm tắt.
+// LoadArcSummary đọc指定chuỗitóm tắt.
 func (s *SummaryStore) LoadArcSummary(volume, arc int) (*domain.ArcSummary, error) {
 	var sum domain.ArcSummary
 	if err := s.io.ReadJSON(fmt.Sprintf("summaries/arc-v%02da%02d.json", volume, arc), &sum); err != nil {
@@ -79,7 +79,7 @@ func (s *SummaryStore) LoadArcSummary(volume, arc int) (*domain.ArcSummary, erro
 	return &sum, nil
 }
 
-// LoadArcSummaries tải一卷内所有đã有弧tóm tắt.
+// LoadArcSummaries tải一tập内所有đã有chuỗitóm tắt.
 func (s *SummaryStore) LoadArcSummaries(volume int) ([]domain.ArcSummary, error) {
 	maxArc := s.arcCountForVolume(volume)
 	var result []domain.ArcSummary
@@ -95,12 +95,12 @@ func (s *SummaryStore) LoadArcSummaries(volume int) ([]domain.ArcSummary, error)
 	return result, nil
 }
 
-// SaveVolumeSummary lưu卷级tóm tắt.
+// SaveVolumeSummary lưutập级tóm tắt.
 func (s *SummaryStore) SaveVolumeSummary(sum domain.VolumeSummary) error {
 	return s.io.WriteJSON(fmt.Sprintf("summaries/vol-v%02d.json", sum.Volume), sum)
 }
 
-// LoadVolumeSummary đọc指定卷tóm tắt.
+// LoadVolumeSummary đọc指定tậptóm tắt.
 func (s *SummaryStore) LoadVolumeSummary(volume int) (*domain.VolumeSummary, error) {
 	var sum domain.VolumeSummary
 	if err := s.io.ReadJSON(fmt.Sprintf("summaries/vol-v%02d.json", volume), &sum); err != nil {
@@ -112,7 +112,7 @@ func (s *SummaryStore) LoadVolumeSummary(volume int) (*domain.VolumeSummary, err
 	return &sum, nil
 }
 
-// LoadAllVolumeSummaries tải所有đã有卷tóm tắt.
+// LoadAllVolumeSummaries tải所有đã有tậptóm tắt.
 func (s *SummaryStore) LoadAllVolumeSummaries() ([]domain.VolumeSummary, error) {
 	maxVol := s.volumeCount()
 	var result []domain.VolumeSummary

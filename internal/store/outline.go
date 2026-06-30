@@ -8,7 +8,7 @@ import (
 	"github.com/voocel/ainovel-cli/internal/domain"
 )
 
-// OutlineStore 管理nên事trước提,đại cương（扁平/分层）和指南针.
+// OutlineStore quản lýnên事trước提,đại cương(扁平/分层)和hướng dẫn针.
 type OutlineStore struct{ io *IO }
 
 func NewOutlineStore(io *IO) *OutlineStore { return &OutlineStore{io: io} }
@@ -18,7 +18,7 @@ func (s *OutlineStore) SavePremise(content string) error {
 	return s.io.WriteMarkdown("premise.md", content)
 }
 
-// LoadPremise đọc premise.md.không存在时trả về空字符串.
+// LoadPremise đọc premise.md.không存在时trả về空chuỗi ký tự.
 func (s *OutlineStore) LoadPremise() (string, error) {
 	data, err := s.io.ReadFile("premise.md")
 	if os.IsNotExist(err) {
@@ -27,7 +27,7 @@ func (s *OutlineStore) LoadPremise() (string, error) {
 	return string(data), err
 }
 
-// SaveOutline 同时lưu outline.json 和 outline.md（nguyên tửghi）.
+// SaveOutline 同时lưu outline.json 和 outline.md(nguyên tửghi).
 func (s *OutlineStore) SaveOutline(entries []domain.OutlineEntry) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("outline.json", entries); err != nil {
@@ -49,7 +49,7 @@ func (s *OutlineStore) LoadOutline() ([]domain.OutlineEntry, error) {
 	return entries, nil
 }
 
-// GetChapterOutline 获取指定chươngđại cương条目.
+// GetChapterOutline lấy指定chươngđại cương条目.
 func (s *OutlineStore) GetChapterOutline(chapter int) (*domain.OutlineEntry, error) {
 	entries, err := s.LoadOutline()
 	if err != nil {
@@ -63,7 +63,7 @@ func (s *OutlineStore) GetChapterOutline(chapter int) (*domain.OutlineEntry, err
 	return nil, fmt.Errorf("chapter %d not found in outline", chapter)
 }
 
-// SaveLayeredOutline lưu分层đại cương（长篇模式，nguyên tửghi）.
+// SaveLayeredOutline lưu分层đại cương(长篇mô hình，nguyên tửghi).
 func (s *OutlineStore) SaveLayeredOutline(volumes []domain.VolumeOutline) error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.WriteJSONUnlocked("layered_outline.json", volumes); err != nil {
@@ -85,7 +85,7 @@ func (s *OutlineStore) LoadLayeredOutline() ([]domain.VolumeOutline, error) {
 	return volumes, nil
 }
 
-// ClearLayeredOutline 清理分层đại cươngtệp.
+// ClearLayeredOutline dọn dẹp分层đại cươngtệp.
 func (s *OutlineStore) ClearLayeredOutline() error {
 	return s.io.WithWriteLock(func() error {
 		if err := s.io.RemoveFileUnlocked("layered_outline.json"); err != nil {
@@ -95,7 +95,7 @@ func (s *OutlineStore) ClearLayeredOutline() error {
 	})
 }
 
-// GetChapterFromLayered từ分层đại cươngtrong按全局chương号查找.
+// GetChapterFromLayered từ分层đại cươngtrong按toàn cụcchương号查找.
 func (s *OutlineStore) GetChapterFromLayered(chapter int) (*domain.OutlineEntry, error) {
 	volumes, err := s.LoadLayeredOutline()
 	if err != nil {
@@ -117,7 +117,7 @@ func (s *OutlineStore) GetChapterFromLayered(chapter int) (*domain.OutlineEntry,
 	return nil, fmt.Errorf("chapter %d not found in layered outline", chapter)
 }
 
-// LocateChapter 根据全局chương号定位所在卷和弧.
+// LocateChapter 根据toàn cụcchương号定位所在tập和chuỗi.
 func (s *OutlineStore) LocateChapter(chapter int) (volume, arc int, err error) {
 	volumes, err := s.LoadLayeredOutline()
 	if err != nil {
@@ -137,24 +137,24 @@ func (s *OutlineStore) LocateChapter(chapter int) (volume, arc int, err error) {
 	return 0, 0, fmt.Errorf("chapter %d not found in layered outline", chapter)
 }
 
-// ArcBoundary 弧边界信息.
+// ArcBoundary chuỗibiên giới信息.
 type ArcBoundary struct {
-	IsArcEnd       bool
-	IsVolumeEnd    bool
-	Volume         int
-	Arc            int
-	NextVolume     int
-	NextArc        int
+	IsArcEnd bool
+	IsVolumeEnd bool
+	Volume int
+	Arc int
+	NextVolume int
+	NextArc int
 	NeedsExpansion bool
-	NeedsNewVolume bool // 卷末且hiện tại layered_outline 没有下一卷
+	NeedsNewVolume bool // tập末且hiện tại layered_outline 没有下一tập
 }
 
-// HasNextArc 是否还有tiếp theo弧.
+// HasNextArc 是否还有tiếp theochuỗi.
 func (b *ArcBoundary) HasNextArc() bool {
 	return b.NextVolume > 0 || b.NextArc > 0
 }
 
-// CheckArcBoundary kiểm tra某章是否为弧/卷最sau一章.
+// CheckArcBoundary kiểm tra某章是否为chuỗi/tập最sau一章.
 func (s *OutlineStore) CheckArcBoundary(chapter int) (*ArcBoundary, error) {
 	volumes, err := s.LoadLayeredOutline()
 	if err != nil || len(volumes) == 0 {
@@ -163,9 +163,9 @@ func (s *OutlineStore) CheckArcBoundary(chapter int) (*ArcBoundary, error) {
 
 	type arcPos struct {
 		volIdx, arcIdx int
-		volume, arc    int
-		chInArc        int
-		arcLen         int
+		volume, arc int
+		chInArc int
+		arcLen int
 	}
 
 	ch := 1
@@ -175,12 +175,12 @@ func (s *OutlineStore) CheckArcBoundary(chapter int) (*ArcBoundary, error) {
 			for ci := range a.Chapters {
 				if ch == chapter {
 					cur = &arcPos{
-						volIdx:  vi,
-						arcIdx:  ai,
-						volume:  v.Index,
-						arc:     a.Index,
+						volIdx: vi,
+						arcIdx: ai,
+						volume: v.Index,
+						arc: a.Index,
 						chInArc: ci,
-						arcLen:  len(a.Chapters),
+						arcLen: len(a.Chapters),
 					}
 				}
 				ch++
@@ -193,13 +193,13 @@ func (s *OutlineStore) CheckArcBoundary(chapter int) (*ArcBoundary, error) {
 
 	b := &ArcBoundary{
 		Volume: cur.volume,
-		Arc:    cur.arc,
+		Arc: cur.arc,
 	}
 
 	isLastChInArc := cur.chInArc == cur.arcLen-1
 	isLastArcInVol := cur.arcIdx == len(volumes[cur.volIdx].Arcs)-1
 
-	// Next*/NeedsExpansion/NeedsNewVolume 只在弧末才有意义，否则会让điều phối者误以为要提trước展开下一弧.
+	// Next*/NeedsExpansion/NeedsNewVolume 只在chuỗi末才有ý nghĩa，否则会让điều phối者误以为要提trướcmở下一chuỗi.
 	if !isLastChInArc {
 		return b, nil
 	}
@@ -307,19 +307,19 @@ func validateAppendVolume(existing []domain.VolumeOutline, vol domain.VolumeOutl
 	if len(existing) > 0 {
 		maxIdx := existing[len(existing)-1].Index
 		if vol.Index <= maxIdx {
-			return fmt.Errorf("卷 Index %d phải大于现有最大值 %d", vol.Index, maxIdx)
+			return fmt.Errorf("tập Index %d phải大于现有最大值 %d", vol.Index, maxIdx)
 		}
 	}
 	if len(vol.Arcs) == 0 {
-		return fmt.Errorf("新卷phải至少chứa一个弧")
+		return fmt.Errorf("新tậpphải至少chứa一个chuỗi")
 	}
 	if !vol.Arcs[0].IsExpanded() {
-		return fmt.Errorf("新卷首弧phảichứa详细chương")
+		return fmt.Errorf("新tập首chuỗiphảichứachi tiếtchương")
 	}
 	return nil
 }
 
-// SaveCompass lưu终局方向指南针.
+// SaveCompass lưu终局方向hướng dẫn针.
 func (s *OutlineStore) SaveCompass(compass domain.StoryCompass) error {
 	if compass.EndingDirection == "" {
 		return fmt.Errorf("ending_direction không能为空")
@@ -327,7 +327,7 @@ func (s *OutlineStore) SaveCompass(compass domain.StoryCompass) error {
 	return s.io.WriteJSON("meta/compass.json", compass)
 }
 
-// LoadCompass đọc终局方向指南针.
+// LoadCompass đọc终局方向hướng dẫn针.
 func (s *OutlineStore) LoadCompass() (*domain.StoryCompass, error) {
 	var c domain.StoryCompass
 	if err := s.io.ReadJSON("meta/compass.json", &c); err != nil {
@@ -344,20 +344,20 @@ func renderLayeredOutline(volumes []domain.VolumeOutline) string {
 	b.WriteString("# 分层đại cương\n\n")
 	ch := 1
 	for _, v := range volumes {
-		fmt.Fprintf(&b, "## 第 %d 卷:%s\n\n", v.Index, v.Title)
-		fmt.Fprintf(&b, "**主题**:%s\n\n", v.Theme)
+		fmt.Fprintf(&b, "## 第 %d tập:%s\n\n", v.Index, v.Title)
+		fmt.Fprintf(&b, "**chủ đề**:%s\n\n", v.Theme)
 		for _, a := range v.Arcs {
-			fmt.Fprintf(&b, "### 第 %d 弧:%s\n\n", a.Index, a.Title)
-			fmt.Fprintf(&b, "**目标**:%s\n\n", a.Goal)
+			fmt.Fprintf(&b, "### 第 %d chuỗi:%s\n\n", a.Index, a.Title)
+			fmt.Fprintf(&b, "**mục tiêu**:%s\n\n", a.Goal)
 			if !a.IsExpanded() {
-				fmt.Fprintf(&b, "*（待展开，预估 %d 章）*\n\n", a.EstimatedChapters)
+				fmt.Fprintf(&b, "*(待mở，预估 %d 章)*\n\n", a.EstimatedChapters)
 				continue
 			}
 			for _, e := range a.Chapters {
 				fmt.Fprintf(&b, "#### 第 %d 章:%s\n\n", ch, e.Title)
-				fmt.Fprintf(&b, "**核心sự kiện**:%s\n\n", e.CoreEvent)
+				fmt.Fprintf(&b, "**lõisự kiện**:%s\n\n", e.CoreEvent)
 				if e.Hook != "" {
-					fmt.Fprintf(&b, "**钩子**:%s\n\n", e.Hook)
+					fmt.Fprintf(&b, "**móc nối**:%s\n\n", e.Hook)
 				}
 				ch++
 			}
@@ -371,9 +371,9 @@ func renderOutline(entries []domain.OutlineEntry) string {
 	b.WriteString("# đại cương\n\n")
 	for _, e := range entries {
 		fmt.Fprintf(&b, "## 第 %d 章:%s\n\n", e.Chapter, e.Title)
-		fmt.Fprintf(&b, "**核心sự kiện**:%s\n\n", e.CoreEvent)
+		fmt.Fprintf(&b, "**lõisự kiện**:%s\n\n", e.CoreEvent)
 		if e.Hook != "" {
-			fmt.Fprintf(&b, "**钩子**:%s\n\n", e.Hook)
+			fmt.Fprintf(&b, "**móc nối**:%s\n\n", e.Hook)
 		}
 		if len(e.Scenes) > 0 {
 			b.WriteString("**cảnh**:\n")
